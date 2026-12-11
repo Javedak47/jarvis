@@ -126,9 +126,9 @@
     <string name="lang_hi_hint">Google की आवाज़ पहचान इस्तेमाल होती है (Google ऐप चाहिए; यह इंटरनेट इस्तेमाल कर सकता है)। जगाने वाला शब्द अब भी ऑफ़लाइन काम करता है। जवाब अंग्रेज़ी में बोले जाते हैं।</string>
     <string name="lang_en_hint">आपके फ़ोन पर ऑफ़लाइन पहचान। सिर्फ़ अंग्रेज़ी।</string>
     <string name="models_title">मॉडल</string>
-    <string name="models_intro">Jarvis आपका मुख्य मॉडल (★) इस्तेमाल करता है। किसी मॉडल को बदलने या मुख्य बनाने के लिए उस पर टैप करें।</string>
+    <string name="models_intro">Cloud मॉडल के लिए उस Provider की अपनी API कुंजी चाहिए। Jarvis का built-in फ़ोन वाला AI इस्तेमाल करने के लिए Cloud Key जरूरी नहीं है; Settings → Assistant में इसे डाउनलोड करें। LM Studio और Ollama के लोकल मॉडल को Cloud Provider Key नहीं चाहिए।</string>
     <string name="no_models">अभी कोई मॉडल नहीं</string>
-    <string name="no_models_hint">Claude, OpenAI, या अपने कंप्यूटर पर LM Studio या Ollama से चल रहा मॉडल जोड़ें।</string>
+    <string name="no_models_hint">Settings → Assistant से फ़ोन का built-in AI इस्तेमाल करें, या Cloud मॉडल (API कुंजी जरूरी) अथवा LM Studio/Ollama का लोकल सर्वर जोड़ें।</string>
     <string name="add_model">मॉडल जोड़ें</string>
     <string name="use_backup_models">बैकअप मॉडल इस्तेमाल करें</string>
     <string name="backup_models_hint">अगर मुख्य मॉडल तक न पहुंचा जा सके (ऑफ़लाइन, क्रेडिट ख़त्म, सर्वर बंद), तो Jarvis ऊपर से नीचे आपके दूसरे मॉडल के साथ काम जारी रखता है।</string>
