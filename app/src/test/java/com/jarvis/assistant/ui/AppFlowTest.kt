@@ -39,6 +39,13 @@ class AppFlowTest {
     }
 
     @Test
+    fun freshInstallDefaultsToHindiSystemVoiceWithoutCloudVoiceKey() {
+        assertEquals("system", settings.voiceEngine)
+        assertEquals("hi", settings.speechLanguage)
+        assertTrue(settings.cloudVoice("openai").apiKey.isBlank())
+    }
+
+    @Test
     fun firstLaunchOpensWalkthrough() {
         val activity = Robolectric.buildActivity(MainActivity::class.java).create().get()
         assertEquals(OnboardingActivity::class.java.name, shadowOf(activity).nextStartedActivity.component?.className)
