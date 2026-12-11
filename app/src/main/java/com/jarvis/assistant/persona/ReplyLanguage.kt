@@ -24,6 +24,11 @@ object ReplyLanguage {
      * Language Google's recognizer listens for. English is requested explicitly because otherwise
      * the recognizer may follow the phone's system language.
      */
+    /** Locale used by Android's on-device TTS for the selected reply language. */
+    fun voiceLocale(speechLanguage: String, phone: Locale = Locale.getDefault()): Locale =
+        if (speechLanguage == "hi") Locale.forLanguageTag("hi-IN")
+        else Locale.forLanguageTag(englishTag(phone))
+
     fun recognizerTag(speechLanguage: String, phone: Locale = Locale.getDefault()): String = when {
         speechLanguage == "hi" -> "hi-IN"
         else -> englishTag(phone)
