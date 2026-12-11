@@ -90,6 +90,14 @@ class Settings(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("jarvis", Context.MODE_PRIVATE)
     private val secrets = SecretStore()
 
+    init {
+        // Older releases enabled screenshots by default. Reset that legacy default once so every upgrade
+        // requires a fresh, explicit opt-in before screen content can be sent to an AI provider.
+        if (!prefs.getBoolean("screenshots_privacy_migrated", false)) {
+            prefs.edit().putBoolean("screenshots", false).putBoolean("screenshots_privacy_migrated", true).apply()
+        }
+    }
+
     var maxSteps: Int
         get() = prefs.getInt("max_steps", 40)
         set(v) = prefs.edit().putInt("max_steps", v).apply()
