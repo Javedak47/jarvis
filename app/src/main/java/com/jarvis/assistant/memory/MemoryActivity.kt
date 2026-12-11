@@ -9,12 +9,14 @@ import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import com.jarvis.assistant.R
 import com.jarvis.assistant.ui.padForSystemBars
 import java.util.concurrent.Executors
+import android.net.Uri
 
 /**
  * Everything Jarvis has been asked to remember: notes and taught app names. Tap a note to edit it, hold any row to
@@ -27,6 +29,9 @@ class MemoryActivity : AppCompatActivity() {
     private lateinit var empty: TextView
     private var items: List<MemoryStore.Item> = emptyList()
     private val io = Executors.newSingleThreadExecutor()
+    private val exportDocument = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) writeExport(uri)
+    }
 
     private val adapter = object : BaseAdapter() {
         override fun getCount() = items.size
@@ -78,6 +83,12 @@ class MemoryActivity : AppCompatActivity() {
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
         }
         root.addView(list)
+        root.addView(TextView(this).apply {
+            text = getString(R.string.export_memories)
+            setTextColor(color(R.color.text))
+            setPadding(0, dp(12), 0, dp(12))
+            setOnClickListener { confirmExport() }
+        })
         root.addView(TextView(this).apply {
             text = getString(if (historyOnly) R.string.clear_history else R.string.delete_everything)
             setTextColor(color(R.color.danger))
@@ -145,6 +156,29 @@ class MemoryActivity : AppCompatActivity() {
             .setPositiveButton(R.string.delete) { _, _ -> updateStore { store.delete(item.kind, item.id) } }
             .setNegativeButton(R.string.cancel, null)
             .show()
+    }
+
+    private fun confirmExport() {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.export_memories)
+            .setMessage(R.string.export_memories_warning)
+            .setPositiveButton(R.string.continue_export) { _, _ -> exportDocument.launch("jarvis-memory-export.json") }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun writeExport(uri: Uri) {
+        io.execute {
+            val result = runCatching {
+                val json = store.exportJson(MemoryManager(this))
+                contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use { it.write(json) }
+                    ?: error("Could not open selected export destination")
+            }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                Toast.makeText(this, if (result.isSuccess) R.string.export_success else R.string.export_failed, Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
     private fun confirmClear() {

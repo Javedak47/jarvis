@@ -10,7 +10,7 @@ object SensitiveActions {
         (editable && !needsConfirmation(label)) || label.trim().lowercase() in navigationLabels
 
     private val SENSITIVE = Regex(
-        """^\s*(send|call|dial|post|tweet|publish|share|reply|pay|transfer|place order|buy now|confirm payment|delete|submit)\b""",
+        """(?:^\s*(send|call|dial|post|tweet|publish|share|reply|pay|transfer|place order|buy now|confirm payment|delete|submit)\b|भेज|कॉल|फोन करें|पोस्ट|प्रकाशित|साझा|शेयर|जवाब|उत्तर भेज|भुगतान|पैसे भेज|ट्रांसफर|स्थानांतरण|ऑर्डर|आदेश दें|खरीद|हटाएं|हटाएँ|मिटाएं|मिटाएँ|सबमिट|पुष्टि करें)""",
         RegexOption.IGNORE_CASE,
     )
     private val affirmative = setOf("yes", "yeah", "yep", "yup", "sure", "ok", "okay", "confirm", "confirmed",
@@ -28,8 +28,8 @@ object SensitiveActions {
     fun looksLikeSearch(text: String): Boolean = SEARCH.containsMatchIn(text)
     private val SEARCH = Regex("""search|query|find|खोज""", RegexOption.IGNORE_CASE)
 
-    /** True if tapping a control with this label sends, places or deletes something. */
-    fun needsConfirmation(label: String): Boolean = label.isNotBlank() && SENSITIVE.containsMatchIn(label)
+    /** Unknown controls are treated as sensitive: an unlabeled button must never bypass confirmation. */
+    fun needsConfirmation(label: String): Boolean = label.isBlank() || SENSITIVE.containsMatchIn(label)
 
     /** True only for a clear yes. Anything unclear, or containing a no, counts as "not confirmed". */
     fun isYes(answer: String?): Boolean {

@@ -78,6 +78,7 @@
     <string name="kokoro_slow">इस फ़ोन पर Kokoro को एक सेकंड की आवाज़ बनाने में %1$.1f सेकंड लगते हैं, इसलिए वह वाक्यांशों के बीच रुकता है। क्लाउड आवाज़ या फ़ोन की अपनी आवाज़ नहीं रुकेगी।</string>
     <string name="played_backup">%1$s\nइसकी जगह बैकअप आवाज़ चलाई गई।</string>
     <string name="kokoro_problem">Kokoro में समस्या: %1$s</string>
+    <string name="system_voice_problem">Android सिस्टम आवाज़ में समस्या: %1$s</string>
     <string name="openai_key_hint">platform.openai.com → API keys पर कुंजी बनाएं। अगर आपने OpenAI मॉडल जोड़ा है, तो उसकी कुंजी अपने-आप इस्तेमाल होती है।</string>
     <string name="openai_voice_hint">alloy, ash, ballad, coral, echo, fable, onyx, nova, sage, shimmer या verse</string>
     <string name="elevenlabs_key_hint">elevenlabs.io → Developers → API keys पर कुंजी बनाएं।</string>
@@ -104,7 +105,7 @@
     <string name="mode_online">ऑनलाइन</string>
     <string name="mode_offline">ऑफ़लाइन</string>
     <string name="lang_en">अंग्रेज़ी · ऑफ़लाइन</string>
-    <string name="lang_hi">हिंदी / हिंग्लिश · Google</string>
+    <string name="lang_hi">हिंदी / हिंग्लिश · Android स्पीच</string>
     <string name="runtime_unsupported">इस बिल्ड में ऑन-डिवाइस रनटाइम नहीं है। इसकी जगह Termux वाला मॉडल या आपके क्लाउड मॉडल इस्तेमाल होते हैं।</string>
     <string name="runtime_downloading_percent">ऑन-डिवाइस मॉडल डाउनलोड हो रहा है: %1$d%% (%2$s)</string>
     <string name="runtime_downloading">ऑन-डिवाइस मॉडल डाउनलोड हो रहा है… (%1$s)</string>
@@ -122,12 +123,12 @@
     <string name="mode_auto_hint">छोटे, आसान सवाल आपके फ़ोन वाले मॉडल से। मुश्किल, ताज़ा ख़बरों वाले या हिंदी सवाल इंटरनेट होने पर आपके क्लाउड मॉडल से।</string>
     <string name="mode_online_hint">पहले क्लाउड मॉडल, इंटरनेट न हो तो फ़ोन वाला मॉडल।</string>
     <string name="mode_offline_hint">सिर्फ़ फ़ोन वाला मॉडल जवाब देता है। कुछ भी आपके फ़ोन से बाहर नहीं जाता।</string>
-    <string name="lang_hi_hint">Google की आवाज़ पहचान इस्तेमाल होती है (Google ऐप चाहिए; यह इंटरनेट इस्तेमाल कर सकता है)। जगाने वाला शब्द अब भी ऑफ़लाइन काम करता है। जवाब अंग्रेज़ी में बोले जाते हैं।</string>
+    <string name="lang_hi_hint">Android की स्पीच पहचान इस्तेमाल होती है; Auto/Online मोड में इंटरनेट लग सकता है। Offline मोड के लिए Android का हिंदी ऑफ़लाइन स्पीच पैक इंस्टॉल होना चाहिए। जवाब चुनी हुई आवाज़ में मिलेंगे; Android System आवाज़ बिना Voice API Key के हिंदी बोल सकती है।</string>
     <string name="lang_en_hint">आपके फ़ोन पर ऑफ़लाइन पहचान। सिर्फ़ अंग्रेज़ी।</string>
     <string name="models_title">मॉडल</string>
-    <string name="models_intro">Jarvis आपका मुख्य मॉडल (★) इस्तेमाल करता है। किसी मॉडल को बदलने या मुख्य बनाने के लिए उस पर टैप करें।</string>
+    <string name="models_intro">Cloud मॉडल के लिए उस Provider की अपनी API कुंजी चाहिए। Jarvis का built-in फ़ोन वाला AI इस्तेमाल करने के लिए Cloud Key जरूरी नहीं है; Settings → Assistant में इसे डाउनलोड करें। LM Studio और Ollama के लोकल मॉडल को Cloud Provider Key नहीं चाहिए।</string>
     <string name="no_models">अभी कोई मॉडल नहीं</string>
-    <string name="no_models_hint">Claude, OpenAI, या अपने कंप्यूटर पर LM Studio या Ollama से चल रहा मॉडल जोड़ें।</string>
+    <string name="no_models_hint">Settings → Assistant से फ़ोन का built-in AI इस्तेमाल करें, या Cloud मॉडल (API कुंजी जरूरी) अथवा LM Studio/Ollama का लोकल सर्वर जोड़ें।</string>
     <string name="add_model">मॉडल जोड़ें</string>
     <string name="use_backup_models">बैकअप मॉडल इस्तेमाल करें</string>
     <string name="backup_models_hint">अगर मुख्य मॉडल तक न पहुंचा जा सके (ऑफ़लाइन, क्रेडिट ख़त्म, सर्वर बंद), तो Jarvis ऊपर से नीचे आपके दूसरे मॉडल के साथ काम जारी रखता है।</string>
@@ -183,10 +184,12 @@
     <string name="ob_bg_body">Jarvis को बैकग्राउंड में चलने दें, ताकि स्क्रीन बंद होने पर भी मैं \"Hey Jarvis\" सुन सकूं।\n\nSamsung, Xiaomi और कुछ दूसरे फ़ोन पर Jarvis की बैटरी सेटिंग को \"Unrestricted\" पर भी सेट करें।</string>
     <string name="continue_anyway">फिर भी आगे बढ़ें</string>
     <string name="ob_dl_title">कान और आवाज़</string>
-    <string name="ob_dl_body">तीन डाउनलोड जो पूरी तरह आपके फ़ोन पर चलते हैं: \"Hey Jarvis\" सुनने वाला, आपके आदेशों के लिए आवाज़ पहचान, और Kokoro, एक स्वाभाविक आवाज़। हो सके तो Wi-Fi इस्तेमाल करें। डाउनलोड होते समय आप आगे बढ़ सकते हैं।</string>
+    <string name="ob_dl_body">दो वैकल्पिक डाउनलोड आपके फ़ोन पर चलते हैं: "Hey Jarvis" सुनने वाला वेक-वर्ड मॉडल और केवल अंग्रेज़ी पहचानने वाला ऑफ़लाइन स्पीच मॉडल। हिंदी के लिए Online मोड में Android स्पीच सेवा और Offline मोड में Android की on-device सेवा इस्तेमाल होती है, यदि हिंदी ऑफ़लाइन पैक इंस्टॉल हो। Jarvis में अलग हिंदी मॉडल अभी शामिल नहीं है। फ़ोन की सिस्टम आवाज़ बिना Voice API Key के हिंदी बोलती है। हो सके तो Wi-Fi इस्तेमाल करें।</string>
     <string name="download_all">सब डाउनलोड करें (175 MB)</string>
     <string name="ob_model_title">मेरा दिमाग़ जोड़ें</string>
     <string name="ob_model_body_none">सोचने का काम करने वाला AI चुनें: Claude, OpenAI, या आपके अपने कंप्यूटर पर LM Studio या Ollama वाला मॉडल। आप बाद में और मॉडल जोड़कर किसी एक को मुख्य चुन सकते हैं।</string>
+    <string name="ob_model_body_local">बिना Cloud API Key के फ़ोन में मौजूद On-device AI इस्तेमाल करें। ज़रूरत पड़ने पर Jarvis अपना लोकल मॉडल डाउनलोड करेगा (लगभग 1 GB); Wi-Fi बेहतर है। चाहें तो बाद में Cloud मॉडल जोड़ सकते हैं।</string>
+    <string name="on_device_ai">फ़ोन का AI</string>
     <string name="ob_model_body">मैं %1$s से सोचूंगा। आप मॉडल पेज पर और मॉडल जोड़ सकते हैं और मुख्य मॉडल बदल सकते हैं।</string>
     <string name="ob_done_title">सभी सिस्टम चालू</string>
     <string name="ob_done_body">कभी भी \"Hey Jarvis\" कहें, या ऐप में माइक पर टैप करें। बोलकर देखें: \"Hey Jarvis, message my wife on WhatsApp and tell her I love her.\"</string>
@@ -199,8 +202,9 @@
     <string name="item_bg_sub">स्क्रीन बंद होने पर भी Jarvis को सुनते रहने देता है</string>
     <string name="item_wake_title">जगाने वाला शब्द</string>
     <string name="item_wake_sub">ऑफ़लाइन \"Hey Jarvis\" पहचान · 17 MB</string>
-    <string name="item_speech_title">आवाज़ पहचान</string>
-    <string name="item_speech_sub">आपके आदेश ऑफ़लाइन समझता है · 57 MB</string>
+    <string name="offline_hindi_asr_missing">Android में ऑफ़लाइन हिंदी स्पीच पैक उपलब्ध नहीं है। अपनी स्पीच सेवा की सेटिंग में हिंदी ऑफ़लाइन डेटा इंस्टॉल करें या Jarvis को Auto/Online मोड पर रखें।</string>
+    <string name="item_speech_title">ऑफ़लाइन अंग्रेज़ी आवाज़ पहचान</string>
+    <string name="item_speech_sub">केवल अंग्रेज़ी आदेश · 57 MB। हिंदी पहचान Android स्पीच सेवा से होती है; Offline के लिए हिंदी पैक इंस्टॉल होना चाहिए।</string>
     <string name="item_voice_title">Kokoro आवाज़</string>
     <string name="item_voice_sub">फ़ोन पर चलने वाली स्वाभाविक आवाज़ · 100 MB</string>
     <string name="toast_a11y">\"Installed apps\" (या \"Downloaded apps\") पर टैप करें, फिर \"Jarvis phone control\" पर, और उसे चालू करें।</string>
@@ -244,4 +248,13 @@
     <string name="steps_load_failed">दर्ज कदम लोड नहीं हो सके।</string>
     <string name="no_steps">इस काम के लिए कोई कदम दर्ज नहीं हुआ।</string>
     <string name="step_of">कदम %1$d / %2$d\n\n%3$s</string>
+    <string name="boot_channel">Jarvis स्टार्टअप</string>
+    <string name="boot_title">Jarvis शुरू होने के लिए तैयार है</string>
+    <string name="boot_message">सुनना शुरू करने के लिए यहां टैप करें। Android को माइक्रोफ़ोन से दोबारा सुनना शुरू करने से पहले ऐप खोलना ज़रूरी है।</string>
+    <string name="boot_start_failed">Android, Jarvis शुरू नहीं कर सका। ऐप खोलकर फिर कोशिश करें।</string>
+    <string name="export_memories">Jarvis का डेटा एक्सपोर्ट करें</string>
+    <string name="export_memories_warning">इस फ़ाइल में सहेजे गए नोट, पसंद, ऐप के नाम, सीखी गई सुधार जानकारी और कामों का इतिहास होगा। इसमें निजी जानकारी हो सकती है। इसे केवल भरोसेमंद जगह पर सहेजें।</string>
+    <string name="continue_export">फ़ाइल की जगह चुनें</string>
+    <string name="export_success">Jarvis का डेटा सफलतापूर्वक एक्सपोर्ट हुआ।</string>
+    <string name="export_failed">Jarvis का डेटा एक्सपोर्ट नहीं हो सका।</string>
 </resources>

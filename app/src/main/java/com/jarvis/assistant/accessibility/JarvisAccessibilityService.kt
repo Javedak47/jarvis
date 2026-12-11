@@ -19,7 +19,6 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.annotation.RequiresApi
 import com.jarvis.assistant.Settings
-import com.jarvis.assistant.service.JarvisService
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -66,8 +65,8 @@ class JarvisAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         instance = this
-        // An enabled accessibility service is a good moment to make sure the listener is running.
-        if (Settings(this).wakeWordEnabled) runCatching { JarvisService.startIfSwitchedOn(this) }
+        // Do not start a microphone foreground service from this background callback on Android 14+.
+        // The post-boot notification opens MainActivity, where the user can start it visibly.
         bubble.foreground = foregroundApp()
         bubble.refresh()
     }

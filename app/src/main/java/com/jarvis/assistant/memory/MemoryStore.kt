@@ -14,7 +14,7 @@ import com.jarvis.assistant.router.AppMatcher
  * screen. Only eligible task titles can enter a model prompt. Call database methods from a worker thread.
  */
 class MemoryStore private constructor(context: Context) :
-    SQLiteOpenHelper(context.applicationContext, DB_NAME, null, DB_VERSION) {
+    SQLiteOpenHelper(context.applicationContext, DATABASE_NAME, null, DB_VERSION) {
 
     enum class Kind { ALIAS, FACT, TASK }
 
@@ -326,6 +326,65 @@ class MemoryStore private constructor(context: Context) :
         return removed
     }
 
+
+
+    /** Exports every locally stored memory source. Called only after explicit user consent. */
+    fun exportJson(learned: MemoryManager): String {
+        val root = org.json.JSONObject()
+            .put("schemaVersion", 1)
+            .put("exportedAt", System.currentTimeMillis())
+            .put("app", "Jarvis")
+        val learnedMemories = org.json.JSONArray()
+        learned.getAllMemories().forEach { item ->
+            learnedMemories.put(org.json.JSONObject()
+                .put("id", item.id).put("category", item.category).put("key", item.key)
+                .put("value", item.value).put("confidence", item.confidence)
+                .put("createdAt", item.createdAt).put("updatedAt", item.updatedAt))
+        }
+        root.put("learnedMemories", learnedMemories)
+        val learnedAliases = org.json.JSONArray()
+        learned.getAllAliases().forEach { item ->
+            learnedAliases.put(org.json.JSONObject().put("id", item.id).put("trigger", item.trigger)
+                .put("target", item.target).put("type", item.type))
+        }
+        root.put("learnedAliases", learnedAliases)
+        val corrections = org.json.JSONArray()
+        learned.getAllCorrections().forEach { item ->
+            corrections.put(org.json.JSONObject().put("id", item.id).put("phrase", item.phrase)
+                .put("action", item.action).put("usageCount", item.usageCount))
+        }
+        root.put("commandCorrections", corrections)
+
+        val db = readableDatabase
+        val aliases = org.json.JSONArray()
+        db.rawQuery("SELECT id, phrase, target, label, hits, updated FROM alias ORDER BY id", null).use { c ->
+            while (c.moveToNext()) aliases.put(org.json.JSONObject().put("id", c.getLong(0))
+                .put("phrase", c.getString(1)).put("target", c.getString(2)).put("label", c.getString(3))
+                .put("hits", c.getInt(4)).put("updatedAt", c.getLong(5)))
+        }
+        root.put("appAliasesAndPhraseCorrections", aliases)
+        val facts = org.json.JSONArray()
+        db.rawQuery("SELECT id, text, style, updated FROM fact ORDER BY id", null).use { c ->
+            while (c.moveToNext()) facts.put(org.json.JSONObject().put("id", c.getLong(0))
+                .put("text", c.getString(1)).put("isStyle", c.getInt(2) == 1).put("updatedAt", c.getLong(3)))
+        }
+        root.put("notes", facts)
+        val tasks = org.json.JSONArray()
+        db.rawQuery("SELECT id, text, ok, state, updated, for_context FROM task ORDER BY id", null).use { c ->
+            while (c.moveToNext()) {
+                val taskId = c.getLong(0)
+                val stepsJson = org.json.JSONArray()
+                steps(taskId).forEach { stepsJson.put(it) }
+                tasks.put(org.json.JSONObject().put("id", taskId).put("command", c.getString(1))
+                    .put("success", c.getInt(2) == 1).put("state", c.getString(3))
+                    .put("updatedAt", c.getLong(4)).put("allowedInModelContext", c.getInt(5) == 1)
+                    .put("steps", stepsJson))
+            }
+        }
+        root.put("taskHistory", tasks)
+        return root.toString(2)
+    }
+
     fun clearAll() {
         val db = writableDatabase
         db.delete("alias", null, null)
@@ -370,7 +429,7 @@ class MemoryStore private constructor(context: Context) :
     }
 
     companion object {
-        private const val DB_NAME = "jarvis_memory.db"
+        const val DATABASE_NAME = "jarvis_memory.db"
         private const val DB_VERSION = 3
         const val MAX_FACTS = 300
         const val MAX_TASKS = 100

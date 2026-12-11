@@ -1,6 +1,11 @@
 package com.jarvis.assistant.ui
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.widget.Toast
+import androidx.core.content.ContextCompat
+import com.jarvis.assistant.service.JarvisService
 import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
@@ -13,6 +18,7 @@ import com.jarvis.assistant.databinding.ActivityMainBinding
 class MainActivity : AppCompatActivity() {
 
     private lateinit var ui: ActivityMainBinding
+    private var bootPermissionRequestPending = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -40,7 +46,40 @@ class MainActivity : AppCompatActivity() {
         if (savedInstanceState == null) {
             ui.nav.selectedItemId = intent.getIntExtra(EXTRA_TAB, R.id.nav_home)
             // Ask for anything Android lets an app request directly, every time it's missing.
-            if (!Setup.isDone(this, Setup.Item.MICROPHONE)) requestPermissions(Setup.PERMISSIONS, 1)
+            if (!intent.getBooleanExtra(EXTRA_START_AFTER_BOOT, false) && !Setup.isDone(this, Setup.Item.MICROPHONE)) {
+                requestPermissions(Setup.PERMISSIONS, 1)
+            }
+        }
+        if (intent.getBooleanExtra(EXTRA_START_AFTER_BOOT, false)) startAfterBootWhenAllowed()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.getBooleanExtra(EXTRA_START_AFTER_BOOT, false)) startAfterBootWhenAllowed()
+    }
+
+    private fun startAfterBootWhenAllowed() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            intent.removeExtra(EXTRA_START_AFTER_BOOT)
+            if (!JarvisService.start(this)) Toast.makeText(this, R.string.boot_start_failed, Toast.LENGTH_LONG).show()
+            return
+        }
+        if (!bootPermissionRequestPending) {
+            bootPermissionRequestPending = true
+            requestPermissions(Setup.PERMISSIONS, BOOT_PERMISSION_REQUEST)
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != BOOT_PERMISSION_REQUEST) return
+        bootPermissionRequestPending = false
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            intent.removeExtra(EXTRA_START_AFTER_BOOT)
+            if (!JarvisService.start(this)) Toast.makeText(this, R.string.boot_start_failed, Toast.LENGTH_LONG).show()
+        } else {
+            Toast.makeText(this, R.string.needs_mic, Toast.LENGTH_LONG).show()
         }
     }
 
@@ -52,5 +91,7 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_TAB = "tab"
+        const val EXTRA_START_AFTER_BOOT = "start_after_boot"
+        private const val BOOT_PERMISSION_REQUEST = 702
     }
 }

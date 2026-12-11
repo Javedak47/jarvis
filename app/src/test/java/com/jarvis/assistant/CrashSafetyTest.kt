@@ -40,6 +40,7 @@ class CrashSafetyTest {
     fun setUp() {
         ctx.getSharedPreferences("jarvis", Context.MODE_PRIVATE).edit().clear().commit()
         shadowOf(ApplicationProvider.getApplicationContext<android.app.Application>()).grantPermissions(Manifest.permission.RECORD_AUDIO)
+        ShadowTextToSpeech.addLanguageAvailability(com.jarvis.assistant.persona.ReplyLanguage.voiceLocale("en"))
     }
 
     private fun fakeInstall(dir: File, names: Collection<String>) {
@@ -72,6 +73,8 @@ class CrashSafetyTest {
 
     @Test
     fun kokoroFailingFallsBackAndStillFinishesSpeaking() {
+        Settings(ctx).apply { voiceEngine = "kokoro"; speechLanguage = "en" }
+        Settings(ctx).voiceEngine = "kokoro"
         fakeInstall(Kokoro.modelDir(ctx), listOf("voices.bin", "model.int8.onnx", "tokens.txt"))
         val speaker = Speaker(ctx)
         assertTrue(speaker.usingKokoro)

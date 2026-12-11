@@ -203,4 +203,30 @@ class MemoryStoreTest {
         assertTrue(store.promptContext("biryani", toLocal = false, shareWithCloud = false).isEmpty())
         assertTrue(store.promptContext("biryani", toLocal = false, shareWithCloud = true).contains("biryani"))
     }
+    @Test
+    fun exportIncludesBothMemoryDatabasesAndTaskSteps() {
+        store.addAlias("yt", "com.google.android.youtube", "YouTube")
+        store.addPhraseCorrection("you tube", "youtube")
+        store.addFact("I prefer concise replies", true)
+        val task = store.startTask("open maps", true)!!
+        store.appendStep(task, "Opened Maps.")
+        store.finishTask(task, "Completed")
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val learned = MemoryManager(ctx)
+        learned.clearAll()
+        learned.savePreference("reply_style", "concise")
+        learned.saveAlias("maps app", "Maps")
+        learned.saveCorrection("open map", "launch Maps")
+        val json = org.json.JSONObject(store.exportJson(learned))
+        assertEquals(1, json.getInt("schemaVersion"))
+        assertEquals(1, json.getJSONArray("learnedMemories").length())
+        assertTrue(json.getJSONArray("learnedAliases").length() >= 1)
+        assertEquals(1, json.getJSONArray("commandCorrections").length())
+        assertEquals(2, json.getJSONArray("appAliasesAndPhraseCorrections").length())
+        assertEquals(1, json.getJSONArray("notes").length())
+        val tasks = json.getJSONArray("taskHistory")
+        assertEquals(1, tasks.length())
+        assertEquals("Opened Maps.", tasks.getJSONObject(0).getJSONArray("steps").getString(1))
+    }
+
 }

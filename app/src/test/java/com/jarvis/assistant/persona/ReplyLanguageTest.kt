@@ -18,16 +18,25 @@ class ReplyLanguageTest {
     }
 
     @Test
+    fun systemVoiceUsesTheSelectedReplyLanguage() {
+        assertEquals(Locale.forLanguageTag("hi-IN"), ReplyLanguage.voiceLocale("hi", Locale.US))
+        assertEquals(Locale.forLanguageTag("en-IN"), ReplyLanguage.voiceLocale("en", Locale("hi", "IN")))
+        assertEquals(Locale.forLanguageTag("en-GB"), ReplyLanguage.voiceLocale("en", Locale.UK))
+    }
+
+    @Test
     fun hindiModeListensInHindi() {
         assertEquals("hi-IN", ReplyLanguage.recognizerTag("hi", Locale.US))
     }
 
     @Test
-    fun chatPromptAsksForEnglishInBothModes() {
+    fun hindiModeRequestsHindiOrNaturalHinglishReplies() {
         val en = JarvisService.chatPrompt("en")
         val hi = JarvisService.chatPrompt("hi")
         assertTrue(en.contains("Always answer in English"))
-        assertTrue(hi.contains("always answer in English"))
-        assertFalse(en.contains("Hindi or Hinglish."))
+        assertTrue(hi.contains("natural Hindi"))
+        assertTrue(hi.contains("natural Hinglish"))
+        assertTrue(hi.contains("Devanagari"))
+        assertFalse(hi.contains("always answer in English"))
     }
 }

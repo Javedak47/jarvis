@@ -212,6 +212,8 @@ class JarvisService : Service() {
         } catch (e: Exception) {
             // Android refuses microphone services without the permission, or when started from the background.
             Log.w(TAG, "could not start in the foreground", e)
+            // Do not leave the persisted switch enabled when Android rejects microphone FGS startup.
+            settings.switchedOn = false
             startFailed = true
             stopSelf()
             return
@@ -444,10 +446,30 @@ class JarvisService : Service() {
                     speaker.speak(prompt) { island { if (it.isShowing) it.speakingDone() } }
                 }
             }, 700)
+        } else if (settings.aiMode == AiMode.OFFLINE && settings.speechLanguage == "hi" && !locked) {
+            // Android 12+ can expose a true on-device recognizer. Never fall back to Google's
+            // network recognizer in Offline mode; if the Hindi pack is missing, explain clearly.
+            voice.stop()
+            google.listenOnDevice(googleLanguage()) { text ->
+                if (text == null) {
+                    state = State.IDLE
+                    resumeListening()
+                    update(getString(R.string.offline_hindi_asr_missing))
+                } else {
+                    onHeard(text, followUp, interrupted)
+                }
+            }
         } else if (settings.aiMode == AiMode.OFFLINE || locked) {
             state = State.IDLE
             resumeListening()
-            update("Unlock Jarvis and type your command, or install offline English recognition.")
+            val message = when {
+                locked -> "Unlock Jarvis to use voice commands."
+                settings.speechLanguage == "hi" ->
+                    "Hindi/Hinglish offline speech recognition is not available from Android on this phone. Install an offline Hindi speech pack or switch to Auto/Online mode."
+                else ->
+                    "Offline English speech recognition is not installed. Download it in Settings, switch to Online/Auto, or type your command."
+            }
+            update(message)
         } else {
             voice.stop() // Google's recognizer needs the microphone
             val heard: (String?) -> Unit = { text -> onHeard(text, followUp) }
@@ -1285,15 +1307,22 @@ class JarvisService : Service() {
         /** Set by the visible activity to mirror status changes. Called on the main thread. */
         var statusListener: ((String) -> Unit)? = null
 
-        /** Returns false if Jarvis can't start yet because microphone permission is missing. */
+        /** Starts only with microphone permission; Android may still reject a foreground-service start. */
         fun start(context: Context, action: String? = null, task: String? = null): Boolean {
             if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
                 return false
             }
-            Settings(context).switchedOn = true
+            val settings = Settings(context)
+            settings.switchedOn = true
             val intent = Intent(context, JarvisService::class.java).setAction(action).putExtra(EXTRA_TASK, task)
-            ContextCompat.startForegroundService(context, intent)
-            return true
+            return try {
+                ContextCompat.startForegroundService(context, intent)
+                true
+            } catch (e: Exception) {
+                settings.switchedOn = false
+                Log.w(TAG, "Android refused to start the microphone foreground service", e)
+                false
+            }
         }
 
         /** Turns Jarvis off and keeps it off until the user turns it on again. */
@@ -1303,7 +1332,7 @@ class JarvisService : Service() {
             context.stopService(Intent(context, JarvisService::class.java))
         }
 
-        /** For automatic starts (boot, phone control connecting): only if the user left Jarvis on. */
+        /** Checks the saved on/off preference. The app UI must initiate microphone startup while visible. */
         fun startIfSwitchedOn(context: Context) {
             if (Settings(context).switchedOn) start(context)
         }

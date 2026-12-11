@@ -48,7 +48,11 @@
     <string name="section_listening">Listening</string>
     <string name="listen_wake_word">Listen for the wake word</string>
     <string name="change_wake_phrase">Change wake phrase</string>
-    <string name="start_on_boot">Start when the phone turns on</string>
+    <string name="start_on_boot">Notify me after the phone restarts</string>
+    <string name="boot_channel">Jarvis startup</string>
+    <string name="boot_title">Jarvis is ready to start</string>
+    <string name="boot_message">Tap here to start listening. Android requires you to open the app before microphone listening can resume.</string>
+    <string name="boot_start_failed">Android could not start Jarvis. Open the app and try again.</string>
     <string name="interrupt_by_talking">Interrupt by talking</string>
     <string name="interrupt_by_talking_hint">Talk over Jarvis, or say \"stop\", and it stops and listens. Keeps the microphone on while it speaks, with echo cancellation.</string>
     <string name="keep_listening">Keep listening after replies</string>
@@ -62,7 +66,7 @@
     <string name="show_island">Show the task island at the top while Jarvis works. You can also hide or show it from Jarvis\'s notification during a task.</string>
     <string name="show_bubble">Show the floating bubble over other apps. Tap it to talk, drag it anywhere, hold it to open Jarvis. Needs phone control.</string>
     <string name="bubble_description">Talk to Jarvis</string>
-    <string name="allow_screenshots">Let vision models see screenshots</string>
+    <string name="allow_screenshots">Allow AI to view screenshots (off by default; screen content may be sent to your selected AI provider)</string>
     <string name="max_steps">Max steps per task</string>
     <string name="rerun_setup">Run the setup walkthrough again</string>
     <string name="engine_kokoro">Kokoro · on phone</string>
@@ -78,6 +82,7 @@
     <string name="kokoro_slow">On this phone Kokoro takes %1$.1f seconds to make each second of speech, so it pauses between phrases. A cloud voice or the phone\'s own voice won\'t pause.</string>
     <string name="played_backup">%1$s\nPlayed the backup voice instead.</string>
     <string name="kokoro_problem">Kokoro problem: %1$s</string>
+    <string name="system_voice_problem">Android system voice problem: %1$s</string>
     <string name="openai_key_hint">Get a key at platform.openai.com → API keys. If you\'ve added an OpenAI model, its key is used automatically.</string>
     <string name="openai_voice_hint">alloy, ash, ballad, coral, echo, fable, onyx, nova, sage, shimmer or verse</string>
     <string name="elevenlabs_key_hint">Get a key at elevenlabs.io → Developers → API keys.</string>
@@ -104,7 +109,7 @@
     <string name="mode_online">Online</string>
     <string name="mode_offline">Offline</string>
     <string name="lang_en">English · offline</string>
-    <string name="lang_hi">Hindi / Hinglish · Google</string>
+    <string name="lang_hi">Hindi / Hinglish · Android speech</string>
     <string name="runtime_unsupported">This build has no on-device runtime. The model in Termux or your cloud models are used instead.</string>
     <string name="runtime_downloading_percent">Downloading the on-device model: %1$d%% (%2$s)</string>
     <string name="runtime_downloading">Downloading the on-device model… (%1$s)</string>
@@ -122,12 +127,12 @@
     <string name="mode_auto_hint">Short, simple questions use the model on your phone. Hard, current-events or Hindi questions use your cloud models when the internet works.</string>
     <string name="mode_online_hint">Cloud models first, the on-phone model if the internet is down.</string>
     <string name="mode_offline_hint">Only the on-phone model answers. Nothing leaves your phone.</string>
-    <string name="lang_hi_hint">Uses Google speech recognition (needs the Google app; it may use the internet). Wake word still works offline. Replies are spoken in English.</string>
+    <string name="lang_hi_hint">Uses Android speech recognition; it may use the internet in Auto/Online mode. Offline mode requires an installed Android Hindi speech pack. Replies use your selected voice; Android System voice can speak Hindi without a voice API key.</string>
     <string name="lang_en_hint">Offline recognition on your phone. English only.</string>
     <string name="models_title">Models</string>
-    <string name="models_intro">Jarvis uses your primary model (★). Tap a model to edit it or make it primary.</string>
+    <string name="models_intro">Cloud models need their own provider API key. You do not need a cloud key to use Jarvis\'s built-in on-device AI; download it in Settings → Assistant. LM Studio and Ollama can use local models without a cloud provider key.</string>
     <string name="no_models">No models yet</string>
-    <string name="no_models_hint">Add Claude, OpenAI, or a model running on your own computer with LM Studio or Ollama.</string>
+    <string name="no_models_hint">You can use the built-in on-device AI from Settings → Assistant, or add a cloud model (API key required) or a local LM Studio/Ollama server.</string>
     <string name="add_model">Add model</string>
     <string name="use_backup_models">Use backup models</string>
     <string name="backup_models_hint">If the primary model can\'t be reached (offline, out of credit, server down), Jarvis carries on with your other models, top to bottom.</string>
@@ -183,10 +188,12 @@
     <string name="ob_bg_body">Allow Jarvis to run in the background so I can still hear \"Hey Jarvis\" when your screen is off.\n\nOn Samsung, Xiaomi and some other phones, also set Jarvis\'s battery setting to \"Unrestricted\".</string>
     <string name="continue_anyway">Continue anyway</string>
     <string name="ob_dl_title">Ears and a voice</string>
-    <string name="ob_dl_body">Three downloads that run entirely on your phone: the \"Hey Jarvis\" listener, speech recognition for your commands, and Kokoro, a natural-sounding voice. Use Wi-Fi if you can. You can carry on while they download.</string>
+    <string name="ob_dl_body">Two optional downloads run on your phone: the "Hey Jarvis" wake-word listener and an English-only offline speech recognizer. Hindi uses Android speech recognition online, or its on-device recognizer in Offline mode when an offline Hindi pack is installed. A bundled Hindi model is not included yet. The phone\'s built-in system voice speaks Hindi without a voice API key. Use Wi-Fi if you can.</string>
     <string name="download_all">Download all (175 MB)</string>
     <string name="ob_model_title">Connect my brain</string>
     <string name="ob_model_body_none">Choose the AI that does the thinking: Claude, OpenAI, or a model on your own computer with LM Studio or Ollama. You can add more later and pick a primary one.</string>
+    <string name="ob_model_body_local">Use the built-in on-device AI without a cloud API key. Jarvis downloads its local model when needed (about 1 GB); Wi-Fi is recommended. You can add cloud models later if you want.</string>
+    <string name="on_device_ai">On-device AI</string>
     <string name="ob_model_body">I\'ll think with %1$s. You can add more models and change the primary one on the Models page.</string>
     <string name="ob_done_title">All systems online</string>
     <string name="ob_done_body">Say \"Hey Jarvis\" any time, or tap the mic in the app. Try: \"Hey Jarvis, message my wife on WhatsApp and tell her I love her.\"</string>
@@ -199,8 +206,9 @@
     <string name="item_bg_sub">Keeps Jarvis listening with the screen off</string>
     <string name="item_wake_title">Wake word</string>
     <string name="item_wake_sub">Offline \"Hey Jarvis\" detector · 17 MB</string>
-    <string name="item_speech_title">Speech recognition</string>
-    <string name="item_speech_sub">Understands your commands offline · 57 MB</string>
+    <string name="offline_hindi_asr_missing">Android does not have an offline Hindi speech pack available. Install Hindi offline speech data in your speech service settings, or switch Jarvis to Auto/Online mode.</string>
+    <string name="item_speech_title">Offline English speech recognition</string>
+    <string name="item_speech_sub">English commands only · 57 MB. Hindi uses Android speech recognition; offline use depends on an installed Android Hindi pack.</string>
     <string name="item_voice_title">Kokoro voice</string>
     <string name="item_voice_sub">Natural on-device voice · 100 MB</string>
     <string name="toast_a11y">Tap \"Installed apps\" (or \"Downloaded apps\"), then \"Jarvis phone control\", and switch it on.</string>
@@ -244,4 +252,9 @@
     <string name="steps_load_failed">Couldn’t load the recorded steps.</string>
     <string name="no_steps">No steps were recorded for this task.</string>
     <string name="step_of">Step %1$d of %2$d\n\n%3$s</string>
+    <string name="export_memories">Export Jarvis data</string>
+    <string name="export_memories_warning">This file contains saved notes, preferences, app names, learned corrections and task history. It may include private information. Save it only somewhere you trust.</string>
+    <string name="continue_export">Choose file location</string>
+    <string name="export_success">Jarvis data exported successfully.</string>
+    <string name="export_failed">Could not export Jarvis data.</string>
 </resources>

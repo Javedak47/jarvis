@@ -88,6 +88,15 @@ data class ProviderConfig(
 
 class Settings(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("jarvis", Context.MODE_PRIVATE)
+    private val secrets = SecretStore()
+
+    init {
+        // Older releases enabled screenshots by default. Reset that legacy default once so every upgrade
+        // requires a fresh, explicit opt-in before screen content can be sent to an AI provider.
+        if (!prefs.getBoolean("screenshots_privacy_migrated", false)) {
+            prefs.edit().putBoolean("screenshots", false).putBoolean("screenshots_privacy_migrated", true).apply()
+        }
+    }
 
     var maxSteps: Int
         get() = prefs.getInt("max_steps", 40)
@@ -95,7 +104,7 @@ class Settings(context: Context) {
 
     /** Whether the model may request screenshots (needs a vision-capable model and Android 11+). */
     var allowScreenshots: Boolean
-        get() = prefs.getBoolean("screenshots", true) // on by default, as in the first versions
+        get() = prefs.getBoolean("screenshots", false) // privacy-first: screen sharing must be explicitly enabled
         set(v) = prefs.edit().putBoolean("screenshots", v).apply()
 
     var customWakePhrase: String
@@ -160,7 +169,17 @@ class Settings(context: Context) {
     fun profiles(): List<ModelProfile> {
         migrateLegacyProvider()
         val arr = JSONArray(prefs.getString("profiles", "[]"))
-        return (0 until arr.length()).map { ModelProfile.fromJson(arr.getJSONObject(it)) }
+        val profiles = (0 until arr.length()).map { index ->
+            val stored = arr.getJSONObject(index)
+            val decoded = JSONObject(stored.toString()).put("key", secrets.decrypt(stored.optString("key")))
+            ModelProfile.fromJson(decoded)
+        }
+        // Transparently upgrade older plaintext profile keys the first time settings are read.
+        if ((0 until arr.length()).any { i ->
+                val key = arr.getJSONObject(i).optString("key")
+                key.isNotEmpty() && !key.startsWith("enc:v1:")
+            }) writeProfiles(profiles)
+        return profiles
     }
 
     var primaryId: String?
@@ -189,8 +208,12 @@ class Settings(context: Context) {
         if (prefs.getString("primary", null) == id) primaryId = profiles().firstOrNull()?.id
     }
 
-    private fun writeProfiles(list: List<ModelProfile>) =
-        prefs.edit().putString("profiles", JSONArray(list.map { it.toJson() }).toString()).apply()
+    private fun writeProfiles(list: List<ModelProfile>) {
+        val stored = JSONArray(list.map { profile ->
+            profile.toJson().put("key", secrets.encrypt(profile.apiKey))
+        })
+        prefs.edit().putString("profiles", stored.toString()).apply()
+    }
 
     /** Earlier versions stored one setting per provider; turn any that were filled in into profiles. */
     private fun migrateLegacyProvider() {
@@ -206,10 +229,14 @@ class Settings(context: Context) {
             )
         }
         val legacyPrimary = prefs.getString("provider", null)
+        writeProfiles(migrated)
         prefs.edit()
-            .putString("profiles", JSONArray(migrated.map { it.toJson() }).toString())
             .putString("primary", migrated.firstOrNull { it.providerId == legacyPrimary }?.id ?: migrated.firstOrNull()?.id)
             .apply()
+        // Remove legacy per-provider plaintext credentials after the encrypted profile copy is saved.
+        prefs.edit().apply {
+            PROVIDERS.forEach { remove("p.${it.id}.key") }
+        }.apply()
     }
 
     // ---- Voice ----
@@ -219,7 +246,7 @@ class Settings(context: Context) {
      * cloud voice in [CLOUD_VOICES] ("openai", "gemini", "elevenlabs", "fish", "custom").
      */
     var voiceEngine: String
-        get() = prefs.getString("voice_engine", "kokoro")!!
+        get() = prefs.getString("voice_engine", "system")!!
         set(v) = prefs.edit().putString("voice_engine", v).apply()
 
     var kokoroSpeaker: Int
@@ -234,9 +261,14 @@ class Settings(context: Context) {
 
     fun cloudVoice(id: String): CloudVoiceConfig {
         val preset = CLOUD_VOICES.first { it.id == id }
+        val storedKey = prefs.getString("tts_${id}_key", "")!!
+        val decodedKey = secrets.decrypt(storedKey)
+        if (decodedKey.isNotEmpty() && !storedKey.startsWith("enc:v1:")) {
+            prefs.edit().putString("tts_${id}_key", secrets.encrypt(decodedKey)).apply()
+        }
         return CloudVoiceConfig(
             id = id,
-            apiKey = prefs.getString("tts_${id}_key", "")!!.ifEmpty {
+            apiKey = decodedKey.ifEmpty {
                 when (id) {
                     "openai" -> keyFromModels("openai")
                     "gemini" -> keyFromModels("gemini")
@@ -251,7 +283,7 @@ class Settings(context: Context) {
 
     fun saveCloudVoice(c: CloudVoiceConfig) {
         prefs.edit()
-            .putString("tts_${c.id}_key", c.apiKey.trim())
+            .putString("tts_${c.id}_key", secrets.encrypt(c.apiKey.trim()))
             .putString("tts_${c.id}_model", c.model.trim())
             .putString("tts_${c.id}_voice", c.voice.trim())
             .putString("tts_${c.id}_url", c.baseUrl.trim().trimEnd('/'))
@@ -283,7 +315,7 @@ class Settings(context: Context) {
 
     /** "en" = offline English recognizer; "hi" = Google recognizer in Hindi (also understands Hinglish). */
     var speechLanguage: String
-        get() = prefs.getString("speech_lang", "en") ?: "en"
+        get() = prefs.getString("speech_lang", "hi") ?: "hi"
         set(v) = prefs.edit().putString("speech_lang", if (v == "hi") "hi" else "en").apply()
 
     /** Ask before placing calls or sending messages. */
@@ -332,8 +364,15 @@ class Settings(context: Context) {
 
     /** Random key the app uses to talk to its own model server; no other app knows it. */
     var runtimeApiKey: String
-        get() = prefs.getString("runtime_key", "") ?: ""
-        set(v) = prefs.edit().putString("runtime_key", v).apply()
+        get() {
+            val stored = prefs.getString("runtime_key", "") ?: ""
+            val decoded = secrets.decrypt(stored)
+            if (decoded.isNotEmpty() && !stored.startsWith("enc:v1:")) {
+                prefs.edit().putString("runtime_key", secrets.encrypt(decoded)).apply()
+            }
+            return decoded
+        }
+        set(v) = prefs.edit().putString("runtime_key", secrets.encrypt(v)).apply()
 
     /** Minutes without a request before the model is unloaded to free about 1 GB of memory. 0 = keep it loaded. */
     var runtimeKeepWarmMinutes: Int

@@ -15,6 +15,7 @@ import com.jarvis.assistant.R
 import com.jarvis.assistant.Settings
 import com.jarvis.assistant.databinding.ActivityOnboardingBinding
 import com.jarvis.assistant.service.JarvisService
+import com.jarvis.assistant.runtime.EmbeddedRuntime
 
 /**
  * First-run walkthrough. Asks for what Android lets an app request directly, and takes the user
@@ -22,7 +23,7 @@ import com.jarvis.assistant.service.JarvisService
  */
 class OnboardingActivity : AppCompatActivity() {
 
-    private val DOWNLOADS = listOf(Setup.Item.WAKE_WORD, Setup.Item.SPEECH, Setup.Item.VOICE)
+    private val DOWNLOADS = listOf(Setup.Item.WAKE_WORD, Setup.Item.SPEECH)
 
     private enum class Step { WELCOME, MICROPHONE, PHONE_CONTROL, BACKGROUND, DOWNLOADS, MODEL, DONE }
 
@@ -73,7 +74,7 @@ class OnboardingActivity : AppCompatActivity() {
         Step.PHONE_CONTROL -> Setup.isDone(this, Setup.Item.PHONE_CONTROL)
         Step.BACKGROUND -> Setup.isDone(this, Setup.Item.BACKGROUND)
         Step.DOWNLOADS -> DOWNLOADS.all { Setup.isDone(this, it) }
-        Step.MODEL -> settings.primary() != null
+        Step.MODEL -> settings.primary() != null || (settings.embeddedRuntimeEnabled && EmbeddedRuntime.get(this).isSupported())
         else -> false
     }
 
@@ -120,8 +121,10 @@ class OnboardingActivity : AppCompatActivity() {
             Step.MODEL -> {
                 val primary = settings.primary()
                 show(R.drawable.ic_memory, R.string.ob_model_title,
-                    if (primary == null) getString(R.string.ob_model_body_none) else getString(R.string.ob_model_body, primary.name),
-                    if (primary == null) R.string.add_a_model else R.string.continue_)
+                    if (primary != null) getString(R.string.ob_model_body, primary.name)
+                    else if (settings.embeddedRuntimeEnabled && EmbeddedRuntime.get(this).isSupported()) getString(R.string.ob_model_body_local)
+                    else getString(R.string.ob_model_body_none),
+                    if (isDone(Step.MODEL)) R.string.continue_ else R.string.add_a_model)
             }
             Step.DONE -> show(0, R.string.ob_done_title, getString(R.string.ob_done_body), R.string.turn_on_jarvis)
         }

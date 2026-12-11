@@ -43,7 +43,7 @@ class SettingsFragment : Fragment() {
         ui.engineChips.select(settings.voiceEngine)
         ui.engineChips.setOnCheckedStateChangeListener { _, _ ->
             saveCloudFields()
-            settings.voiceEngine = ui.engineChips.selectedTag ?: "kokoro"
+            settings.voiceEngine = ui.engineChips.selectedTag ?: "system"
             showVoiceSection()
         }
         refreshers += Setup.bindRows(activity, ui.kokoroRow, listOf(Setup.Item.VOICE))
@@ -209,12 +209,18 @@ class SettingsFragment : Fragment() {
         }
         val voice = when {
             cloud != null -> "${cloud.name}"
+            settings.voiceEngine == "system" -> getString(R.string.engine_system)
             else -> KOKORO_VOICES.firstOrNull { it.sid == settings.kokoroSpeaker }?.name ?: "Jarvis"
         }
         ui.previewButton.isEnabled = false
         ui.previewButton.text = getString(R.string.speaking_ellipsis)
         val speaker = preview ?: Speaker(requireContext()).also { preview = it }
-        speaker.speak("Good evening. This is the $voice voice. All systems are online and ready when you are.") {
+        val previewText = if (settings.speechLanguage == "hi") {
+            "नमस्ते! मैं जार्विस हूँ। आपके सभी सिस्टम तैयार हैं। बताइए, मैं आपकी क्या मदद करूँ?"
+        } else {
+            "Good evening. This is the $voice voice. All systems are online and ready when you are."
+        }
+        speaker.speak(previewText) {
             _ui?.let {
                 it.previewButton.isEnabled = true
                 it.previewButton.setText(R.string.preview_voice)
@@ -226,6 +232,7 @@ class SettingsFragment : Fragment() {
                 it.voiceError.text = when {
                     factor != null -> it.root.context.getString(R.string.kokoro_slow, factor)
                     cloud != null -> it.root.context.getString(R.string.played_backup, error)
+                    settings.voiceEngine == "system" -> it.root.context.getString(R.string.system_voice_problem, error)
                     else -> it.root.context.getString(R.string.kokoro_problem, error)
                 }
             }

@@ -212,6 +212,25 @@ class MemoryManager(context: Context) {
         return list
     }
 
+
+
+    fun getAllCorrections(): List<CorrectionItem> {
+        val list = mutableListOf<CorrectionItem>()
+        try {
+            helper.readableDatabase.rawQuery(
+                "SELECT id, original_phrase, corrected_action, usage_count FROM command_corrections ORDER BY updated_at DESC", null
+            ).use { cursor ->
+                while (cursor.moveToNext()) list += CorrectionItem(
+                    id = cursor.getLong(0), phrase = cursor.getString(1),
+                    action = cursor.getString(2), usageCount = cursor.getInt(3)
+                )
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "getAllCorrections failed", e)
+        }
+        return list
+    }
+
     fun deleteMemory(id: Long): Boolean {
         return try {
             helper.writableDatabase.delete("memories", "id = ?", arrayOf(id.toString())) > 0
