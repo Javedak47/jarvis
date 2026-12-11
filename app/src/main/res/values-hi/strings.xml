@@ -252,4 +252,9 @@
     <string name="boot_title">Jarvis शुरू होने के लिए तैयार है</string>
     <string name="boot_message">सुनना शुरू करने के लिए यहां टैप करें। Android को माइक्रोफ़ोन से दोबारा सुनना शुरू करने से पहले ऐप खोलना ज़रूरी है।</string>
     <string name="boot_start_failed">Android, Jarvis शुरू नहीं कर सका। ऐप खोलकर फिर कोशिश करें।</string>
+    <string name="export_memories">Jarvis का डेटा एक्सपोर्ट करें</string>
+    <string name="export_memories_warning">इस फ़ाइल में सहेजे गए नोट, पसंद, ऐप के नाम, सीखी गई सुधार जानकारी और कामों का इतिहास होगा। इसमें निजी जानकारी हो सकती है। इसे केवल भरोसेमंद जगह पर सहेजें।</string>
+    <string name="continue_export">फ़ाइल की जगह चुनें</string>
+    <string name="export_success">Jarvis का डेटा सफलतापूर्वक एक्सपोर्ट हुआ।</string>
+    <string name="export_failed">Jarvis का डेटा एक्सपोर्ट नहीं हो सका।</string>
 </resources>
