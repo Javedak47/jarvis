@@ -96,7 +96,7 @@ class Settings(context: Context) {
 
     /** Whether the model may request screenshots (needs a vision-capable model and Android 11+). */
     var allowScreenshots: Boolean
-        get() = prefs.getBoolean("screenshots", true) // on by default, as in the first versions
+        get() = prefs.getBoolean("screenshots", false) // privacy-first: screen sharing must be explicitly enabled
         set(v) = prefs.edit().putBoolean("screenshots", v).apply()
 
     var customWakePhrase: String
