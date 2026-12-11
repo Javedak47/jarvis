@@ -4,7 +4,7 @@ Audit target: `Javedak47/jarvis`
 Branch: `jarvis/initial-audit-2026-12-12`  
 Audited source commit: `b3146a1de722fc23ebd712b5b263f949965e7065`  
 Target device: Android 14 / MT2111  
-Status: **Source audit substantially complete; CI verification in progress; physical-device acceptance remains open.**
+Status: **Source audit substantially complete; downloader hardening implemented on branch and CI verification pending; physical-device acceptance remains open.**
 
 ## Evidence rules
 
@@ -26,7 +26,7 @@ A feature is not marked complete merely because a class or screen exists. Comple
 | Hindi speech output | `SystemVoice.kt`; Hindi default and Android System TTS | Implemented in code | Confirm Hindi voice data installed and spoken output works on MT2111 without a cloud voice key |
 | Speech recognition | `VoiceInput.kt` bundled streaming sherpa model is English; Android on-device recognizer path for Hindi | **Partial** | Offline Hindi depends on Android Hindi speech pack; no bundled sherpa Hindi acoustic model found |
 | Wake word | sherpa-onnx keyword model and listener path | Implemented in code | False-positive/false-negative, battery and noisy-room tests on device |
-| Voice model downloads | `ModelDownloader.kt` and `ModelDownloaderTest.kt` | Download/unpack and path traversal test exist | No resume or SHA-256 verification. Replacement deletes old target before rename, so install is not fully atomic if rename fails. Add integrity/size validation, safer replacement and regression tests |
+| Voice model downloads | `ModelDownloader.kt` and `ModelDownloaderTest.kt` | HTTP Range resume, content-range/length checks, optional SHA-256 verification, staging install with old-model rollback; tests added for resume, checksum rejection and path traversal | CI verification pending. Trusted model SHA-256 values are not published/configured yet, so production archives are not currently checksum-pinned; obtain verified upstream hashes before enforcing them |
 | Main LLM model download | `GgufDownloader.kt`, `GgufDownloaderTest.kt` | Resume, HTTPS redirect checks, size/header and optional SHA-256 verification in code | Test real interrupted downloads and ensure trusted checksum is supplied/available for chosen model |
 | Routines | `Routines.kt`, `RoutinesActivity.kt`, `JarvisService` | Create/edit/delete, preview, immediate execution and continue-after-failed-step flow exist | **No scheduled/time-triggered routine scheduler found**. Device-test execution, stop, lock-screen and service lifecycle |
 | Task tracking / cancellation | `TaskBoard.kt`, `TaskHistory`, replay and service cancellation code | In-code task state, history, replay and cancellation | Process death, Android killing foreground service, accessibility disconnect and exactly-once side-effect tests |
@@ -38,7 +38,7 @@ A feature is not marked complete merely because a class or screen exists. Comple
 
 1. Web search currently hands off to Android's search intent. It is not a verified in-app retrieval system and does not provide controlled source citations.
 2. Bundled sherpa speech recognition is English. Offline Hindi recognition relies on the Android on-device Hindi speech pack.
-3. Voice `ModelDownloader` lacks explicit resume and checksum verification. Its final directory replacement is not truly atomic: it removes the old target before confirming the staging directory can be renamed into place.
+3. Voice `ModelDownloader` has now been updated to resume HTTP Range downloads, validate response range/length, optionally verify a trusted SHA-256, and retain/restore the previous installation on swap failure. Trusted archive hashes still need to be sourced and pinned; CI verification of this patch is pending.
 4. Memory export was not found. Notes are editable; aliases and task history have different UI behavior. Retention/export controls need a product decision and implementation.
 5. Routines are user-created multi-step sequences that can be run immediately by command; no scheduled trigger/worker/alarm path was found in the reviewed routine implementation.
 6. Real-device acceptance is still mandatory for Hindi voice, wake word, accessibility phone control, microphone foreground service, local LLM performance and recovery after process death.
@@ -84,7 +84,7 @@ Branch head: `b3146a1de722fc23ebd712b5b263f949965e7065`
 The project already contains substantial working code for AI routing, local/cloud model profiles, phone control, memory, routines, voice and privacy boundaries. It is not yet evidence-based to call the app fully ready or 100% accurate.
 
 Recommended implementation order:
-1. Fix voice model downloader integrity and safe replacement.
+1. Pin verified upstream voice-model SHA-256 values when available, then complete CI and MT2111 interrupted-download validation.
 2. Add a deliberate memory export/retention experience, with local-only default and explicit sharing.
 3. Decide and implement scheduled routines only if scheduled execution is part of the required feature set.
 4. Implement first-party web search/retrieval with source citations if in-app researched answers are required.
