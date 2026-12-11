@@ -22,14 +22,14 @@ class CommandListener(private val context: Context) {
      * [language] is a BCP-47 tag such as "hi-IN". Google's Hindi recognizer also understands Hinglish (English words
      * inside Hindi sentences) and may answer in Devanagari or Roman letters; the command router accepts both.
      */
-    fun listen(language: String?, onResult: (String?) -> Unit) = listenWithMode(language, onDeviceOnly = false, onResult)
+    fun listen(language: String?, onResult: (String?) -> Unit) = listenWithMode(language, onDeviceOnly = false, onResult = onResult)
 
     /**
      * Uses Android's on-device recognizer only. This never falls back to a network recognizer;
      * Android must have an offline speech service and the requested language pack installed.
      */
     fun listenOnDevice(language: String, onResult: (String?) -> Unit) =
-        listenWithMode(language, onDeviceOnly = true, onResult)
+        listenWithMode(language, onDeviceOnly = true, onResult = onResult)
 
     private fun listenWithMode(language: String?, onDeviceOnly: Boolean, onResult: (String?) -> Unit) {
         cancel()
