@@ -12,9 +12,10 @@ permissions:
 env:
   LLAMA_CPP_REF: b12099
 
-# A newer push to the same branch replaces a build that is still running.
+# Supersede older runs of the same event/ref, but keep push and pull-request verification independent.
+# A push and its PR can target the same branch; grouping only by github.ref made them cancel each other.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
