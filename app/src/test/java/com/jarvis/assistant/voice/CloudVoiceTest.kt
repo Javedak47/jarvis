@@ -5,6 +5,8 @@ import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import com.jarvis.assistant.CloudVoiceConfig
 import com.jarvis.assistant.Settings
+import com.jarvis.assistant.SecretStore
+import javax.crypto.KeyGenerator
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.SocketPolicy
@@ -34,11 +36,12 @@ class CloudVoiceTest {
     @Before
     fun setUp() {
         ctx.getSharedPreferences("jarvis", Context.MODE_PRIVATE).edit().clear().commit()
+        SecretStore.setTestKey(KeyGenerator.getInstance("AES").apply { init(256) }.generateKey())
         server.start()
     }
 
     @After
-    fun tearDown() = server.shutdown()
+    fun tearDown() { server.shutdown(); SecretStore.setTestKey(null) }
 
     /** 0.5 s of a 16-bit tone at 24 kHz, as the providers send it. */
     private fun pcm(): Buffer {
