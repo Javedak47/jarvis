@@ -168,8 +168,18 @@ class GgufDownloader(
             if (code == 200 && done > 0) { target.delete(); done = 0 } // server ignored the Range header: start over
             else if (code != 200 && code != 206) throw IOException("The server answered $code")
             if (code == 206) {
-                val start = c.getHeaderField("Content-Range")?.substringAfter("bytes ")?.substringBefore('-')?.trim()?.toLongOrNull()
-                if (start != null && start != done) throw IOException("The server resumed from the wrong place")
+                // A partial response is safe to append only when the server proves the exact byte
+                // range and total object size. Missing/malformed headers must never be trusted.
+                val range = c.getHeaderField("Content-Range")
+                    ?: throw IOException("The server returned a partial response without Content-Range")
+                val match = Regex("""^bytes (\\d+)-(\\d+)/(\\d+)$""").matchEntire(range.trim())
+                    ?: throw IOException("The server returned an invalid Content-Range")
+                val start = match.groupValues[1].toLong()
+                val end = match.groupValues[2].toLong()
+                val remoteTotal = match.groupValues[3].toLong()
+                if (start != done || end < start || end >= remoteTotal || remoteTotal != total) {
+                    throw IOException("The server resumed from an unexpected byte range")
+                }
             }
             RandomAccessFile(target, "rw").use { out ->
                 out.seek(done)
