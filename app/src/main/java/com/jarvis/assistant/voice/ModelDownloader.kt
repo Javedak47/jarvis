@@ -144,6 +144,10 @@ object ModelDownloader {
         if (!parent.exists() && !parent.mkdirs()) throw IOException("Could not create model directory")
         val staging = File(parent, target.name + ".new").apply { deleteRecursively(); mkdirs() }
         val backup = File(parent, target.name + ".old")
+        // Recover a previous install if the process died between the two directory renames.
+        if (!target.exists() && backup.exists() && !backup.renameTo(target)) {
+            throw IOException("Could not recover previous model installation")
+        }
         val root = staging.canonicalPath + File.separator
         try {
             open(file.inputStream()).use { archive ->
@@ -163,6 +167,7 @@ object ModelDownloader {
                 }
             }
 
+            if (staging.listFiles().isNullOrEmpty()) throw IOException("Downloaded archive contains no model files")
             // Keep the previous installation until the staged model has been completely unpacked.
             backup.deleteRecursively()
             val hadTarget = target.exists()
