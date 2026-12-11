@@ -24,7 +24,7 @@ This is the working acceptance plan for the Android 14 / MT2111 target. A code c
 - [ ] Verify lock-screen behavior, notification permission denial, microphone revocation, and Android 14 foreground-service restrictions.
 - [ ] Verify cancellation, retries, app switching, and recovery after an accessibility service disconnect.
 - [ ] Resolve high-risk lint warnings; document any intentionally retained platform-policy warnings.
-- [ ] Verify model download resume, insufficient-storage handling, checksum/integrity validation, and Wi-Fi/mobile-data policy.
+- [x] Add HTTP Range resume, Content-Range and content-length validation, optional SHA-256 verification, and rollback-safe staged replacement to voice model downloads; add regression tests. CI verification pending; trusted voice archive hashes still need to be pinned when upstream publishes/verifies them.\n- [ ] Verify insufficient-storage handling, checksum pinning, and Wi-Fi/mobile-data policy on MT2111.
 - [ ] Test thermal, battery, memory pressure, and long-running microphone sessions on MT2111.
 
 ## P2 — advanced capabilities
