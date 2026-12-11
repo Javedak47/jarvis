@@ -24,7 +24,7 @@ This checklist is for the first real-device acceptance pass. A successful CI bui
 - [ ] Clean install: confirm Hindi and Android System TTS are selected by default and no cloud Voice API key is requested.
 - [ ] Clean install: confirm the built-in on-device model is offered on supported ABI without requiring an OpenAI/Claude/Gemini key.
 - [ ] Hindi/Hinglish: test wake phrase and commands with the Hindi language setting while online; this uses the Android speech recognition service, not a Jarvis provider API key.
-- [ ] Hindi/Hinglish with AI mode set to Offline: record whether speech recognition is available. The bundled sherpa-onnx command model in this build is English-only; do not treat Hindi offline recognition as supported until a Hindi model is integrated and tested.
+- [ ] Hindi/Hinglish with AI mode set to Offline: verify Android reports an on-device recognizer and the Hindi offline pack is installed; confirm commands work with network disabled. If unavailable, confirm Jarvis explains the missing pack and does not fall back to a network recognizer. The bundled sherpa-onnx model remains English-only; Android on-device Hindi support depends on the phone speech service.
 - [ ] Confirm TTS uses the requested language; if Hindi voice data is missing, verify Jarvis reports that exact issue and completes the callback instead of silently using an unrelated voice.
 - [ ] Confirm English-only Kokoro is not required for Hindi speech and no cloud voice key is needed for Android System TTS.
 - [ ] Test interruption, "stop", and microphone recovery after another app briefly takes audio focus.
