@@ -3,9 +3,9 @@
 Audit target: `Javedak47/jarvis`  
 Audit date: 2026-12-12  
 Branch reviewed: `master`  
-Reviewed source commit: `cf0dcb89bd776eff3ca344903e692bfc42911c47`  
+Reviewed source commit: `9cba98c8114766036e2a0554ca4d9211d9e2b34f`  
 Target device: Android 14 / MT2111  
-Status: **Source review refreshed. Build #150 passed. Real-device acceptance remains open.**
+Status: **Source review refreshed on PR #3 head. Build #161 on master previously passed; PR #3 CI run #177 is queued. Real-device acceptance remains open.**
 
 ## Evidence rules
 
@@ -13,19 +13,10 @@ A feature is not complete merely because a class or screen exists. Completion re
 
 ## Current CI evidence
 
-Build #150: https://github.com/Javedak47/jarvis/actions/runs/48884295375  
+Master verification before PR #3: Build #161 passed (Debug APK, unit tests and lint). PR #3 head `9cba98c` has a new CI run queued; its result is not yet known.  
 - Event: push to `master`
 - Head SHA: `cf0dcb89bd776eff3ca344903e692bfc42911c47`
-- Final conclusion: **success**
-- Native on-device model runtimes: success
-- Debug APK build: success
-- Unit tests and lint: success
-- Verified debug APK upload: success
-- Test/lint reports upload: success
-- Diagnostic APK: skipped as expected because verification passed
-- Verified APK artifact: `jarvis-debug-apk`, 167,873,516 bytes
-- Artifact SHA-256: `0a52fd8356e2e202420927caeb9c871b83a86c1b2f0e9cab5a2d93d176bbf882`
-- Artifact expires: 2027-03-11
+- Previous master CI evidence is from Build #161. The PR #3 verification now additionally includes Android Keystore instrumentation on an API 34 x86_64 emulator. That job has not yet passed on the reviewed PR head.
 
 This is CI evidence only. It does not prove installation, microphone, wake-word, Hindi speech, accessibility, WhatsApp or local-model operation on MT2111.
 
@@ -59,14 +50,14 @@ This is CI evidence only. It does not prove installation, microphone, wake-word,
 2. **In-app sourced web search is not implemented.** The current search path launches Android's search intent; no controlled retrieval and citation pipeline was found.
 3. **Scheduled routines are not implemented in the reviewed routine path.** Existing routines can be created and run immediately; time-triggered execution remains pending.
 4. **Real-device acceptance is mandatory** for Hindi TTS/ASR, wake word, accessibility, WhatsApp, microphone foreground service, local model performance, process recovery and privacy behavior.
-5. **No Android instrumentation test source directory was found** under `app/src/androidTest` in the reviewed tree. JVM/Robolectric tests cannot replace device tests.
+5. **Android instrumentation coverage has now been added on PR #3** under `app/src/androidTest`; it exercises Android Keystore encryption/decryption and legacy plaintext reads. It still does not replace MT2111 acceptance.
 6. **Memory export is implemented** in the current master commit; the older audit statement saying it was missing is stale and corrected here.
 7. **Trusted model checksums:** downloader code supports SHA-256 validation, but trusted upstream archive hashes must be independently verified before pinning. Never invent or pin a hash copied from an untrusted response.
 8. **CI result identity matters:** inspect run number, branch, exact head SHA, conclusion and artifact; run numbers alone do not establish that the latest source passed.
 
 ## Automated test inventory
 
-The reviewed audit previously counted 59 JVM/Robolectric test source files. The current master contains the memory export implementation and regression test. A fresh test-file count should be recorded on the next code audit. No `app/src/androidTest` instrumentation test files were found in the reviewed tree.
+The repository contains JVM/Robolectric test coverage across AI routing, memory, routines, tasks, downloaders, voice, UI and privacy. PR #3 adds AndroidJUnit4 instrumentation coverage for the real Android Keystore; its emulator execution is pending. JVM/Robolectric tests cannot prove hardware-backed Keystore behavior.
 
 Build #150 passed the repository CI job, including unit tests and lint. The test report artifact is available from the run above.
 
