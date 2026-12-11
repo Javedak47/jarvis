@@ -15,7 +15,7 @@ class GgufDownloaderTest {
     private fun sha(b: ByteArray) = MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
 
     /** A tiny HTTP server: HEAD/GET, Range, optional redirect, optional connection cut, custom checksum header. */
-    private class Server(val data: ByteArray, val linkedSha: String?, var cutFirstGetAfter: Long = -1, val redirect: Boolean = false) {
+    private class Server(val data: ByteArray, val linkedSha: String?, var cutFirstGetAfter: Long = -1, val redirect: Boolean = false, val omitContentRange: Boolean = false) {
         val ss = ServerSocket(0)
         val requests = CopyOnWriteArrayList<String>()
         private var gets = 0
@@ -86,6 +86,19 @@ class GgufDownloaderTest {
             val ranged = srv.requests.filter { it.startsWith("GET") && "bytes=" in it }
             assertTrue("expected a resumed Range request, got ${srv.requests}", ranged.isNotEmpty())
             assertTrue(ranged.first().substringAfter("bytes=").substringBefore('-').toLong() in 1..body.size.toLong())
+        } finally { srv.close() }
+    }
+
+    @Test fun rejectsPartialResponseWithoutContentRange() {
+        val srv = Server(body, sha(body), omitContentRange = true); val dir = tmp()
+        try {
+            File(dir, "m.gguf.part").writeBytes(body.copyOfRange(0, 100))
+            val result = GgufDownloader(
+                "${srv.base}/model.gguf", File(dir, "m.gguf"), retryPauseMs = 0, maxAttempts = 1,
+            ).download()
+            assertTrue(result.toString(), result is GgufDownloader.Result.Failed)
+            assertTrue((result as GgufDownloader.Result.Failed).reason.contains("Content-Range"))
+            assertFalse(File(dir, "m.gguf").exists())
         } finally { srv.close() }
     }
 
