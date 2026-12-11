@@ -78,7 +78,7 @@ class SystemVoice(context: Context) : VoiceEngine {
                     .getOrDefault(TextToSpeech.LANG_NOT_SUPPORTED)
                 if (availability < TextToSpeech.LANG_AVAILABLE) {
                     playbackFailed = true
-                    lastError = "Hindi voice data is not installed in Android text-to-speech settings."
+                    lastError = "Requested voice data is not installed in Android text-to-speech settings."
                     onDone()
                     return@post
                 }
