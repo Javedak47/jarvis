@@ -105,7 +105,7 @@
     <string name="mode_online">ऑनलाइन</string>
     <string name="mode_offline">ऑफ़लाइन</string>
     <string name="lang_en">अंग्रेज़ी · ऑफ़लाइन</string>
-    <string name="lang_hi">हिंदी / हिंग्लिश · Google</string>
+    <string name="lang_hi">हिंदी / हिंग्लिश · Android स्पीच</string>
     <string name="runtime_unsupported">इस बिल्ड में ऑन-डिवाइस रनटाइम नहीं है। इसकी जगह Termux वाला मॉडल या आपके क्लाउड मॉडल इस्तेमाल होते हैं।</string>
     <string name="runtime_downloading_percent">ऑन-डिवाइस मॉडल डाउनलोड हो रहा है: %1$d%% (%2$s)</string>
     <string name="runtime_downloading">ऑन-डिवाइस मॉडल डाउनलोड हो रहा है… (%1$s)</string>
@@ -123,7 +123,7 @@
     <string name="mode_auto_hint">छोटे, आसान सवाल आपके फ़ोन वाले मॉडल से। मुश्किल, ताज़ा ख़बरों वाले या हिंदी सवाल इंटरनेट होने पर आपके क्लाउड मॉडल से।</string>
     <string name="mode_online_hint">पहले क्लाउड मॉडल, इंटरनेट न हो तो फ़ोन वाला मॉडल।</string>
     <string name="mode_offline_hint">सिर्फ़ फ़ोन वाला मॉडल जवाब देता है। कुछ भी आपके फ़ोन से बाहर नहीं जाता।</string>
-    <string name="lang_hi_hint">Google की आवाज़ पहचान इस्तेमाल होती है (Google ऐप चाहिए; यह इंटरनेट इस्तेमाल कर सकता है)। जगाने वाला शब्द अब भी ऑफ़लाइन काम करता है। जवाब अंग्रेज़ी में बोले जाते हैं।</string>
+    <string name="lang_hi_hint">Android की स्पीच पहचान इस्तेमाल होती है; Auto/Online मोड में इंटरनेट लग सकता है। Offline मोड के लिए Android का हिंदी ऑफ़लाइन स्पीच पैक इंस्टॉल होना चाहिए। जवाब चुनी हुई आवाज़ में मिलेंगे; Android System आवाज़ बिना Voice API Key के हिंदी बोल सकती है।</string>
     <string name="lang_en_hint">आपके फ़ोन पर ऑफ़लाइन पहचान। सिर्फ़ अंग्रेज़ी।</string>
     <string name="models_title">मॉडल</string>
     <string name="models_intro">Cloud मॉडल के लिए उस Provider की अपनी API कुंजी चाहिए। Jarvis का built-in फ़ोन वाला AI इस्तेमाल करने के लिए Cloud Key जरूरी नहीं है; Settings → Assistant में इसे डाउनलोड करें। LM Studio और Ollama के लोकल मॉडल को Cloud Provider Key नहीं चाहिए।</string>
