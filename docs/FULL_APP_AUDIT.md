@@ -3,7 +3,7 @@
 Audit target: `Javedak47/jarvis`  
 Audit date: 2026-12-12  
 Branch reviewed: `jarvis/android-keystore-instrumentation`  
-Reviewed source commit: `9cba98c8114766036e2a0554ca4d9211d9e2b34f`  
+Reviewed source: PR #3 branch (current audit refresh)  
 Target device: Android 14 / MT2111  
 Status: **Source review refreshed on PR #3 head. Build #161 on master previously passed; PR #3 CI run #177 is queued. Real-device acceptance remains open.**
 
@@ -13,10 +13,9 @@ A feature is not complete merely because a class or screen exists. Completion re
 
 ## Current CI evidence
 
-Master verification before PR #3: Build #161 passed (Debug APK, unit tests and lint). PR #3 head `9cba98c` has a new CI run queued; its result is not yet known.  
-- Event: push to `master`
-- Head SHA: `cf0dcb89bd776eff3ca344903e692bfc42911c47`
-- Previous master CI evidence is from Build #161. The PR #3 verification now additionally includes Android Keystore instrumentation on an API 34 x86_64 emulator. That job has not yet passed on the reviewed PR head.
+- Master baseline Build #161 previously passed the Debug APK build, JVM unit tests and lint.
+- PR #3 adds API 34 x86_64 Android Keystore instrumentation. Latest PR verification run #182 is queued; it has not passed yet.
+- The earlier emulator failure showed an unsupported `wipe-data` input and repeated `adb: device 'emulator-5554' not found`. The unsupported input has been removed; emulator startup is now configured for API 34 with Linux hardware acceleration disabled. This correction still requires a green CI run.
 
 This is CI evidence only. It does not prove installation, microphone, wake-word, Hindi speech, accessibility, WhatsApp or local-model operation on MT2111.
 
@@ -25,7 +24,7 @@ This is CI evidence only. It does not prove installation, microphone, wake-word,
 | Area | Current source status | Remaining work / proof |
 |---|---|---|
 | Cloud AI providers | Provider/profile configuration and encrypted credential storage exist | Live valid/invalid key, timeout, provider-specific tool-call, malformed response and fallback tests |
-| Local/on-device AI | Runtime build and APK build passed in #150 | Install on MT2111; download model; start runtime; first/repeated inference; storage, memory, thermal and process-recovery tests |
+| Local/on-device AI | Runtime and APK build passed in earlier master CI; MT2111 runtime execution remains unverified | Install on MT2111; download model; start runtime; first/repeated inference; storage, memory, thermal and process-recovery tests |
 | AI mode routing | Online/Offline/Auto routing exists; offline policy excludes cloud endpoints | Device network-transition test; prove no cloud request in Offline mode |
 | Internet search | Current command hands off to Android `ACTION_WEB_SEARCH` | First-party in-app retrieval/search with source citations is not present in reviewed implementation |
 | Phone-control agent | Screen observation/action loop, cancellation and step budget exist | Accessibility enable/disable, app coverage, Android 14 restrictions, disconnect/recovery and device testing |
