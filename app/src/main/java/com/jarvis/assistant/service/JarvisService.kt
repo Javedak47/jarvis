@@ -447,7 +447,14 @@ class JarvisService : Service() {
         } else if (settings.aiMode == AiMode.OFFLINE || locked) {
             state = State.IDLE
             resumeListening()
-            update("Unlock Jarvis and type your command, or install offline English recognition.")
+            val message = when {
+                locked -> "Unlock Jarvis to use voice commands."
+                settings.speechLanguage == "hi" ->
+                    "Hindi/Hinglish voice recognition currently needs Online or Auto mode. Switch AI mode or type your command."
+                else ->
+                    "Offline English speech recognition is not installed. Download it in Settings, switch to Online/Auto, or type your command."
+            }
+            update(message)
         } else {
             voice.stop() // Google's recognizer needs the microphone
             val heard: (String?) -> Unit = { text -> onHeard(text, followUp) }
