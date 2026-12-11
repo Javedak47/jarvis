@@ -37,6 +37,7 @@ class CloudVoiceTest {
     fun setUp() {
         ctx.getSharedPreferences("jarvis", Context.MODE_PRIVATE).edit().clear().commit()
         SecretStore.setTestKey(KeyGenerator.getInstance("AES").apply { init(256) }.generateKey())
+        org.robolectric.shadows.ShadowTextToSpeech.addLanguageAvailability(com.jarvis.assistant.persona.ReplyLanguage.voiceLocale("en"))
         server.start()
     }
 
