@@ -15,6 +15,7 @@ import com.jarvis.assistant.Settings
 import com.jarvis.assistant.memory.MemoryActivity
 import com.jarvis.assistant.databinding.FragmentHomeBinding
 import com.jarvis.assistant.service.JarvisService
+import com.jarvis.assistant.runtime.EmbeddedRuntime
 import com.jarvis.assistant.service.JarvisService.Companion.Phase
 
 class HomeFragment : Fragment() {
@@ -54,7 +55,7 @@ class HomeFragment : Fragment() {
         ui.crashDismiss.setOnClickListener { CrashReporter.dismiss(requireContext()); refresh() }
         ui.modelPill.setOnClickListener { (activity as? MainActivity)?.goTo(R.id.nav_models) }
         ui.setupBanner.setOnClickListener {
-            val needsModel = settings.primary() == null
+            val needsModel = settings.primary() == null && !(settings.embeddedRuntimeEnabled && EmbeddedRuntime.get(requireContext()).isSupported())
             val needsPermissions = Setup.remaining(requireContext()).any { it.required }
             (activity as? MainActivity)?.goTo(if (needsModel && !needsPermissions) R.id.nav_models else R.id.nav_settings)
         }
@@ -112,10 +113,11 @@ class HomeFragment : Fragment() {
         ui.crashCard.visibility = if (CrashReporter.pending(ctx) != null) View.VISIBLE else View.GONE
 
         val primary = settings.primary()
-        ui.modelPill.text = primary?.name ?: getString(R.string.add_a_model)
+        val hasOnDevice = settings.embeddedRuntimeEnabled && EmbeddedRuntime.get(ctx).isSupported()
+        ui.modelPill.text = primary?.name ?: if (hasOnDevice) getString(R.string.on_device_ai) else getString(R.string.add_a_model)
 
         val missing = Setup.remaining(ctx).filter { it.required }.map { getString(it.title).lowercase() } +
-            (if (primary == null) listOf(getString(R.string.setup_needs_model)) else emptyList())
+            (if (primary == null && !hasOnDevice) listOf(getString(R.string.setup_needs_model)) else emptyList())
         ui.setupBanner.visibility = if (missing.isEmpty()) View.GONE else View.VISIBLE
         ui.setupBannerText.text = getString(R.string.setup_banner, missing.joinToString(", "))
     }
