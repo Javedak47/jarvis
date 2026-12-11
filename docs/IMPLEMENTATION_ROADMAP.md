@@ -18,6 +18,7 @@ This is the working acceptance plan for the Android 14 / MT2111 target. A code c
 
 ## P1 — reliability and privacy
 
+- [x] Separate the legacy learned-memory database from the conversation-memory database; the previous shared SQLite filename had incompatible schemas and version numbers. A regression test now asserts that both stores use distinct files. CI verification is pending.
 - [ ] Verify all credentials remain encrypted across app restart, backup/restore, and key invalidation.
 - [ ] Verify screenshot sharing remains opt-in and memory sharing with Cloud remains opt-in.
 - [ ] Verify lock-screen behavior, notification permission denial, microphone revocation, and Android 14 foreground-service restrictions.
