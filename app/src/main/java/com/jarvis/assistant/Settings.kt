@@ -161,11 +161,17 @@ class Settings(context: Context) {
     fun profiles(): List<ModelProfile> {
         migrateLegacyProvider()
         val arr = JSONArray(prefs.getString("profiles", "[]"))
-        return (0 until arr.length()).map { index ->
+        val profiles = (0 until arr.length()).map { index ->
             val stored = arr.getJSONObject(index)
             val decoded = JSONObject(stored.toString()).put("key", secrets.decrypt(stored.optString("key")))
             ModelProfile.fromJson(decoded)
         }
+        // Transparently upgrade older plaintext profile keys the first time settings are read.
+        if ((0 until arr.length()).any { i ->
+                val key = arr.getJSONObject(i).optString("key")
+                key.isNotEmpty() && !key.startsWith("enc:v1:")
+            }) writeProfiles(profiles)
+        return profiles
     }
 
     var primaryId: String?
@@ -247,9 +253,14 @@ class Settings(context: Context) {
 
     fun cloudVoice(id: String): CloudVoiceConfig {
         val preset = CLOUD_VOICES.first { it.id == id }
+        val storedKey = prefs.getString("tts_${id}_key", "")!!
+        val decodedKey = secrets.decrypt(storedKey)
+        if (decodedKey.isNotEmpty() && !storedKey.startsWith("enc:v1:")) {
+            prefs.edit().putString("tts_${id}_key", secrets.encrypt(decodedKey)).apply()
+        }
         return CloudVoiceConfig(
             id = id,
-            apiKey = secrets.decrypt(prefs.getString("tts_${id}_key", "")!!).ifEmpty {
+            apiKey = decodedKey.ifEmpty {
                 when (id) {
                     "openai" -> keyFromModels("openai")
                     "gemini" -> keyFromModels("gemini")
@@ -345,7 +356,14 @@ class Settings(context: Context) {
 
     /** Random key the app uses to talk to its own model server; no other app knows it. */
     var runtimeApiKey: String
-        get() = secrets.decrypt(prefs.getString("runtime_key", "") ?: "")
+        get() {
+            val stored = prefs.getString("runtime_key", "") ?: ""
+            val decoded = secrets.decrypt(stored)
+            if (decoded.isNotEmpty() && !stored.startsWith("enc:v1:")) {
+                prefs.edit().putString("runtime_key", secrets.encrypt(decoded)).apply()
+            }
+            return decoded
+        }
         set(v) = prefs.edit().putString("runtime_key", secrets.encrypt(v)).apply()
 
     /** Minutes without a request before the model is unloaded to free about 1 GB of memory. 0 = keep it loaded. */
