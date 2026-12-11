@@ -206,6 +206,7 @@
     <string name="item_bg_sub">Keeps Jarvis listening with the screen off</string>
     <string name="item_wake_title">Wake word</string>
     <string name="item_wake_sub">Offline \"Hey Jarvis\" detector · 17 MB</string>
+    <string name="offline_hindi_asr_missing">Android does not have an offline Hindi speech pack available. Install Hindi offline speech data in your speech service settings, or switch Jarvis to Auto/Online mode.</string>
     <string name="item_speech_title">Offline English speech recognition</string>
     <string name="item_speech_sub">English commands only · 57 MB. Hindi uses Android speech recognition online.</string>
     <string name="item_voice_title">Kokoro voice</string>
