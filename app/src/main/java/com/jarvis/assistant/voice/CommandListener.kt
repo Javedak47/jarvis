@@ -40,8 +40,13 @@ class CommandListener(private val context: Context) {
             SpeechRecognizer.isRecognitionAvailable(context)
         }
         if (!available) { onResult(null); return }
-        val r = if (onDeviceOnly) SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
+        val r = runCatching {
+            if (onDeviceOnly) SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
             else SpeechRecognizer.createSpeechRecognizer(context)
+        }.getOrElse {
+            onResult(null)
+            return
+        }
         recognizer = r
         var delivered = false
         fun deliver(text: String?) {
