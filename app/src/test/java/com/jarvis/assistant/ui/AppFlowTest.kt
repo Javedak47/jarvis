@@ -8,6 +8,8 @@ import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
 import com.jarvis.assistant.R
 import com.jarvis.assistant.Settings
+import com.jarvis.assistant.SecretStore
+import javax.crypto.KeyGenerator
 import com.jarvis.assistant.ModelProfile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -31,6 +33,8 @@ class AppFlowTest {
     @Before
     fun setUp() {
         ctx.getSharedPreferences("jarvis", Context.MODE_PRIVATE).edit().clear().commit()
+        val testKey = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        SecretStore.setTestKey(testKey)
         settings = Settings(ctx)
     }
 
