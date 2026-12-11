@@ -28,8 +28,8 @@ object SensitiveActions {
     fun looksLikeSearch(text: String): Boolean = SEARCH.containsMatchIn(text)
     private val SEARCH = Regex("""search|query|find|खोज""", RegexOption.IGNORE_CASE)
 
-    /** True if tapping a control with this label sends, places or deletes something. */
-    fun needsConfirmation(label: String): Boolean = label.isNotBlank() && SENSITIVE.containsMatchIn(label)
+    /** Unknown controls are treated as sensitive: an unlabeled button must never bypass confirmation. */
+    fun needsConfirmation(label: String): Boolean = label.isBlank() || SENSITIVE.containsMatchIn(label)
 
     /** True only for a clear yes. Anything unclear, or containing a no, counts as "not confirmed". */
     fun isYes(answer: String?): Boolean {
