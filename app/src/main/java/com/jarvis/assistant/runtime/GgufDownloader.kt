@@ -172,7 +172,7 @@ class GgufDownloader(
                 // range and total object size. Missing/malformed headers must never be trusted.
                 val range = c.getHeaderField("Content-Range")
                     ?: throw IOException("The server returned a partial response without Content-Range")
-                val match = Regex("""^bytes (\\d+)-(\\d+)/(\\d+)$""").matchEntire(range.trim())
+                val match = Regex("""^bytes (\d+)-(\d+)/(\d+)$""").matchEntire(range.trim())
                     ?: throw IOException("The server returned an invalid Content-Range")
                 val start = match.groupValues[1].toLong()
                 val end = match.groupValues[2].toLong()
