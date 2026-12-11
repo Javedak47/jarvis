@@ -35,9 +35,15 @@ class AiRouter(
 
     override fun plan(task: String, kind: TaskKind): List<ModelProfile> {
         val embedded = builtin()
-        if (settings.aiMode == AiMode.OFFLINE) return listOfNotNull(embedded)
-        val saved = settings.modelsInOrder().filter { it.id != RuntimeConfig.BUILTIN_PROFILE_ID }.let { if (settings.fallbackEnabled) it else it.take(1) }
-        val all = listOfNotNull(embedded) + saved
+        val saved = settings.modelsInOrder()
+            .filter { it.id != RuntimeConfig.BUILTIN_PROFILE_ID }
+            .let { if (settings.fallbackEnabled) it else it.take(1) }
+        // Offline mode includes saved on-device and local-network models, not just the bundled model.
+        val all = if (settings.aiMode == AiMode.OFFLINE) {
+            listOfNotNull(embedded) + saved.filter { Endpoints.isLocal(it.baseUrl) }
+        } else {
+            listOfNotNull(embedded) + saved
+        }
         val byId = all.associateBy { it.id }
         val candidates = all.map { Candidate(it.id, Endpoints.isLocal(it.baseUrl)) }
         val ordered = RoutePolicy.order(candidates, settings.aiMode, Connectivity.isOnline(context), kind, task, breaker)
@@ -46,8 +52,16 @@ class AiRouter(
 
     override fun ready(profile: ModelProfile, hasAlternative: Boolean, status: (String) -> Unit): Boolean {
         if (profile.runtimeClient != null) return builtinReady(hasAlternative, status)
-        if (settings.aiMode == AiMode.OFFLINE || !Endpoints.secure(profile.toConfig().baseUrl)) {
-            status("This model needs a trusted HTTPS address and an online mode.")
+        val baseUrl = profile.toConfig().baseUrl
+        val local = Endpoints.isLocal(baseUrl)
+        // Offline mode must not reach cloud endpoints. Plain HTTP is allowed only on loopback;
+        // local-network endpoints must use HTTPS so credentials are not sent in cleartext.
+        if (settings.aiMode == AiMode.OFFLINE && !local) {
+            status("Offline mode can use only this phone or a local-network model.")
+            return false
+        }
+        if (!Endpoints.secure(baseUrl) && !Endpoints.isLoopback(baseUrl)) {
+            status("This model needs HTTPS unless it is running on this phone.")
             return false
         }
         if (!Endpoints.isLoopback(profile.baseUrl)) return true
