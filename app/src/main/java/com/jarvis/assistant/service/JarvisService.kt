@@ -1292,15 +1292,22 @@ class JarvisService : Service() {
         /** Set by the visible activity to mirror status changes. Called on the main thread. */
         var statusListener: ((String) -> Unit)? = null
 
-        /** Returns false if Jarvis can't start yet because microphone permission is missing. */
+        /** Starts only with microphone permission; Android may still reject a foreground-service start. */
         fun start(context: Context, action: String? = null, task: String? = null): Boolean {
             if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
                 return false
             }
-            Settings(context).switchedOn = true
+            val settings = Settings(context)
+            settings.switchedOn = true
             val intent = Intent(context, JarvisService::class.java).setAction(action).putExtra(EXTRA_TASK, task)
-            ContextCompat.startForegroundService(context, intent)
-            return true
+            return try {
+                ContextCompat.startForegroundService(context, intent)
+                true
+            } catch (e: Exception) {
+                settings.switchedOn = false
+                Log.w(TAG, "Android refused to start the microphone foreground service", e)
+                false
+            }
         }
 
         /** Turns Jarvis off and keeps it off until the user turns it on again. */
@@ -1310,7 +1317,7 @@ class JarvisService : Service() {
             context.stopService(Intent(context, JarvisService::class.java))
         }
 
-        /** For automatic starts (boot, phone control connecting): only if the user left Jarvis on. */
+        /** Checks the saved on/off preference. The app UI must initiate microphone startup while visible. */
         fun startIfSwitchedOn(context: Context) {
             if (Settings(context).switchedOn) start(context)
         }
