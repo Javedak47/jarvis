@@ -42,13 +42,17 @@ build_abi() (
   install -Dm755 "$build/bin/llama-server" "$out"
 )
 
-# Try every ABI so the optional runtime can still ship wherever it built successfully.
-failed=0
+# ARM64 is mandatory for the project's primary target phone. Other ABI runtimes are best-effort:
+# their APK splits can still use cloud AI and speech even when the optional local LLM runtime is absent.
+required_failed=0
 for abi in "$@"; do
-  set +e
-  build_abi "$abi"
-  status=$?
-  set -e
-  if [[ "$status" != 0 ]]; then failed=1; fi
+  if build_abi "$abi"; then
+    echo "Built llama-server for $abi"
+  elif [[ "$abi" == "arm64-v8a" ]]; then
+    echo "ERROR: required ARM64 llama-server build failed." >&2
+    required_failed=1
+  else
+    echo "WARNING: optional llama-server build failed for $abi; that ABI will not have local LLM support." >&2
+  fi
 done
-exit "$failed"
+exit "$required_failed"
