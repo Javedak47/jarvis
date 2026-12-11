@@ -66,6 +66,11 @@ android {
         unitTests.isIncludeAndroidResources = true
         unitTests.all {
             it.maxHeapSize = "3g"
+            // Robolectric fetches instrumented Android framework jars at test runtime.
+            // repo1.maven.org returned HTTP 429 in GitHub Actions; use Maven Central's
+            // canonical Apache hostname to avoid that rate-limited edge endpoint.
+            it.systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
+            it.systemProperty("robolectric.dependency.repo.id", "maven-central-apache")
             if (project.hasProperty("real")) {
                 // ./gradlew testDebugUnitTest -Preal : run the app's voice code on the real sherpa-onnx
                 // engine (Linux build) with real models. See test-native/README.md.
