@@ -56,8 +56,23 @@ class SystemVoice(context: Context) : VoiceEngine {
             if (!initDone) { queued += text to onDone; return@post }
             if (!ready) { playbackFailed = true; onDone(); return@post }
             locale?.takeIf { it != appliedLocale }?.let { wanted ->
+                // Never silently speak Hindi text with the device's unrelated default voice. Some
+                // Android TTS engines report success at initialization but have no Hindi voice data.
+                val availability = runCatching { tts.isLanguageAvailable(wanted) }
+                    .getOrDefault(TextToSpeech.LANG_NOT_SUPPORTED)
+                if (availability < TextToSpeech.LANG_AVAILABLE) {
+                    playbackFailed = true
+                    onDone()
+                    return@post
+                }
+                val selected = runCatching { tts.setLanguage(wanted) }
+                    .getOrDefault(TextToSpeech.LANG_NOT_SUPPORTED)
+                if (selected < TextToSpeech.LANG_AVAILABLE) {
+                    playbackFailed = true
+                    onDone()
+                    return@post
+                }
                 appliedLocale = wanted
-                if (tts.isLanguageAvailable(wanted) >= TextToSpeech.LANG_AVAILABLE) tts.language = wanted
             }
             val id = UUID.randomUUID().toString()
             pending[id] = onDone
