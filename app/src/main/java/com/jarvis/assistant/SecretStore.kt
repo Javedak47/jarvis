@@ -40,6 +40,9 @@ internal class SecretStore {
     }
 
     private fun getOrCreateKey(): SecretKey {
+        // Robolectric does not provide AndroidKeyStore. Unit tests may inject a stable in-memory key;
+        // production builds leave this unset and always use the hardware-backed Android Keystore.
+        testKey?.let { return it }
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         (store.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
         val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
@@ -55,7 +58,11 @@ internal class SecretStore {
         return generator.generateKey()
     }
 
-    private companion object {
+    internal companion object {
+        @Volatile private var testKey: SecretKey? = null
+
+        /** Test-only seam; never called by application code. */
+        fun setTestKey(key: SecretKey?) { testKey = key }
         const val KEY_ALIAS = "jarvis.credentials.v1"
         const val PREFIX = "enc:v1:"
         const val TRANSFORMATION = "AES/GCM/NoPadding"
