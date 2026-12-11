@@ -133,8 +133,15 @@ class HomeFragment : Fragment() {
     private fun startJarvis(action: String? = null, task: String? = null): Boolean {
         val started = JarvisService.start(requireContext(), action, task)
         if (!started) {
-            Toast.makeText(requireContext(), getString(R.string.needs_mic), Toast.LENGTH_LONG).show()
-            requireActivity().requestPermissions(Setup.PERMISSIONS, 1)
+            val micGranted = androidx.core.content.ContextCompat.checkSelfPermission(
+                requireContext(), android.Manifest.permission.RECORD_AUDIO
+            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            if (micGranted) {
+                Toast.makeText(requireContext(), getString(R.string.boot_start_failed), Toast.LENGTH_LONG).show()
+            } else {
+                Toast.makeText(requireContext(), getString(R.string.needs_mic), Toast.LENGTH_LONG).show()
+                requireActivity().requestPermissions(Setup.PERMISSIONS, 1)
+            }
         }
         return started
     }
