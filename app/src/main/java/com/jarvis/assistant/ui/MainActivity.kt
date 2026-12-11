@@ -46,9 +46,11 @@ class MainActivity : AppCompatActivity() {
         if (savedInstanceState == null) {
             ui.nav.selectedItemId = intent.getIntExtra(EXTRA_TAB, R.id.nav_home)
             // Ask for anything Android lets an app request directly, every time it's missing.
-            if (intent.getBooleanExtra(EXTRA_START_AFTER_BOOT, false)) startAfterBootWhenAllowed()
-            else if (!Setup.isDone(this, Setup.Item.MICROPHONE)) requestPermissions(Setup.PERMISSIONS, 1)
+            if (!intent.getBooleanExtra(EXTRA_START_AFTER_BOOT, false) && !Setup.isDone(this, Setup.Item.MICROPHONE)) {
+                requestPermissions(Setup.PERMISSIONS, 1)
+            }
         }
+        if (intent.getBooleanExtra(EXTRA_START_AFTER_BOOT, false)) startAfterBootWhenAllowed()
     }
 
     override fun onNewIntent(intent: Intent) {
