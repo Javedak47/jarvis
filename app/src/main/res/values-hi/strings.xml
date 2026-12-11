@@ -78,6 +78,7 @@
     <string name="kokoro_slow">इस फ़ोन पर Kokoro को एक सेकंड की आवाज़ बनाने में %1$.1f सेकंड लगते हैं, इसलिए वह वाक्यांशों के बीच रुकता है। क्लाउड आवाज़ या फ़ोन की अपनी आवाज़ नहीं रुकेगी।</string>
     <string name="played_backup">%1$s\nइसकी जगह बैकअप आवाज़ चलाई गई।</string>
     <string name="kokoro_problem">Kokoro में समस्या: %1$s</string>
+    <string name="system_voice_problem">Android सिस्टम आवाज़ में समस्या: %1$s</string>
     <string name="openai_key_hint">platform.openai.com → API keys पर कुंजी बनाएं। अगर आपने OpenAI मॉडल जोड़ा है, तो उसकी कुंजी अपने-आप इस्तेमाल होती है।</string>
     <string name="openai_voice_hint">alloy, ash, ballad, coral, echo, fable, onyx, nova, sage, shimmer या verse</string>
     <string name="elevenlabs_key_hint">elevenlabs.io → Developers → API keys पर कुंजी बनाएं।</string>
