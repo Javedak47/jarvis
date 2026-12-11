@@ -48,7 +48,11 @@
     <string name="section_listening">Listening</string>
     <string name="listen_wake_word">Listen for the wake word</string>
     <string name="change_wake_phrase">Change wake phrase</string>
-    <string name="start_on_boot">Start when the phone turns on</string>
+    <string name="start_on_boot">Notify me after the phone restarts</string>
+    <string name="boot_channel">Jarvis startup</string>
+    <string name="boot_title">Jarvis is ready to start</string>
+    <string name="boot_message">Tap here to start listening. Android requires you to open the app before microphone listening can resume.</string>
+    <string name="boot_start_failed">Android could not start Jarvis. Open the app and try again.</string>
     <string name="interrupt_by_talking">Interrupt by talking</string>
     <string name="interrupt_by_talking_hint">Talk over Jarvis, or say \"stop\", and it stops and listens. Keeps the microphone on while it speaks, with echo cancellation.</string>
     <string name="keep_listening">Keep listening after replies</string>
