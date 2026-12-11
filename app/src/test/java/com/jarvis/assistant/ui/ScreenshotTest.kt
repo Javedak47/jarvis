@@ -15,6 +15,8 @@ import androidx.test.core.app.ApplicationProvider
 import com.jarvis.assistant.ModelProfile
 import com.jarvis.assistant.R
 import com.jarvis.assistant.Settings
+import com.jarvis.assistant.SecretStore
+import javax.crypto.KeyGenerator
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -35,6 +37,7 @@ class ScreenshotTest {
     @Before
     fun setUp() {
         ctx.getSharedPreferences("jarvis", Context.MODE_PRIVATE).edit().clear().commit()
+        SecretStore.setTestKey(KeyGenerator.getInstance("AES").apply { init(256) }.generateKey())
     }
 
     private fun withModels() = Settings(ctx).apply {
