@@ -22,9 +22,12 @@ import com.jarvis.assistant.ui.MainActivity
  * legally request/start the microphone service while in the foreground.
  */
 class BootReceiver : BroadcastReceiver() {
+    internal fun shouldPrompt(action: String?, startOnBoot: Boolean, switchedOn: Boolean): Boolean =
+        action == Intent.ACTION_BOOT_COMPLETED && startOnBoot && switchedOn
+
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != Intent.ACTION_BOOT_COMPLETED || !Settings(context).startOnBoot ||
-            !Settings(context).switchedOn) return
+        val settings = Settings(context)
+        if (!shouldPrompt(intent.action, settings.startOnBoot, settings.switchedOn)) return
 
         val manager = context.getSystemService(NotificationManager::class.java)
         val channelId = "jarvis_boot"
