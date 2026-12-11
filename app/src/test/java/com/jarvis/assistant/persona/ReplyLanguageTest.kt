@@ -34,7 +34,9 @@ class ReplyLanguageTest {
         val en = JarvisService.chatPrompt("en")
         val hi = JarvisService.chatPrompt("hi")
         assertTrue(en.contains("Always answer in English"))
-        assertTrue(hi.contains("Hindi or natural Hinglish"))
+        assertTrue(hi.contains("natural Hindi"))
+        assertTrue(hi.contains("natural Hinglish"))
+        assertTrue(hi.contains("Devanagari"))
         assertFalse(hi.contains("always answer in English"))
     }
 }
