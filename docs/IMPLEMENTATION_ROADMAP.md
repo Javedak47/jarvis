@@ -12,7 +12,7 @@ This is the working acceptance plan for the Android 14 / MT2111 target. A code c
 | On-device model can be used without adding OpenAI/Claude/Gemini credentials | Implemented in routing and onboarding for supported ABI | CI + first model download and inference |
 | Offline mode excludes cloud endpoints and permits local endpoints only | Implemented | Unit tests + local server device test |
 | Hindi/Hinglish recognition online | Uses Android speech recognition when available | Device test; depends on installed Android recognition service |
-| Hindi/Hinglish recognition fully offline | Not implemented | Evaluate a multilingual Hindi ASR model, integrate the correct sherpa-onnx recognizer type, benchmark RAM/latency/accuracy, then test on device |
+| Hindi/Hinglish recognition fully offline | Android on-device recognizer path implemented; requires the phone Hindi offline pack | Verify on MT2111 with network disabled. A bundled sherpa Hindi model is still not included; evaluate and integrate IndicConformer if system-pack coverage is insufficient |
 | Phone actions and sensitive-action confirmation | Implemented safeguards | Full Accessibility/WhatsApp/call test matrix |
 | No-key first-run flow | Onboarding no longer requires a cloud model when the bundled runtime is supported | Verify no provider key prompt on clean install |
 
