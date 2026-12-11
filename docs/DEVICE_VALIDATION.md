@@ -1,0 +1,46 @@
+# Jarvis Android device validation
+
+This checklist is for the first real-device acceptance pass. A successful CI build is not a substitute for testing on the target phone.
+
+## Target device
+
+- Android 14
+- Device reported by the project owner: MT2111
+- Install the CI-produced debug APK; do not install an unsigned release APK.
+
+## First launch and permissions
+
+- [ ] Launch Jarvis and complete onboarding.
+- [ ] Grant microphone permission only after the in-app explanation.
+- [ ] Enable the Jarvis Accessibility Service from Android Settings only if phone-control features are wanted.
+- [ ] Confirm the service notification is visible while the microphone foreground service is active.
+- [ ] Deny notification permission and verify the app explains the missing notification rather than claiming background listening is active.
+- [ ] Revoke microphone permission while Jarvis is running; verify listening stops safely and the UI reports the permission problem.
+- [ ] Turn Jarvis off; verify the microphone closes and it does not restart until explicitly enabled.
+
+## Speech and language
+
+- [ ] English: test wake phrase, a short command, a multi-step command, and a follow-up.
+- [ ] Hindi/Hinglish: test wake phrase and commands with the Hindi language setting while online.
+- [ ] Hindi/Hinglish with AI mode set to Offline: record whether speech recognition is available. The bundled sherpa-onnx command model in this build is English-only; do not treat Hindi offline recognition as supported until a Hindi model is integrated and tested.
+- [ ] Confirm TTS uses the requested language; if the Android TTS engine lacks that voice, verify Jarvis reports the failure instead of silently using an unrelated voice.
+- [ ] Test interruption, "stop", and microphone recovery after another app briefly takes audio focus.
+
+## Phone control and sensitive actions
+
+- [ ] Test opening a harmless app, Home, Back, scrolling, and typing into a non-sensitive field.
+- [ ] Confirm send, call, delete, payment, and other sensitive actions require the configured confirmation.
+- [ ] Lock the phone during a task; verify private screen contents and private answers are not exposed.
+- [ ] Disable screenshots in Settings and verify screen capture is refused.
+
+## AI, privacy, and reliability
+
+- [ ] Test Online, Offline, and Auto routing independently.
+- [ ] Test with no network, then restore network and confirm routing recovers.
+- [ ] Verify API credentials survive an app restart and are not stored as plaintext in the preferences file.
+- [ ] Verify a cloud model does not receive on-device memories unless the user explicitly enables memory sharing.
+- [ ] Test low-memory behavior and restart after force-stop.
+
+## Evidence to record
+
+For each failed item, record Android version, app version, selected AI/speech language modes, exact user action, visible status/error, and a logcat excerpt with secrets and personal content removed. Do not publish API keys, tokens, phone numbers, contacts, or screenshots containing private conversations.
