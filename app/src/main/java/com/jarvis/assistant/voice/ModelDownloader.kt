@@ -66,6 +66,9 @@ object ModelDownloader {
 
         client.newCall(request).execute().use { response ->
             val append = offset > 0L && response.code == 206
+            if (response.code == 206 && offset == 0L) {
+                throw IOException("Unexpected partial response without a Range request")
+            }
             val body = response.body ?: throw IOException("Empty download")
             var expectedLength: Long? = null
             if (append) {
