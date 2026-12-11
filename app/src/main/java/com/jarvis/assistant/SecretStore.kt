@@ -15,7 +15,9 @@ import javax.crypto.spec.GCMParameterSpec
  */
 internal class SecretStore {
     fun encrypt(value: String): String {
-        if (value.isEmpty() || value.startsWith(PREFIX)) return value
+        // Always encrypt non-empty input. A real API key could coincidentally begin with
+        // our storage marker; trusting that prefix would let such a key bypass encryption.
+        if (value.isEmpty()) return value
         return runCatching {
             val cipher = Cipher.getInstance(TRANSFORMATION)
             cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
