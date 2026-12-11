@@ -209,8 +209,8 @@ class PhoneAgent(
                             "with the user in one short question (who and what), then tap again if they say yes."
                     } else {
                         a11y.tap(id, { !host.isCancelled }, confirmed = true).also {
-                            if (sensitive) {
-                                userConfirmed = false // each send needs its own yes
+                            if (settings.confirmSensitive && sensitive) {
+                                userConfirmed = false // each sensitive action needs its own yes
                                 host.onIrreversible()
                             }
                         }
@@ -227,7 +227,7 @@ class PhoneAgent(
                         "Blocked: that point is \"$label\", which would send, call, pay or delete something. First use ask_user to " +
                             "confirm with the user, then tap again if they say yes."
                     } else a11y.tapPoint(x, y).also {
-                        if (SensitiveActions.needsConfirmation(label)) { userConfirmed = false; host.onIrreversible() }
+                        if (settings.confirmSensitive && SensitiveActions.needsConfirmation(label)) { userConfirmed = false; host.onIrreversible() }
                     }
                 }
                 "swipe" -> if (a11y.swipe(
