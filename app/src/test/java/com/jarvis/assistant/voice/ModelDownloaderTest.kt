@@ -91,6 +91,42 @@ class ModelDownloaderTest {
     }
 
     @Test
+    fun rejectsMalformedOrIncompleteContentRangeBeforeAppendingBytes() {
+        val archive = tarBz2("top/" to null, "top/encoder.onnx" to "model-data")
+        val bytes = archive.readBytes()
+        val offset = bytes.size / 2
+        val partialBytes = bytes.copyOfRange(0, offset)
+        val partial = File(tmp.root, "model.download").apply { writeBytes(partialBytes) }
+        val target = File(tmp.root, "installed-model")
+        val server = MockWebServer()
+        // The end byte is deliberately short of the advertised total. A 206 must contain
+        // the entire remaining interval; accepting a prefix could install a truncated archive.
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(206)
+                .setHeader("Content-Range", "bytes $offset-${bytes.lastIndex - 1}/${bytes.size}")
+                .setBody(Buffer().write(bytes.copyOfRange(offset, bytes.size))),
+        )
+        server.start()
+        try {
+            val failed = runCatching {
+                ModelDownloader.downloadArchive(
+                    server.url("/model.tar.bz2").toString(),
+                    partial,
+                    target,
+                    {},
+                    ModelDownloader::openTarBz2,
+                )
+            }.isFailure
+            assertTrue(failed)
+            assertEquals(partialBytes.toList(), partial.readBytes().toList())
+            assertFalse(target.exists())
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test
     fun checksumMismatchDiscardsDownloadAndKeepsOldModel() {
         val archive = tarBz2("top/" to null, "top/model.bin" to "new")
         val partial = File(tmp.root, "model.download")
