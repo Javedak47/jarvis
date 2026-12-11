@@ -62,7 +62,7 @@
     <string name="show_island">Show the task island at the top while Jarvis works. You can also hide or show it from Jarvis\'s notification during a task.</string>
     <string name="show_bubble">Show the floating bubble over other apps. Tap it to talk, drag it anywhere, hold it to open Jarvis. Needs phone control.</string>
     <string name="bubble_description">Talk to Jarvis</string>
-    <string name="allow_screenshots">Let vision models see screenshots</string>
+    <string name="allow_screenshots">Allow AI to view screenshots (off by default; screen content may be sent to your selected AI provider)</string>
     <string name="max_steps">Max steps per task</string>
     <string name="rerun_setup">Run the setup walkthrough again</string>
     <string name="engine_kokoro">Kokoro · on phone</string>
