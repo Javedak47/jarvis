@@ -18,6 +18,8 @@ class SystemVoice(context: Context) : VoiceEngine {
     private var generation = 0
     var playbackFailed = false
         private set
+    var lastError: String? = null
+        private set
     private val queued = mutableListOf<Pair<String, () -> Unit>>()
 
     /** The language to speak in. Left unset, Android uses its default voice, which on a phone set to Hindi is a Hindi voice. */
@@ -28,7 +30,11 @@ class SystemVoice(context: Context) : VoiceEngine {
         main.post {
             initDone = true
             ready = status == TextToSpeech.SUCCESS
-            queued.forEach { (t, cb) -> if (ready) speak(t, cb) else { playbackFailed = true; cb() } }
+            if (!ready) {
+                playbackFailed = true
+                lastError = "Android system text-to-speech engine could not start."
+            }
+            queued.forEach { (t, cb) -> if (ready) speak(t, cb) else cb() }
             queued.clear()
         }
     }
@@ -45,7 +51,11 @@ class SystemVoice(context: Context) : VoiceEngine {
 
     private fun finish(id: String?, failed: Boolean = false) {
         val cb = id?.let { pending.remove(it) } ?: return
-        main.post { playbackFailed = failed; cb() }
+        main.post {
+            playbackFailed = failed
+            if (failed) lastError = "Android system text-to-speech playback failed."
+            cb()
+        }
     }
 
     override fun speak(text: String, onDone: () -> Unit) {
@@ -53,8 +63,14 @@ class SystemVoice(context: Context) : VoiceEngine {
         main.post {
             if (generation != ticket) return@post
             playbackFailed = false
+            lastError = null
             if (!initDone) { queued += text to onDone; return@post }
-            if (!ready) { playbackFailed = true; onDone(); return@post }
+            if (!ready) {
+                playbackFailed = true
+                lastError = "Android system text-to-speech engine is unavailable."
+                onDone()
+                return@post
+            }
             locale?.takeIf { it != appliedLocale }?.let { wanted ->
                 // Never silently speak Hindi text with the device's unrelated default voice. Some
                 // Android TTS engines report success at initialization but have no Hindi voice data.
@@ -62,6 +78,7 @@ class SystemVoice(context: Context) : VoiceEngine {
                     .getOrDefault(TextToSpeech.LANG_NOT_SUPPORTED)
                 if (availability < TextToSpeech.LANG_AVAILABLE) {
                     playbackFailed = true
+                    lastError = "Hindi voice data is not installed in Android text-to-speech settings."
                     onDone()
                     return@post
                 }
@@ -69,6 +86,7 @@ class SystemVoice(context: Context) : VoiceEngine {
                     .getOrDefault(TextToSpeech.LANG_NOT_SUPPORTED)
                 if (selected < TextToSpeech.LANG_AVAILABLE) {
                     playbackFailed = true
+                    lastError = "Android could not activate the selected Hindi voice."
                     onDone()
                     return@post
                 }
