@@ -44,9 +44,10 @@ object ModelDownloader {
 
     /**
      * Resumes a partial archive with HTTP Range. A server that ignores Range (HTTP 200) safely
-     * restarts from byte zero. A 206 response must start at the exact requested offset.
-     * expectedSha256 must come from a trusted, separately verified model manifest; it is optional
-     * until upstream publishes stable checksums for these model archives.
+     * restarts from byte zero. A 206 response must describe the exact requested byte interval
+     * and a known complete archive length; malformed or inconsistent ranges are rejected before
+     * any bytes are appended. expectedSha256 must come from a trusted, separately verified model
+     * manifest; it is optional until upstream publishes stable checksums for these model archives.
      */
     internal fun downloadArchive(
         url: String,
@@ -65,11 +66,31 @@ object ModelDownloader {
 
         client.newCall(request).execute().use { response ->
             val append = offset > 0L && response.code == 206
-            if (offset > 0L && response.code == 206) {
+            val body = response.body ?: throw IOException("Empty download")
+            var expectedLength: Long? = null
+            if (append) {
                 val contentRange = response.header("Content-Range")
-                if (contentRange?.startsWith("bytes $offset-") != true) {
-                    throw IOException("Invalid partial-download Content-Range")
+                    ?: throw IOException("Missing partial-download Content-Range")
+                val match = CONTENT_RANGE.matchEntire(contentRange)
+                    ?: throw IOException("Invalid partial-download Content-Range")
+                val start = match.groupValues[1].toLongOrNull()
+                    ?: throw IOException("Invalid partial-download range start")
+                val end = match.groupValues[2].toLongOrNull()
+                    ?: throw IOException("Invalid partial-download range end")
+                val total = match.groupValues[3].toLongOrNull()
+                    ?: throw IOException("Invalid partial-download total length")
+                if (start != offset || end < start || total <= end) {
+                    throw IOException("Partial-download Content-Range does not match the requested offset")
                 }
+                val rangeLength = end - start + 1L
+                val bodyLength = body.contentLength()
+                if (bodyLength >= 0L && bodyLength != rangeLength) {
+                    throw IOException("Partial-download body length does not match Content-Range")
+                }
+                if (end != total - 1L) {
+                    throw IOException("Partial-download response did not contain the complete remaining range")
+                }
+                expectedLength = total
             } else if (offset > 0L && response.code == 200) {
                 // The server does not support ranges. Discard the partial file and restart cleanly.
                 partial.delete()
@@ -82,9 +103,10 @@ object ModelDownloader {
                 throw IOException("Unexpected download response: HTTP ${response.code}")
             }
 
-            val body = response.body ?: throw IOException("Empty download")
             val startLength = if (append) offset else 0L
-            val expectedLength = body.contentLength().takeIf { it >= 0L }?.let { startLength + it }
+            if (expectedLength == null) {
+                expectedLength = body.contentLength().takeIf { it >= 0L }?.let { startLength + it }
+            }
             body.byteStream().use { input ->
                 FileOutputStream(partial, append).buffered().use { output ->
                     val buffer = ByteArray(64 * 1024)
@@ -186,4 +208,6 @@ object ModelDownloader {
 
     internal fun openTarBz2(input: InputStream): ArchiveInputStream<*> =
         TarArchiveInputStream(BZip2CompressorInputStream(input.buffered()))
+
+    private val CONTENT_RANGE = Regex("^bytes (\\d+)-(\\d+)/(\\d+)$")
 }
