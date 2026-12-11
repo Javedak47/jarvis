@@ -13,8 +13,10 @@
 - A 1.5B model answered a Hinglish chat prompt with nonsense in your test. Automatic mode sends Hindi/Hinglish chat to the cloud.
 
 **Speech**
-- Offline recognition (Kroko) and offline voice (Kokoro v0_19) are English-only. Hindi/Hinglish commands use Google's recognizer (needs the Google app, may use the internet). Replies are spoken in English. Offline Hindi would need a new recognizer and voice model; none was added because none could be tested here.
-- "Hey Jarvis" is detected offline; in Auto and Online modes the system recognizer handles Hindi commands, and follow-up listening without the wake word is turned off.
+- Jarvis defaults to Android System Text-to-Speech with Hindi selected; this does not require a cloud voice API key. Hindi voice output still depends on Hindi voice data being installed and available on the device.
+- The bundled sherpa-onnx recognition model is English-only. Hindi/Hinglish online recognition uses Android's speech-recognition service. In Offline mode, Jarvis requests Android's on-device recognizer and requires a compatible Hindi offline speech pack; it must not silently fall back to network recognition in Offline mode.
+- Hindi offline recognition and Hindi TTS have not yet been accepted on the target MT2111 phone. Device language-pack availability and behavior remain device-dependent.
+- "Hey Jarvis" wake-word detection uses the bundled offline keyword model; command recognition is a separate step.
 
 **Not implemented**
 - Streaming the model's answer into speech sentence by sentence (Kokoro already speaks a finished answer sentence by sentence).
@@ -53,4 +55,5 @@
 - Notes, taught app names, "I mean" corrections and the last 100 task lines are stored locally. Whole conversations are **not** persisted across restarts (only the last three exchanges are kept in memory while the service runs). Cloud models get only answer-style notes unless "Let cloud AI see my memories" is on. Secrets (passwords, one-time codes, card/ID numbers) are never stored.
 
 **Speech**
-- Offline recognition and voice are still English only. For unclear speech Jarvis uses Google's alternative transcriptions (Hindi mode), your "when I say X, I mean Y" corrections, sound-alike app confirmation and fuzzy app and contact matching; the offline recognizer gives one guess only.
+- The bundled sherpa-onnx speech-recognition model and Kokoro voice are English-only. Hindi output uses Android System TTS by default; Hindi recognition uses Android's online recognizer or the on-device recognizer in Offline mode when the Hindi offline pack is installed.
+- The target phone's actual Hindi voice-data and offline-recognizer support still needs MT2111 testing. For unclear speech, Jarvis can use alternative transcriptions in Hindi mode, learned phrase corrections, sound-alike app confirmation and fuzzy app/contact matching; the offline recognizer may return only one best hypothesis.
