@@ -18,6 +18,13 @@ class ReplyLanguageTest {
     }
 
     @Test
+    fun systemVoiceUsesTheSelectedReplyLanguage() {
+        assertEquals(Locale.forLanguageTag("hi-IN"), ReplyLanguage.voiceLocale("hi", Locale.US))
+        assertEquals(Locale.forLanguageTag("en-IN"), ReplyLanguage.voiceLocale("en", Locale("hi", "IN")))
+        assertEquals(Locale.forLanguageTag("en-GB"), ReplyLanguage.voiceLocale("en", Locale.UK))
+    }
+
+    @Test
     fun hindiModeListensInHindi() {
         assertEquals("hi-IN", ReplyLanguage.recognizerTag("hi", Locale.US))
     }
