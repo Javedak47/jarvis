@@ -57,19 +57,28 @@ jobs:
           key: ${{ steps.llama-cache.outputs.cache-primary-key }}
 
       # ARM64 native runtime failure is fatal: never publish an APK that silently lacks the target phone's local LLM runtime.
-      # APK upload remains before unit tests so test failures do not hide the diagnostic build artifact.
+      # Only publish the normal APK after unit tests and lint pass.
       - name: Build debug APK
         run: |
           ./gradlew assembleDebug
           python3 scripts/check-apk-abis.py debug
 
-      - uses: actions/upload-artifact@v4
+      - name: Unit tests and lint
+        run: ./gradlew testDebugUnitTest lintDebug
+
+      - name: Upload verified debug APK
+        uses: actions/upload-artifact@v4
         with:
           name: jarvis-debug-apk
           path: app/build/outputs/apk/debug/*.apk
 
-      - name: Unit tests and lint
-        run: ./gradlew testDebugUnitTest lintDebug
+      - name: Upload diagnostic APK when verification fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jarvis-diagnostic-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: ignore
 
       - name: Upload test and lint reports
         uses: actions/upload-artifact@v4
