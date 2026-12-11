@@ -17,7 +17,12 @@ class SensitiveActionsTest {
         }
     }
 
-    @Test fun unknownUnlabeledControlsRequireConfirmation() {\n        assertTrue(SensitiveActions.needsConfirmation(""))\n        assertTrue(SensitiveActions.needsConfirmation("   "))\n    }\n\n    @Test fun onlyAClearYesConfirms() {
+    @Test fun unknownUnlabeledControlsRequireConfirmation() {
+        assertTrue(SensitiveActions.needsConfirmation(""))
+        assertTrue(SensitiveActions.needsConfirmation("   "))
+    }
+
+    @Test fun onlyAClearYesConfirms() {
         for (a in listOf("yes", "Yeah go ahead", "ok send it", "haan", "theek hai", "हाँ", "हां कर दो")) assertTrue(a, SensitiveActions.isYes(a))
         for (a in listOf(null, "", "no", "no don't send it", "yes no wait", "maybe", "nahi", "नहीं", "hmm let me think")) assertFalse(a.toString(), SensitiveActions.isYes(a))
     }
