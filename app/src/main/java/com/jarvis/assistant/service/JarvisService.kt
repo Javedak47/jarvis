@@ -212,6 +212,8 @@ class JarvisService : Service() {
         } catch (e: Exception) {
             // Android refuses microphone services without the permission, or when started from the background.
             Log.w(TAG, "could not start in the foreground", e)
+            // Do not leave the persisted switch enabled when Android rejects microphone FGS startup.
+            settings.switchedOn = false
             startFailed = true
             stopSelf()
             return
