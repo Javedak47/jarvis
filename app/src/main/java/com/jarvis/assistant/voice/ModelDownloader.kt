@@ -7,6 +7,7 @@ import org.apache.commons.compress.archivers.ArchiveInputStream
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 import org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.security.MessageDigest
@@ -85,10 +86,7 @@ object ModelDownloader {
             val startLength = if (append) offset else 0L
             val expectedLength = body.contentLength().takeIf { it >= 0L }?.let { startLength + it }
             body.byteStream().use { input ->
-                partial.outputStream().buffered().use { output ->
-                    if (append) {
-                        // FileOutputStream append is selected below by the dedicated helper.
-                    }
+                FileOutputStream(partial, append).buffered().use { output ->
                     val buffer = ByteArray(64 * 1024)
                     var written = startLength
                     var lastPercent = -1
