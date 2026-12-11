@@ -2,7 +2,7 @@
 
 Audit target: `Javedak47/jarvis`  
 Audit date: 2026-12-12  
-Branch reviewed: `master`  
+Branch reviewed: `jarvis/android-keystore-instrumentation`  
 Reviewed source commit: `9cba98c8114766036e2a0554ca4d9211d9e2b34f`  
 Target device: Android 14 / MT2111  
 Status: **Source review refreshed on PR #3 head. Build #161 on master previously passed; PR #3 CI run #177 is queued. Real-device acceptance remains open.**
