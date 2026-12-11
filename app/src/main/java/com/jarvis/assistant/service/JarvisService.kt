@@ -446,13 +446,26 @@ class JarvisService : Service() {
                     speaker.speak(prompt) { island { if (it.isShowing) it.speakingDone() } }
                 }
             }, 700)
+        } else if (settings.aiMode == AiMode.OFFLINE && settings.speechLanguage == "hi" && !locked) {
+            // Android 12+ can expose a true on-device recognizer. Never fall back to Google's
+            // network recognizer in Offline mode; if the Hindi pack is missing, explain clearly.
+            voice.stop()
+            google.listenOnDevice(googleLanguage()) { text ->
+                if (text == null) {
+                    state = State.IDLE
+                    resumeListening()
+                    update(getString(R.string.offline_hindi_asr_missing))
+                } else {
+                    onHeard(text, followUp, interrupted)
+                }
+            }
         } else if (settings.aiMode == AiMode.OFFLINE || locked) {
             state = State.IDLE
             resumeListening()
             val message = when {
                 locked -> "Unlock Jarvis to use voice commands."
                 settings.speechLanguage == "hi" ->
-                    "Hindi/Hinglish voice recognition currently needs Online or Auto mode. Switch AI mode or type your command."
+                    "Hindi/Hinglish offline speech recognition is not available from Android on this phone. Install an offline Hindi speech pack or switch to Auto/Online mode."
                 else ->
                     "Offline English speech recognition is not installed. Download it in Settings, switch to Online/Auto, or type your command."
             }
