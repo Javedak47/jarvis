@@ -77,13 +77,17 @@ class PrivacyBoundaryTest {
         } finally { controller.destroy() }
     }
 
-    @Test fun offlineExcludesAllSavedServersEvenOnLoopback() {
+    @Test fun offlineAllowsOnlyLocalServersAndNeverCloudServers() {
         for (url in listOf("https://localhost/v1", "https://192.168.1.6/v1", "https://model.example/v1")) {
             settings.saveProfile(ModelProfile(name = url, providerId = "custom", baseUrl = url, apiKey = "", model = "test"))
         }
         settings.aiMode = AiMode.OFFLINE
         val router = AiRouter(app, settings, LocalServerManager(app, settings), { memory })
-        for (kind in TaskKind.entries) assertTrue(router.plan("hello", kind).isEmpty())
+        for (kind in TaskKind.entries) {
+            val planned = router.plan("hello", kind)
+            assertEquals(setOf("https://localhost/v1", "https://192.168.1.6/v1"), planned.map { it.baseUrl }.toSet())
+            assertTrue(planned.none { it.baseUrl.contains("model.example") })
+        }
     }
 
     @Test fun savedCredentialsRequireMatchingProviderAndOrigin() {
