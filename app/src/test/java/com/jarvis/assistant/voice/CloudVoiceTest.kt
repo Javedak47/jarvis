@@ -195,6 +195,7 @@ class CloudVoiceTest {
     fun speakerUsesLocalVoiceForLegacyCleartextProfile() {
         server.enqueue(MockResponse().setResponseCode(500))
         val settings = Settings(ctx)
+        settings.speechLanguage = "en"
         settings.voiceEngine = "custom"
         settings.saveCloudVoice(CloudVoiceConfig("custom", "", "tts-1", "alloy", server.url("/v1").toString()))
         var done = false
