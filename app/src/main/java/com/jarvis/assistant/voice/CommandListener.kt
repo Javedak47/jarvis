@@ -19,8 +19,8 @@ class CommandListener(private val context: Context) {
     fun listen(onResult: (String?) -> Unit) = listen(null, onResult)
 
     /**
-     * [language] is a BCP-47 tag such as "hi-IN". Google's Hindi recognizer also understands Hinglish (English words
-     * inside Hindi sentences) and may answer in Devanagari or Roman letters; the command router accepts both.
+     * [language] is a BCP-47 tag such as "hi-IN". Android's Hindi recognizer may understand Hinglish
+     * (English words inside Hindi sentences) and may return Devanagari or Roman letters; the command router accepts both.
      */
     fun listen(language: String?, onResult: (String?) -> Unit) = listenWithMode(language, onDeviceOnly = false, onResult = onResult)
 
@@ -41,8 +41,12 @@ class CommandListener(private val context: Context) {
         }
         if (!available) { onResult(null); return }
         val r = runCatching {
-            if (onDeviceOnly) SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
-            else SpeechRecognizer.createSpeechRecognizer(context)
+            // Keep the API-31 call inside an explicit SDK guard so lint can verify minSdk 26 safety.
+            if (onDeviceOnly && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
+            } else {
+                SpeechRecognizer.createSpeechRecognizer(context)
+            }
         }.getOrElse {
             onResult(null)
             return
@@ -58,7 +62,7 @@ class CommandListener(private val context: Context) {
         }
         r.setRecognitionListener(object : RecognitionListener {
             override fun onResults(results: Bundle?) {
-                // Google returns several guesses. Take the first one Jarvis can act on, not just the first one.
+                // Take the first alternative Jarvis can act on, not just the recognizer's first guess.
                 val alternatives = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
                 deliver(
                     AlternativePicker.pick(alternatives) { text ->
