@@ -46,7 +46,7 @@ class GgufDownloaderTest {
             val slice = data.copyOfRange(from.toInt(), data.size)
             val status = if (from > 0) "206 Partial Content" else "200 OK"
             val sb = StringBuilder("HTTP/1.1 $status\r\nContent-Length: ${slice.size}\r\nConnection: close\r\n")
-            if (from > 0) sb.append("Content-Range: bytes $from-${data.size - 1}/${data.size}\r\n")
+            if (from > 0 && !omitContentRange) sb.append("Content-Range: bytes $from-${data.size - 1}/${data.size}\r\n")
             if (linkedSha != null && !redirect) sb.append("X-Linked-Size: ${data.size}\r\nX-Linked-ETag: \"$linkedSha\"\r\n")
             sb.append("\r\n")
             out.write(sb.toString().toByteArray())
