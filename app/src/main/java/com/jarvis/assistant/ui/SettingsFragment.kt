@@ -209,6 +209,7 @@ class SettingsFragment : Fragment() {
         }
         val voice = when {
             cloud != null -> "${cloud.name}"
+            settings.voiceEngine == "system" -> getString(R.string.engine_system)
             else -> KOKORO_VOICES.firstOrNull { it.sid == settings.kokoroSpeaker }?.name ?: "Jarvis"
         }
         ui.previewButton.isEnabled = false
@@ -231,6 +232,7 @@ class SettingsFragment : Fragment() {
                 it.voiceError.text = when {
                     factor != null -> it.root.context.getString(R.string.kokoro_slow, factor)
                     cloud != null -> it.root.context.getString(R.string.played_backup, error)
+                    settings.voiceEngine == "system" -> it.root.context.getString(R.string.system_voice_problem, error)
                     else -> it.root.context.getString(R.string.kokoro_problem, error)
                 }
             }
