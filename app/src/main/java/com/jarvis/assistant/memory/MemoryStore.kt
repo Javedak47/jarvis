@@ -14,7 +14,7 @@ import com.jarvis.assistant.router.AppMatcher
  * screen. Only eligible task titles can enter a model prompt. Call database methods from a worker thread.
  */
 class MemoryStore private constructor(context: Context) :
-    SQLiteOpenHelper(context.applicationContext, DB_NAME, null, DB_VERSION) {
+    SQLiteOpenHelper(context.applicationContext, DATABASE_NAME, null, DB_VERSION) {
 
     enum class Kind { ALIAS, FACT, TASK }
 
@@ -370,7 +370,7 @@ class MemoryStore private constructor(context: Context) :
     }
 
     companion object {
-        private const val DB_NAME = "jarvis_memory.db"
+        const val DATABASE_NAME = "jarvis_memory.db"
         private const val DB_VERSION = 3
         const val MAX_FACTS = 300
         const val MAX_TASKS = 100
