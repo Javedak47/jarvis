@@ -88,6 +88,7 @@ data class ProviderConfig(
 
 class Settings(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("jarvis", Context.MODE_PRIVATE)
+    private val secrets = SecretStore()
 
     var maxSteps: Int
         get() = prefs.getInt("max_steps", 40)
@@ -160,7 +161,11 @@ class Settings(context: Context) {
     fun profiles(): List<ModelProfile> {
         migrateLegacyProvider()
         val arr = JSONArray(prefs.getString("profiles", "[]"))
-        return (0 until arr.length()).map { ModelProfile.fromJson(arr.getJSONObject(it)) }
+        return (0 until arr.length()).map { index ->
+            val stored = arr.getJSONObject(index)
+            val decoded = JSONObject(stored.toString()).put("key", secrets.decrypt(stored.optString("key")))
+            ModelProfile.fromJson(decoded)
+        }
     }
 
     var primaryId: String?
@@ -189,8 +194,12 @@ class Settings(context: Context) {
         if (prefs.getString("primary", null) == id) primaryId = profiles().firstOrNull()?.id
     }
 
-    private fun writeProfiles(list: List<ModelProfile>) =
-        prefs.edit().putString("profiles", JSONArray(list.map { it.toJson() }).toString()).apply()
+    private fun writeProfiles(list: List<ModelProfile>) {
+        val stored = JSONArray(list.map { profile ->
+            profile.toJson().put("key", secrets.encrypt(profile.apiKey))
+        })
+        prefs.edit().putString("profiles", stored.toString()).apply()
+    }
 
     /** Earlier versions stored one setting per provider; turn any that were filled in into profiles. */
     private fun migrateLegacyProvider() {
@@ -206,10 +215,14 @@ class Settings(context: Context) {
             )
         }
         val legacyPrimary = prefs.getString("provider", null)
+        writeProfiles(migrated)
         prefs.edit()
-            .putString("profiles", JSONArray(migrated.map { it.toJson() }).toString())
             .putString("primary", migrated.firstOrNull { it.providerId == legacyPrimary }?.id ?: migrated.firstOrNull()?.id)
             .apply()
+        // Remove legacy per-provider plaintext credentials after the encrypted profile copy is saved.
+        prefs.edit().apply {
+            PROVIDERS.forEach { remove("p.${it.id}.key") }
+        }.apply()
     }
 
     // ---- Voice ----
@@ -236,7 +249,7 @@ class Settings(context: Context) {
         val preset = CLOUD_VOICES.first { it.id == id }
         return CloudVoiceConfig(
             id = id,
-            apiKey = prefs.getString("tts_${id}_key", "")!!.ifEmpty {
+            apiKey = secrets.decrypt(prefs.getString("tts_${id}_key", "")!!).ifEmpty {
                 when (id) {
                     "openai" -> keyFromModels("openai")
                     "gemini" -> keyFromModels("gemini")
@@ -251,7 +264,7 @@ class Settings(context: Context) {
 
     fun saveCloudVoice(c: CloudVoiceConfig) {
         prefs.edit()
-            .putString("tts_${c.id}_key", c.apiKey.trim())
+            .putString("tts_${c.id}_key", secrets.encrypt(c.apiKey.trim()))
             .putString("tts_${c.id}_model", c.model.trim())
             .putString("tts_${c.id}_voice", c.voice.trim())
             .putString("tts_${c.id}_url", c.baseUrl.trim().trimEnd('/'))
@@ -332,8 +345,8 @@ class Settings(context: Context) {
 
     /** Random key the app uses to talk to its own model server; no other app knows it. */
     var runtimeApiKey: String
-        get() = prefs.getString("runtime_key", "") ?: ""
-        set(v) = prefs.edit().putString("runtime_key", v).apply()
+        get() = secrets.decrypt(prefs.getString("runtime_key", "") ?: "")
+        set(v) = prefs.edit().putString("runtime_key", secrets.encrypt(v)).apply()
 
     /** Minutes without a request before the model is unloaded to free about 1 GB of memory. 0 = keep it loaded. */
     var runtimeKeepWarmMinutes: Int
