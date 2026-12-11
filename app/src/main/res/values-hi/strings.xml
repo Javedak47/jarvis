@@ -202,6 +202,7 @@
     <string name="item_bg_sub">स्क्रीन बंद होने पर भी Jarvis को सुनते रहने देता है</string>
     <string name="item_wake_title">जगाने वाला शब्द</string>
     <string name="item_wake_sub">ऑफ़लाइन \"Hey Jarvis\" पहचान · 17 MB</string>
+    <string name="offline_hindi_asr_missing">Android में ऑफ़लाइन हिंदी स्पीच पैक उपलब्ध नहीं है। अपनी स्पीच सेवा की सेटिंग में हिंदी ऑफ़लाइन डेटा इंस्टॉल करें या Jarvis को Auto/Online मोड पर रखें।</string>
     <string name="item_speech_title">ऑफ़लाइन अंग्रेज़ी आवाज़ पहचान</string>
     <string name="item_speech_sub">केवल अंग्रेज़ी आदेश · 57 MB। हिंदी के लिए Android की ऑनलाइन स्पीच सेवा इस्तेमाल होती है।</string>
     <string name="item_voice_title">Kokoro आवाज़</string>
