@@ -244,4 +244,8 @@
     <string name="steps_load_failed">दर्ज कदम लोड नहीं हो सके।</string>
     <string name="no_steps">इस काम के लिए कोई कदम दर्ज नहीं हुआ।</string>
     <string name="step_of">कदम %1$d / %2$d\n\n%3$s</string>
+    <string name="boot_channel">Jarvis स्टार्टअप</string>
+    <string name="boot_title">Jarvis शुरू होने के लिए तैयार है</string>
+    <string name="boot_message">सुनना शुरू करने के लिए यहां टैप करें। Android को माइक्रोफ़ोन से दोबारा सुनना शुरू करने से पहले ऐप खोलना ज़रूरी है।</string>
+    <string name="boot_start_failed">Android, Jarvis शुरू नहीं कर सका। ऐप खोलकर फिर कोशिश करें।</string>
 </resources>
