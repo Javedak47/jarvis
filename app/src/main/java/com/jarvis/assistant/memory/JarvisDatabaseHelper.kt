@@ -5,8 +5,12 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
 /**
- * SQLite database helper for persistent JARVIS memory, user preferences,
- * app aliases, and learned command corrections.
+ * SQLite database helper for persistent JARVIS learned preferences,
+ * app aliases, and command corrections.
+ *
+ * Keep this database separate from MemoryStore: both helpers have independent
+ * schemas and version numbers, so sharing one SQLite file causes upgrade and
+ * downgrade conflicts when both features are opened in the same process.
  */
 class JarvisDatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME, null, DATABASE_VERSION) {
 
@@ -49,7 +53,7 @@ class JarvisDatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABAS
             """.trimIndent()
         )
 
-        // Prepopulate standard Indian English / common aliases
+        // Prepopulate standard Indian English / common aliases.
         db.execSQL("INSERT OR IGNORE INTO aliases (trigger_phrase, target_name, alias_type, created_at) VALUES ('yt', 'YouTube', 'app', ${System.currentTimeMillis()});")
         db.execSQL("INSERT OR IGNORE INTO aliases (trigger_phrase, target_name, alias_type, created_at) VALUES ('insta', 'Instagram', 'app', ${System.currentTimeMillis()});")
         db.execSQL("INSERT OR IGNORE INTO aliases (trigger_phrase, target_name, alias_type, created_at) VALUES ('fb', 'Facebook', 'app', ${System.currentTimeMillis()});")
@@ -57,11 +61,11 @@ class JarvisDatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABAS
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // Safe incremental migrations if needed in future
+        // Safe incremental migrations if needed in future.
     }
 
     companion object {
-        const val DATABASE_NAME = "jarvis_memory.db"
+        const val DATABASE_NAME = "jarvis_learning.db"
         const val DATABASE_VERSION = 1
     }
 }
