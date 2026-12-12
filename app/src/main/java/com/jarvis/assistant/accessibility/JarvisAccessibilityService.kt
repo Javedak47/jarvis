@@ -147,6 +147,50 @@ class JarvisAccessibilityService : AccessibilityService() {
         return digest.joinToString("") { "%02x".format(it) }
     }
 
+    /**
+     * Stable identity for the selected control and its clickable ancestor. This prevents a
+     * second Send/Call control on the same screen from reusing the first control's approval.
+     */
+    private fun targetDescriptor(node: AccessibilityNodeInfo): String? = runCatching {
+        check(node.refresh() && node.isVisibleToUser)
+        val selectedLabel = (node.text ?: node.contentDescription)?.toString().orEmpty()
+        var target = node
+        while (target.parent != null && !target.isClickable) target = target.parent
+        val bounds = Rect().also { target.getBoundsInScreen(it) }
+        val material = listOf(
+            selectedLabel, target.windowId, target.packageName?.toString(), target.className?.toString(),
+            target.viewIdResourceName, target.text?.toString(), target.contentDescription?.toString(),
+            bounds.flattenToString(), target.isClickable, target.isEnabled,
+        ).joinToString("\u001f")
+        MessageDigest.getInstance("SHA-256").digest(material.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+    }.getOrNull()
+
+    /** Approval is granted only when exactly one visible sensitive control of this kind exists. */
+    fun uniqueSensitiveTargetDescriptor(kind: SensitiveActions.ActionKind): String? {
+        val candidates = snapshot?.elements?.values.orEmpty().mapNotNull { node ->
+            val label = (node.text ?: node.contentDescription)?.toString().orEmpty()
+            if (SensitiveActions.kindForLabel(label) == kind) targetDescriptor(node) else null
+        }.distinct()
+        return candidates.singleOrNull()
+    }
+
+    fun targetDescriptor(id: Int): String? =
+        snapshot?.elements?.get(id)?.let(::targetDescriptor)
+
+    fun targetDescriptorAt(x: Float, y: Float): String? {
+        val hit = snapshot?.elements?.values?.filter { node ->
+            val bounds = Rect()
+            node.getBoundsInScreen(bounds)
+            bounds.contains(x.toInt(), y.toInt())
+        }?.minByOrNull { node ->
+            val bounds = Rect()
+            node.getBoundsInScreen(bounds)
+            bounds.width().toLong() * bounds.height().toLong()
+        } ?: return null
+        return targetDescriptor(hit)
+    }
+
     /** Screenshot as JPEG, scaled so its width is at most [maxWidth]. Returns bytes and the scale used. */
     @RequiresApi(Build.VERSION_CODES.R)
     fun screenshot(maxWidth: Int = 720): Pair<ByteArray, Float> {
