@@ -97,16 +97,16 @@ No PR is approved or merged by this audit. PR #3 remains open until all required
 
 ## 9. Follow-up fixes committed after the initial audit
 
-The following changes are now on this audit branch; their validation is pending the current CI runs for head `dc1d2aa3`:
+The following changes are on the current P3 audit branch. The latest head at this update is `b9a3f1904bcd7fb22499e4a589c4f8e7115ec1cf`; CI runs #258 and #259 are still in progress and are not counted as passing.
 
-- `PhoneAgent.run()` invalidates pending consent and clears the action handover log at each new task boundary.
-- Added a regression test proving a pending SEND approval cannot be consumed after invalidation.
-- `Connectivity.isOnline()` now fails closed when ConnectivityManager is missing, the active network/capabilities are unavailable, or Android throws. Added unit coverage for missing/unvalidated/validated network capabilities.
-- APK ABI validation now requires `libllama_server.so` for `arm64-v8a`, rather than only checking it when the source file happens to exist.
-- Accessibility element taps re-classify the refreshed live node and require the approved action kind to match. Coordinate taps re-read the screen and re-check the hit target before dispatch.
-- Accessibility service gesture entry points now require explicit confirmation for long-press and custom swipe. The scroll fallback no longer synthesizes left/right swipes; vertical custom-view scrolling remains available.
-- Added unit coverage for mismatched live action kinds and the horizontal-scroll restriction.
+- `PhoneAgent.run()` invalidates pending consent and clears the action handover log at each new task boundary; a regression test covers approval invalidation.
+- `Connectivity.isOnline()` fails closed when ConnectivityManager is missing, the active network/capabilities are unavailable, or Android throws. Network capability tests use the Android `NetworkCapabilities.Builder` API.
+- APK ABI validation requires `libllama_server.so` for `arm64-v8a`.
+- Accessibility element and coordinate taps re-check the action kind at dispatch. Confirmed taps, coordinate taps, long-presses and custom swipes now re-read the screen immediately before dispatch and reject a changed screen fingerprint.
+- The screen fingerprint now hashes full live accessibility-node text, descriptions, hints, view IDs, bounds and action flags in addition to the screen summary, so text truncated in the model-facing screen list is still included in the consent comparison.
+- Long-press and custom swipe require explicit one-shot gesture confirmation; horizontal swipe fallback is blocked.
+- Unit coverage was added for task-boundary invalidation, offline network-state behavior, mismatched action kinds and horizontal-scroll fallback.
 
-**Important residual limitation:** current consent still binds to the action kind and screen snapshot, not a canonical recipient/message/phone-number/gesture-target descriptor. This remains an open P1 item. Also, the user-initiated manual click path is separate and must remain clearly reviewable by the person.
+**Important residual limitation:** consent is now bound to a full live screen fingerprint and action kind, but it is not yet bound to a canonical selected target descriptor (for example, a specific recipient/message send-button ID or exact gesture path). A same-screen alternate target could still be selected after approval. This remains an open P1 item and must be closed before claiming the sensitive-action boundary is complete. Device validation on the MT2111 Android 14 phone also remains outstanding.
 
-Latest branch head at the time this section was written: `dc1d2aa3a6b7d6c2a929015dc4072aced32665be`. CI runs #248 and #249 were in progress; earlier runs for intermediate commits were cancelled by subsequent pushes and must not be counted as passing.
+Runs #252 and #253 failed at the Kotlin test compile stage because the initial test used `addCapability` directly on `NetworkCapabilities`; that was corrected using `NetworkCapabilities.Builder`. Those runs are historical failures, not passing evidence. Runs #254–#257 were cancelled by subsequent branch updates. Do not count cancelled runs as passing.
