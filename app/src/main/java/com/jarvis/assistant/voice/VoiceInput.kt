@@ -169,11 +169,15 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
         }
         Thread {
             val errors = mutableListOf<String>()
+            // Keep newly created native objects local until publication is serialized with release().
+            // Otherwise release() can run after construction but before assignment and leak the native model.
+            var loadedSpotter: KeywordSpotter? = null
+            var loadedRecognizer: OnlineRecognizer? = null
             if (spotter == null && WakeModel.isInstalled(context)) {
                 try {
                     val dir = WakeModel.dir(context)
                     File(dir, "jarvis_keywords.txt").writeText(WakeModel.KEYWORDS)
-                    spotter = KeywordSpotter(
+                    loadedSpotter = KeywordSpotter(
                         config = KeywordSpotterConfig(
                             featConfig = FeatureConfig(sampleRate = SAMPLE_RATE, featureDim = 80),
                             modelConfig = OnlineModelConfig(
@@ -198,7 +202,7 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
             if (recognizer == null && SpeechModel.isInstalled(context)) {
                 try {
                     val dir = SpeechModel.dir(context)
-                    recognizer = OnlineRecognizer(
+                    loadedRecognizer = OnlineRecognizer(
                         config = OnlineRecognizerConfig(
                             featConfig = FeatureConfig(sampleRate = SAMPLE_RATE, featureDim = 80),
                             modelConfig = OnlineModelConfig(
@@ -224,12 +228,16 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
                     errors += "Offline speech recognition couldn't start; using Google's instead."
                 }
             }
-            if (released) {
-                // Turned off while loading: free what was just loaded and stay quiet.
-                spotter?.release(); spotter = null
-                recognizer?.release(); recognizer = null
-            }
             val callbacks = synchronized(loadLock) {
+                if (released) {
+                    // release() won the race: dispose of the unpublished native objects here.
+                    loadedSpotter?.release()
+                    loadedRecognizer?.release()
+                } else {
+                    // Publish only while holding the same lock used by release().
+                    if (spotter == null) spotter = loadedSpotter else loadedSpotter?.release()
+                    if (recognizer == null) recognizer = loadedRecognizer else loadedRecognizer?.release()
+                }
                 loading = false
                 loadCallbacks.toList().also { loadCallbacks.clear() }
             }
