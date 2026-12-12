@@ -39,19 +39,22 @@ class ActionConfirmationTest {
         assertFalse(gate.consume(SensitiveActions.ActionKind.SEND, "screen-a", "send-button-a"))
     }
 
+    @Test fun genericGestureApprovalIsRejectedUntilItCanBeBoundToExactAction() {
+        val gate = ActionConfirmation()
+        gate.grant("May I perform a swipe gesture?", "yes", "screen-a", "gesture")
+        assertFalse(gate.hasPending())
+        assertFalse(gate.consume(SensitiveActions.ActionKind.GESTURE, "screen-a", "gesture"))
+
+        gate.grant("May I long-press this item?", "yes", "screen-a", "gesture")
+        assertFalse(gate.hasPending())
+    }
+
     @Test fun missingOrAmbiguousTargetDoesNotGrantSensitiveApproval() {
         val gate = ActionConfirmation()
         gate.grant("May I send this message to Alex?", "yes", "screen-a", null)
         assertFalse(gate.hasPending())
         gate.grant("May I send this message to Alex?", "yes", "screen-a", "")
         assertFalse(gate.hasPending())
-    }
-
-    @Test fun gestureApprovalIsAlsoOneShotAndScreenBound() {
-        val gate = ActionConfirmation()
-        gate.grant("May I perform a swipe gesture?", "yes", "screen-a", "gesture")
-        assertTrue(gate.consume(SensitiveActions.ActionKind.GESTURE, "screen-a", "gesture"))
-        assertFalse(gate.consume(SensitiveActions.ActionKind.GESTURE, "screen-a", "gesture"))
     }
 
     @Test fun genericQuestionOrUnclearAnswerDoesNotGrantConsent() {
