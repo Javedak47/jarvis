@@ -207,8 +207,9 @@ class PhoneAgent(
                     val id = a.getInt("element_id")
                     val label = a11y.labelOf(id)
                     val kind = SensitiveActions.kindForLabel(label)
+                    val approvalFingerprint = a11y.screenFingerprint()
                     val confirmed = if (settings.confirmSensitive && kind != null) {
-                        confirmation.consume(kind, a11y.screenFingerprint())
+                        confirmation.consume(kind, approvalFingerprint)
                     } else {
                         confirmation.invalidate()
                         !settings.confirmSensitive
@@ -219,23 +220,30 @@ class PhoneAgent(
                             "Prepare the recipient and content first, then use ask_user immediately before tapping."
                     } else {
                         a11y.tap(id, { !host.isCancelled }, confirmed = confirmed,
-                            approvedKind = if (confirmed) kind else null).also {
+                            approvedKind = if (confirmed) kind else null,
+                            expectedScreenFingerprint = approvalFingerprint.takeIf { settings.confirmSensitive && confirmed }).also {
                             if (settings.confirmSensitive && kind != null && it.startsWith("Tapped [")) host.onIrreversible()
                         }
                     }
                 }
-                "long_press" -> if (settings.confirmSensitive &&
-                    !confirmation.consume(SensitiveActions.ActionKind.GESTURE, a11y.screenFingerprint())) {
-                    settleMs = 0
-                    "Blocked: long-press is a sensitive gesture. Use ask_user to confirm it immediately before the gesture."
-                } else a11y.longPress(a.getInt("element_id"), confirmed = true)
+                "long_press" -> {
+                    val approvalFingerprint = a11y.screenFingerprint()
+                    val confirmed = !settings.confirmSensitive ||
+                        confirmation.consume(SensitiveActions.ActionKind.GESTURE, approvalFingerprint)
+                    if (!confirmed) {
+                        settleMs = 0
+                        "Blocked: long-press is a sensitive gesture. Use ask_user to confirm it immediately before the gesture."
+                    } else a11y.longPress(a.getInt("element_id"), confirmed = true,
+                        expectedScreenFingerprint = approvalFingerprint.takeIf { settings.confirmSensitive })
+                }
                 "tap_point" -> {
                     val x = a.getDouble("x").toFloat()
                     val y = a.getDouble("y").toFloat()
                     val label = a11y.labelAt(x, y)
                     val kind = SensitiveActions.kindForLabel(label)
+                    val approvalFingerprint = a11y.screenFingerprint()
                     val confirmed = if (settings.confirmSensitive && kind != null) {
-                        confirmation.consume(kind, a11y.screenFingerprint())
+                        confirmation.consume(kind, approvalFingerprint)
                     } else {
                         confirmation.invalidate()
                         !settings.confirmSensitive
@@ -245,23 +253,29 @@ class PhoneAgent(
                         "Blocked: that point needs a fresh yes for the matching action and unchanged screen. " +
                             "Use ask_user immediately before tapping."
                     } else a11y.tapPoint(x, y, confirmed = confirmed,
-                        approvedKind = if (confirmed) kind else null).also {
+                        approvedKind = if (confirmed) kind else null,
+                        expectedScreenFingerprint = approvalFingerprint.takeIf { settings.confirmSensitive && confirmed }).also {
                         if (settings.confirmSensitive && kind != null && it == "Tapped point.") host.onIrreversible()
                     }
                 }
-                "swipe" -> if (settings.confirmSensitive &&
-                    !confirmation.consume(SensitiveActions.ActionKind.GESTURE, a11y.screenFingerprint())) {
-                    settleMs = 0
-                    "Blocked: custom swipes require a fresh yes. Use scroll for ordinary scrolling, or ask_user immediately before this gesture."
-                } else if (a11y.swipe(
-                        a.getDouble("x1").toFloat(), a.getDouble("y1").toFloat(),
-                        a.getDouble("x2").toFloat(), a.getDouble("y2").toFloat(),
-                        a.optLong("duration_ms", 400).coerceIn(50, 3000),
-                        confirmed = true,
-                    )) {
-                    if (settings.confirmSensitive) host.onIrreversible()
-                    "Swiped."
-                } else "Swipe failed."
+                "swipe" -> {
+                    val approvalFingerprint = a11y.screenFingerprint()
+                    val confirmed = !settings.confirmSensitive ||
+                        confirmation.consume(SensitiveActions.ActionKind.GESTURE, approvalFingerprint)
+                    if (!confirmed) {
+                        settleMs = 0
+                        "Blocked: custom swipes require a fresh yes. Use scroll for ordinary scrolling, or ask_user immediately before this gesture."
+                    } else if (a11y.swipe(
+                            a.getDouble("x1").toFloat(), a.getDouble("y1").toFloat(),
+                            a.getDouble("x2").toFloat(), a.getDouble("y2").toFloat(),
+                            a.optLong("duration_ms", 400).coerceIn(50, 3000),
+                            confirmed = true,
+                            expectedScreenFingerprint = approvalFingerprint.takeIf { settings.confirmSensitive },
+                        )) {
+                        if (settings.confirmSensitive) host.onIrreversible()
+                        "Swiped."
+                    } else "Swipe failed."
+                }
                 "type_text" -> a11y.typeText(a.optIntOrNull("element_id"), a.getString("text"), a.optBoolean("press_enter", false))
                 "scroll" -> a11y.scroll(a.optIntOrNull("element_id"), a.optString("direction", "down"))
                 "press_key" -> a.getString("key").let {
