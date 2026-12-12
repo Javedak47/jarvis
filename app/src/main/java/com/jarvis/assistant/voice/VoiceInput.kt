@@ -62,6 +62,8 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
     @Volatile private var released = false
     private var thread: Thread? = null
     private val loadLock = Any()
+    private val nativeReleaseLock = Any()
+    private var nativeModelsReleased = false
     private var loading = false
     private val loadCallbacks = mutableListOf<(String?) -> Unit>()
 
@@ -248,18 +250,29 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
 
     /** Opens the microphone and starts listening (for the wake word, and for commands when asked). */
     fun start() {
-        if (released || running || (spotter == null && recognizer == null)) return
+        if (released || running || thread?.isAlive == true || (spotter == null && recognizer == null)) return
+        thread = null
         running = true
         val gen = ++generation
-        thread = Thread({ loop(gen) }, "jarvis-mic").apply { start() }
+        thread = Thread({
+            try {
+                loop(gen)
+            } finally {
+                // Native recognizers/streams must outlive the audio thread that may still be decoding.
+                if (released) releaseNativeModels()
+            }
+        }, "jarvis-mic").apply { start() }
     }
 
     /** Closes the microphone (e.g. so Google's recognizer can use it). */
     fun stop() {
         running = false
         generation++
-        thread?.let { if (it !== Thread.currentThread()) it.join(1500) }
-        thread = null
+        val worker = thread
+        if (worker != null && worker !== Thread.currentThread()) {
+            worker.join(1500)
+            if (!worker.isAlive && thread === worker) thread = null
+        }
     }
 
     fun release() {
@@ -268,6 +281,14 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
             loadCallbacks.clear()
         }
         stop()
+        // If the audio thread did not stop within the join window, it owns native objects until
+        // its finally block runs. Releasing them here could race an in-flight native decode.
+        if (thread?.isAlive != true) releaseNativeModels()
+    }
+
+    private fun releaseNativeModels() = synchronized(nativeReleaseLock) {
+        if (nativeModelsReleased) return@synchronized
+        nativeModelsReleased = true
         cancelCommand()
         spotter?.release(); spotter = null
         recognizer?.release(); recognizer = null
