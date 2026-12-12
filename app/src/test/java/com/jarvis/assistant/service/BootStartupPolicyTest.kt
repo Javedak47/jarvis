@@ -15,6 +15,13 @@ class BootStartupPolicyTest {
         assertFalse(receiver.shouldPrompt(Intent.ACTION_BOOT_COMPLETED, false, false))
     }
 
+    @Test fun notificationPermissionIsRequiredOnlyOnAndroid13AndNewerWhenNotGranted() {
+        assertFalse(receiver.needsNotificationPermission(32, false))
+        assertFalse(receiver.needsNotificationPermission(33, true))
+        assertTrue(receiver.needsNotificationPermission(33, false))
+        assertTrue(receiver.needsNotificationPermission(34, false))
+    }
+
     @Test fun ignoresOtherBroadcasts() {
         assertFalse(receiver.shouldPrompt(Intent.ACTION_SCREEN_OFF, true, true))
         assertFalse(receiver.shouldPrompt(null, true, true))
