@@ -1,0 +1,95 @@
+# GitHub audit snapshot — 2026-12-12
+
+Repository: `Javedak47/jarvis`  
+Audit branch: `jarvis/android-keystore-instrumentation`  
+Reviewed head: `70b2903570d8b09d1fc81c7906549db1ffc856d5`  
+Base: `master` at `50bb32690ba769b294c4e848237d9d769ca2dc97`  
+Target: Android 14 / MT2111  
+Status: **Static audit findings recorded; fixes not yet applied from this report. CI instrumentation and device acceptance remain pending.**
+
+## 1. Repository and PR state
+
+- Branches visible: `master`, `jarvis/android-keystore-instrumentation`, `jarvis/stability-hardening-followup`, `jarvis/full-audit-pending-fixes`, `jarvis/initial-audit-2026-12-12`, `jarvis/p0-release-hardening`.
+- PR #1 and #2 are merged. PR #3 is open/unmerged (33 commits, 22 files at the audit snapshot). PR #4 is closed/unmerged. PR #5 is draft/open and based on an older PR #3 head (`44f2fe2`), not the current PR #3 head.
+- The branches API reports `protected: false` for the listed branches. A direct branch-protection detail read was denied to the connected GitHub integration (403), so required-check settings could not be independently enumerated.
+- Repository metadata reports GitHub Issues disabled. Keep this report and fix tracking in repository docs/PR review until issue tracking is enabled by an administrator.
+- Current PR #3 has no formal review comments/reviewers recorded in the fetched PR metadata.
+
+## 2. CI evidence (do not conflate runs)
+
+- Run #218, push event, head `70b2903`: build job failed at unit tests; 320 tests were reported, 34 failed with Robolectric/Maven artifact fetch errors rooted at `MavenArtifactFetcher.java:129` / `IOException`. This is a dependency-fetch/environment failure pattern, not proof of 34 application regressions.
+- Run #219, pull-request event, same head `70b2903`: debug APK build, ABI check, unit-test task and lint task completed successfully. Android API 34 x86_64 instrumentation was still running at this audit checkpoint.
+- Run #209 on earlier head `28383d4` had build/unit/lint success but instrumentation was later cancelled. Run #210 and #211 on intermediate commits were cancelled by newer commits.
+- PR #5 Run #205 failed one test: `TurnOffTest.aModelLoadFinishingAfterTurnOffDoesNotListenAgain` at `TurnOffTest.kt:67`. Do not merge PR #5 or port its voice lifecycle changes wholesale until this regression is resolved.
+- The earlier audit document `docs/FULL_APP_AUDIT.md` still describes head `28383d4` and Run #209 as the current checkpoint. It is stale relative to head `70b2903`.
+
+## 3. Confirmed engineering findings
+
+### P1 — sensitive-action authorization
+
+**A1. Approval is not reset at the start of a new agent task.**  
+`PhoneAgent` owns an `ActionConfirmation` instance for its lifetime. `run()` does not invalidate it before beginning a new task. If a task ends after an `ask_user` approval but before the corresponding action consumes it, the next task can inherit that pending approval. Add an unconditional reset at the task boundary and tests for cancellation/early exit/new-task replay.
+
+**A2. Approval is not bound to the exact target or payload.**  
+`ActionConfirmation.Grant` stores only action kind and screen fingerprint. It does not bind the recipient, phone number, message content, element identity, or gesture coordinates/direction. A same-kind action on a matching screen can consume the approval. Bind consent to a canonical action descriptor and revalidate it at execution.
+
+**A3. Element and coordinate taps classify labels from a cached screen snapshot.**  
+`PhoneAgent` obtains an element label through `labelOf()`; `tap_point` uses `labelAt()`. Both read the prior snapshot. The element tap then calls the accessibility service with `confirmed = true`, so a changed control can be acted on without the service independently rejecting its current sensitive label. Coordinate taps likewise do not refresh/revalidate the hit target immediately before dispatch. Re-read the live screen/target and enforce confirmation inside the accessibility action boundary.
+
+**A4. Horizontal scroll fallback can dispatch a swipe without gesture confirmation.**  
+`JarvisAccessibilityService.scroll()` falls back to a raw swipe when no scrollable node handles the request. The `PhoneAgent` `scroll` tool does not consume a GESTURE confirmation. In apps where horizontal swipes archive, delete, or otherwise mutate an item, this is a sensitive-action bypass. Restrict scroll to actual scrollable containers or route fallback gestures through the same confirmation gate.
+
+### P1 — offline privacy policy
+
+**A5. Connectivity uncertainty is treated as online.**  
+`Connectivity.isOnline()` returns `true` when ConnectivityManager is unavailable or throws `SecurityException` / `RuntimeException`. In AUTO mode this can put cloud candidates into the route when network state is unknown. For the strict local-only offline guarantee, represent UNKNOWN separately and fail closed to local-only until validated internet connectivity is established. Add tests for null service and exceptions.
+
+### P2 — build and runtime reliability
+
+**A6. ABI verification does not require the mandatory ARM64 local runtime.**  
+`scripts/build-llama-android.sh` states ARM64 is mandatory, but `scripts/check-apk-abis.py` only adds `libllama_server.so` to the required list if the file already exists. A missing ARM64 runtime can therefore evade the APK checker when the build is skipped due to a cache hit. Make ARM64 presence mandatory and verify the packaged binary in every debug/release artifact.
+
+**A7. Voice lifecycle hardening is not in the current P3 head.**  
+The P5 follow-up contains stale-recognizer callback and serialized model-load changes, but its CI failed `TurnOffTest.aModelLoadFinishingAfterTurnOffDoesNotListenAgain`. The current P3 branch still has the earlier `VoiceInput` / `CommandListener` lifecycle implementation. Isolate the voice fixes, correct the regression, and add callback-after-cancel / concurrent-load / release-during-load tests before integration.
+
+## 4. Repository governance and audit quality
+
+**G1. Branch protection is not enabled according to the branches listing.**  
+All listed branches reported `protected: false`. This permits direct pushes to master and does not establish a required green-CI/review gate. Configure master protection and require the build/unit/lint and Android instrumentation checks before merge. The connected integration could not read the detailed protection endpoint (403), so an administrator must verify the final settings.
+
+**G2. No CodeQL or Dependabot configuration was found in the reviewed repository tree.**  
+The only workflow files found were `.github/workflows/ci.yml` and `.github/workflows/release.yml`; no CodeQL workflow or `.github/dependabot.yml` was present. Add automated static security analysis and dependency update/security alerts, or document the chosen alternative.
+
+**G3. The full-app audit document is stale.**  
+Update `docs/FULL_APP_AUDIT.md` after the findings are fixed and tie every status to the exact head SHA, CI run ID, artifact and device evidence.
+
+## 5. Validation gaps (not code defects)
+
+- Current branch has 96 main Kotlin source files, 61 JVM test files and only one Android instrumentation test file. Instrumentation currently focuses on Keystore/preferences migration; it is not broad Android feature coverage.
+- Run #219 Android API 34 emulator instrumentation had not completed at this checkpoint.
+- The MT2111 Android 14 device checklist remains unverified: microphone foreground service, Hindi/English speech, wake word, Accessibility, WhatsApp, offline transitions, local-model performance, notification/boot behavior and privacy.
+- Passing emulator CI is not device acceptance. Do not claim 100% completion until device evidence is recorded.
+
+## 6. Product capability gaps documented in source audit
+
+These are scope/feature gaps, not regressions in the current P3 patch:
+1. Offline Hindi recognition depends on the Android on-device speech service and an installed Hindi offline pack; the bundled sherpa ASR model is English.
+2. The current web-search path launches Android `ACTION_WEB_SEARCH`; a first-party in-app retrieval pipeline with source citations was not found.
+3. Routine creation and immediate execution exist; scheduled/time-triggered routine execution was not found.
+
+## 7. Already corrected in current PR #3 head
+
+- The Keystore instrumentation tests now use UUID-named isolated preferences and clean them in `finally`; they no longer clear the production `jarvis` preferences namespace.
+- GGUF resume validation now checks malformed/overflowing Content-Range values, unsolicited 206 responses, Content-Length consistency, actual received byte counts, SHA-256 format and completed-file integrity.
+- Run #219's debug build, unit-test task and lint task passed; instrumentation remains pending.
+
+## 8. Fix order
+
+1. A1–A4: close the sensitive-action confirmation boundary and add adversarial tests.
+2. A5: fail-closed network-state routing tests and implementation.
+3. A6: enforce ARM64 runtime presence in APK verification.
+4. A7: isolate and repair voice lifecycle changes; do not import failing PR #5 wholesale.
+5. G1–G3: establish repository gates and keep the audit document current.
+6. Complete API 34 instrumentation, then execute the MT2111 device checklist.
+
+No PR is approved or merged by this audit. PR #3 remains open until all required checks pass and the owner explicitly authorizes merge.
