@@ -153,3 +153,14 @@ Runs #252 and #253 failed at the Kotlin test compile stage because the initial t
 - VoiceInput lifecycle changes now prevent overlapping microphone workers after a timed-out stop, defer native recognizer/model release until the audio worker exits, and invoke model-load callbacks outside the lifecycle lock with exception logging. These changes await current-head CI and MT2111 device validation.
 - Documentation has been refreshed in `docs/FULL_APP_AUDIT.md`; historical entries above are retained for traceability and are superseded by this checkpoint where they conflict.
 - PR #5 remains a divergent Draft follow-up and must not be merged as-is. Neither PR #3 nor PR #5 has been merged. MT2111 acceptance, Hindi offline ASR pack validation, local-model performance, accessibility/WhatsApp end-to-end checks and Android 14 background/microphone tests remain open.
+
+
+## Run #335 verification — 2026-12-12
+
+- Exact PR #3 head: `8b190655b316cb11e7be89ece042ae8b3c01ac14`.
+- Workflow Run #335 (ID `48973577994`) is fully green: Build job passed (Debug APK + ABI verification + unit tests + lint); API 34 x86_64 Android instrumentation job passed.
+- Instrumentation log: 4 tests completed, 0 skipped, 0 failed. Coverage is Android Keystore credential encryption/decryption and settings migration/corrupt-credential behavior, not microphone or VoiceInput runtime behavior.
+- The single-command emulator readiness wait is now validated by this successful run; no repeat of the prior emulator-offline/shell-loop failure occurred.
+- PR #3 is open, unmerged, and reported mergeable=true (95 commits, 29 changed files). No merge was performed.
+- PR #5 remains Draft and non-mergeable; it is not safe to merge as-is.
+- Residual validation: add dedicated VoiceInput lifecycle/concurrency tests where feasible and complete MT2111 Android 14 physical-device acceptance before any release claim. Device checks include Hindi/English speech, wake word, microphone restart, offline no-cloud behavior, Accessibility/WhatsApp confirmation, local model performance and background/process-death recovery.
