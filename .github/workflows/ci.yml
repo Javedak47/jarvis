@@ -145,20 +145,7 @@ jobs:
           # Wait for the Android package service before installing the split APKs.
           script: |
             adb wait-for-device
-            for attempt in $(seq 1 60); do
-              if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && adb shell pm list packages >/dev/null 2>&1; then
-                echo "Android boot and PackageManager are ready."
-                break
-              fi
-              if [ "$attempt" -eq 60 ]; then
-                echo "Android PackageManager did not become ready."
-                adb shell getprop sys.boot_completed || true
-                adb shell service check package || true
-                adb logcat -d -t 300 || true
-                exit 1
-              fi
-              sleep 5
-            done
+            attempt=0; while [ "$attempt" -lt 60 ]; do attempt=$((attempt + 1)); if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && adb shell pm list packages >/dev/null 2>&1; then echo "Android boot and PackageManager are ready."; break; fi; if [ "$attempt" -eq 60 ]; then echo "Android PackageManager did not become ready."; adb shell getprop sys.boot_completed || true; adb shell service check package || true; adb logcat -d -t 300 || true; exit 1; fi; sleep 5; done
             ./gradlew connectedDebugAndroidTest
 
       - name: Upload instrumentation reports
