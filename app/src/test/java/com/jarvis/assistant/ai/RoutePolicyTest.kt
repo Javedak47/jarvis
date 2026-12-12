@@ -27,6 +27,7 @@ class RoutePolicyTest {
     @Test fun autoWithoutInternetFallsBackToLocalOnly() {
         assertEquals(listOf("qwen"), ids(RoutePolicy.order(all, AiMode.AUTO, false, TaskKind.CHAT, "explain gravity")))
         assertEquals(emptyList<String>(), ids(RoutePolicy.order(listOf(cloudA), AiMode.AUTO, false, TaskKind.CHAT, "hi")))
+        assertEquals(emptyList<String>(), ids(RoutePolicy.order(emptyList(), AiMode.AUTO, false, TaskKind.CHAT, "hi")))
     }
 
     @Test fun autoSendsPhoneAutomationToTheStrongerCloudModel() {
