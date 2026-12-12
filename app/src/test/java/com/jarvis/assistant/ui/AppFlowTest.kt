@@ -59,7 +59,7 @@ class AppFlowTest {
                 val primary = activity.findViewById<android.view.View>(R.id.primaryButton)
                 val skip = activity.findViewById<android.view.View>(R.id.skipButton)
                 primary.performClick() // welcome -> microphone
-                repeat(5) { skip.performClick(); ShadowLooper.idleMainLooper() } // mic, phone, battery, downloads, model
+                repeat(6) { skip.performClick(); ShadowLooper.idleMainLooper() } // mic, notifications, phone, battery, downloads, model
                 skip.performClick() // done -> "go to app without activating"
                 assertTrue(settings.onboarded)
                 assertEquals(MainActivity::class.java.name, shadowOf(activity).nextStartedActivity.component?.className)
