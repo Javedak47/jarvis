@@ -5,6 +5,12 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 
 object Connectivity {
+    /** Unknown connectivity must never authorize cloud routing. */
+    internal fun isValidatedInternet(managerAvailable: Boolean, capabilities: NetworkCapabilities?): Boolean =
+        managerAvailable &&
+            capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true &&
+            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+
     /** True on a metered connection (mobile data, or Wi-Fi marked as metered). */
     fun isMetered(context: Context): Boolean = try {
         context.applicationContext.getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered ?: false
@@ -17,12 +23,7 @@ object Connectivity {
         val cm = context.applicationContext.getSystemService(ConnectivityManager::class.java)
         val network = cm?.activeNetwork
         val caps = if (cm != null && network != null) cm.getNetworkCapabilities(network) else null
-        when {
-            cm == null -> false
-            caps == null -> false
-            else -> caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-                caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
-        }
+        isValidatedInternet(cm != null, caps)
     } catch (_: SecurityException) {
         false
     } catch (_: RuntimeException) {
