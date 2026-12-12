@@ -93,3 +93,20 @@ These are scope/feature gaps, not regressions in the current P3 patch:
 6. Complete API 34 instrumentation, then execute the MT2111 device checklist.
 
 No PR is approved or merged by this audit. PR #3 remains open until all required checks pass and the owner explicitly authorizes merge.
+
+
+## 9. Follow-up fixes committed after the initial audit
+
+The following changes are now on this audit branch; their validation is pending the current CI runs for head `dc1d2aa3`:
+
+- `PhoneAgent.run()` invalidates pending consent and clears the action handover log at each new task boundary.
+- Added a regression test proving a pending SEND approval cannot be consumed after invalidation.
+- `Connectivity.isOnline()` now fails closed when ConnectivityManager is missing, the active network/capabilities are unavailable, or Android throws. Added unit coverage for missing/unvalidated/validated network capabilities.
+- APK ABI validation now requires `libllama_server.so` for `arm64-v8a`, rather than only checking it when the source file happens to exist.
+- Accessibility element taps re-classify the refreshed live node and require the approved action kind to match. Coordinate taps re-read the screen and re-check the hit target before dispatch.
+- Accessibility service gesture entry points now require explicit confirmation for long-press and custom swipe. The scroll fallback no longer synthesizes left/right swipes; vertical custom-view scrolling remains available.
+- Added unit coverage for mismatched live action kinds and the horizontal-scroll restriction.
+
+**Important residual limitation:** current consent still binds to the action kind and screen snapshot, not a canonical recipient/message/phone-number/gesture-target descriptor. This remains an open P1 item. Also, the user-initiated manual click path is separate and must remain clearly reviewable by the person.
+
+Latest branch head at the time this section was written: `dc1d2aa3a6b7d6c2a929015dc4072aced32665be`. CI runs #248 and #249 were in progress; earlier runs for intermediate commits were cancelled by subsequent pushes and must not be counted as passing.
