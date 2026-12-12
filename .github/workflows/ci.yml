@@ -103,6 +103,10 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    # Make the emulator's software-translation opt-in available to the entire job,
+    # including the runner action and any emulator child processes it starts.
+    env:
+      ANDROID_I_WANT_MY_TCG: "yes"
     steps:
       - uses: actions/checkout@v4
 
@@ -127,10 +131,6 @@ jobs:
 
       - name: Run Android instrumentation tests on API 34 emulator
         uses: reactivecircus/android-emulator-runner@v2
-        env:
-          # The hosted Linux runner has no KVM. Newer Android Emulator builds
-          # require this opt-in before they will start with software CPU emulation.
-          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 34
           target: google_apis
