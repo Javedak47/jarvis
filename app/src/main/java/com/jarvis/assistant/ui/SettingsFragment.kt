@@ -134,6 +134,10 @@ class SettingsFragment : Fragment() {
         }
     }
 
+    internal fun refreshSetupRows() {
+        refreshers.forEach { it() }
+    }
+
     override fun onResume() {
         super.onResume()
         Kokoro.warmUp(requireContext()) // so Preview responds quickly
