@@ -9,17 +9,17 @@ class ConnectivityTest {
     @Test fun unknownOrUnvalidatedNetworkFailsClosed() {
         assertFalse(Connectivity.isValidatedInternet(managerAvailable = false, capabilities = null))
         assertFalse(Connectivity.isValidatedInternet(managerAvailable = true, capabilities = null))
-        val internetOnly = NetworkCapabilities().apply {
-            addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-        }
+        val internetOnly = NetworkCapabilities.Builder()
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            .build()
         assertFalse(Connectivity.isValidatedInternet(managerAvailable = true, capabilities = internetOnly))
     }
 
     @Test fun onlyValidatedInternetIsOnline() {
-        val validated = NetworkCapabilities().apply {
-            addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-            addCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
-        }
+        val validated = NetworkCapabilities.Builder()
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+            .build()
         assertTrue(Connectivity.isValidatedInternet(managerAvailable = true, capabilities = validated))
     }
 }
