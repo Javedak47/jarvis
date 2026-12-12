@@ -20,6 +20,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import androidx.annotation.RequiresApi
 import com.jarvis.assistant.Settings
 import java.io.ByteArrayOutputStream
+import java.security.MessageDigest
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -124,6 +125,73 @@ class JarvisAccessibilityService : AccessibilityService() {
         return (n.text ?: n.contentDescription)?.toString().orEmpty()
     }
 
+    /** Hashes the current visible screen for one-shot, screen-bound sensitive-action consent. */
+    fun screenFingerprint(): String {
+        val current = snapshot ?: return ""
+        // Include the full live node values, not only ScreenReader's shortened display text.
+        // This binds consent to the complete visible recipient/message text and target bounds.
+        val details = current.elements.entries.joinToString("\n") { (id, node) ->
+            runCatching {
+                val refreshed = node.refresh()
+                val bounds = Rect().also { node.getBoundsInScreen(it) }
+                listOf(
+                    id, refreshed, node.windowId, node.packageName?.toString(), node.className?.toString(),
+                    node.viewIdResourceName, node.text?.toString(), node.contentDescription?.toString(),
+                    node.hintText?.toString(), bounds.flattenToString(), node.isClickable, node.isLongClickable,
+                    node.isEditable, node.isScrollable, node.isCheckable, node.isChecked, node.isEnabled,
+                ).joinToString("\u001f")
+            }.getOrElse { "$id|unavailable" }
+        }
+        val visible = "${current.foregroundPackage}\n${current.text}\n$details"
+        val digest = MessageDigest.getInstance("SHA-256").digest(visible.toByteArray(Charsets.UTF_8))
+        return digest.joinToString("") { "%02x".format(it) }
+    }
+
+    /**
+     * Stable identity for the selected control and its clickable ancestor. This prevents a
+     * second Send/Call control on the same screen from reusing the first control's approval.
+     */
+    private fun targetDescriptor(node: AccessibilityNodeInfo): String? = runCatching {
+        check(node.refresh() && node.isVisibleToUser)
+        val selectedLabel = (node.text ?: node.contentDescription)?.toString().orEmpty()
+        var candidate: AccessibilityNodeInfo? = node
+        while (candidate != null && !candidate.isClickable) candidate = candidate.parent
+        val target = candidate ?: node
+        val bounds = Rect().also { target.getBoundsInScreen(it) }
+        val material = listOf(
+            selectedLabel, target.windowId, target.packageName?.toString(), target.className?.toString(),
+            target.viewIdResourceName, target.text?.toString(), target.contentDescription?.toString(),
+            bounds.flattenToString(), target.isClickable, target.isEnabled,
+        ).joinToString("\u001f")
+        MessageDigest.getInstance("SHA-256").digest(material.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+    }.getOrNull()
+
+    /** Approval is granted only when exactly one visible sensitive control of this kind exists. */
+    fun uniqueSensitiveTargetDescriptor(kind: SensitiveActions.ActionKind): String? {
+        val candidates = snapshot?.elements?.values.orEmpty().mapNotNull { node ->
+            val label = (node.text ?: node.contentDescription)?.toString().orEmpty()
+            if (SensitiveActions.kindForLabel(label) == kind) targetDescriptor(node) else null
+        }.distinct()
+        return candidates.singleOrNull()
+    }
+
+    fun targetDescriptor(id: Int): String? =
+        snapshot?.elements?.get(id)?.let(::targetDescriptor)
+
+    fun targetDescriptorAt(x: Float, y: Float): String? {
+        val hit = snapshot?.elements?.values?.filter { node ->
+            val bounds = Rect()
+            node.getBoundsInScreen(bounds)
+            bounds.contains(x.toInt(), y.toInt())
+        }?.minByOrNull { node ->
+            val bounds = Rect()
+            node.getBoundsInScreen(bounds)
+            bounds.width().toLong() * bounds.height().toLong()
+        } ?: return null
+        return targetDescriptor(hit)
+    }
+
     /** Screenshot as JPEG, scaled so its width is at most [maxWidth]. Returns bytes and the scale used. */
     @RequiresApi(Build.VERSION_CODES.R)
     fun screenshot(maxWidth: Int = 720): Pair<ByteArray, Float> {
@@ -161,9 +229,21 @@ class JarvisAccessibilityService : AccessibilityService() {
      * Taps element [id]. A control that sends, calls, pays or deletes is only tapped when [confirmed] (the person said
      * yes in this task, or turned off "Ask before calls and messages"); otherwise the person is asked to tap it themselves.
      */
-    fun tap(id: Int, canAct: () -> Boolean, confirmed: Boolean = false): String {
+    fun tap(
+        id: Int,
+        canAct: () -> Boolean,
+        confirmed: Boolean = false,
+        approvedKind: SensitiveActions.ActionKind? = null,
+        expectedScreenFingerprint: String? = null,
+    ): String {
+        if (confirmed && expectedScreenFingerprint != null) {
+            readScreen()
+            if (screenFingerprint() != expectedScreenFingerprint) return SensitiveActions.MANUAL
+        }
         val node = element(id)
         val label = node.text?.toString()?.ifBlank { null } ?: node.contentDescription?.toString().orEmpty()
+        val currentKind = SensitiveActions.kindForLabel(label)
+        if (!SensitiveActions.confirmationMatches(currentKind, approvedKind, confirmed)) return SensitiveActions.MANUAL
         if (!canAct()) return "Task stopped."
         if (node.isEditable) {
             return if (node.performAction(AccessibilityNodeInfo.ACTION_FOCUS) || node.performAction(AccessibilityNodeInfo.ACTION_CLICK))
@@ -189,11 +269,33 @@ class JarvisAccessibilityService : AccessibilityService() {
         return (hit.text ?: hit.contentDescription)?.toString().orEmpty()
     }
 
-    /** Taps the screen point (x, y), for things the element list doesn't show (seen in a screenshot). */
-    fun tapPoint(x: Float, y: Float): String = if (tapAt(x, y)) "Tapped point." else "Tap failed."
+    /** Re-read the live screen and verify the current hit target before dispatching a coordinate tap. */
+    fun tapPoint(
+        x: Float,
+        y: Float,
+        confirmed: Boolean = false,
+        approvedKind: SensitiveActions.ActionKind? = null,
+        expectedScreenFingerprint: String? = null,
+    ): String {
+        readScreen()
+        if (confirmed && expectedScreenFingerprint != null && screenFingerprint() != expectedScreenFingerprint)
+            return SensitiveActions.MANUAL
+        val currentKind = SensitiveActions.kindForLabel(labelAt(x, y))
+        if (!SensitiveActions.confirmationMatches(currentKind, approvedKind, confirmed)) return SensitiveActions.MANUAL
+        return if (tapAt(x, y)) "Tapped point." else "Tap failed."
+    }
 
-    fun longPress(id: Int): String {
+    fun longPress(
+        id: Int,
+        confirmed: Boolean = false,
+        expectedScreenFingerprint: String? = null,
+    ): String {
+        if (confirmed && expectedScreenFingerprint != null) {
+            readScreen()
+            if (screenFingerprint() != expectedScreenFingerprint) return SensitiveActions.MANUAL
+        }
         val node = element(id)
+        if (!confirmed) return SensitiveActions.MANUAL
         var target: AccessibilityNodeInfo? = node
         while (target != null && !target.isLongClickable) target = target.parent
         if (target != null && target.performAction(AccessibilityNodeInfo.ACTION_LONG_CLICK)) return "Long-pressed [$id]."
@@ -202,7 +304,24 @@ class JarvisAccessibilityService : AccessibilityService() {
             "Long-pressed [$id]." else "Long press failed."
     }
 
-    fun swipe(x1: Float, y1: Float, x2: Float, y2: Float, durationMs: Long): Boolean =
+    fun swipe(
+        x1: Float,
+        y1: Float,
+        x2: Float,
+        y2: Float,
+        durationMs: Long,
+        confirmed: Boolean = false,
+        expectedScreenFingerprint: String? = null,
+    ): Boolean {
+        if (!confirmed) return false
+        if (expectedScreenFingerprint != null) {
+            readScreen()
+            if (screenFingerprint() != expectedScreenFingerprint) return false
+        }
+        return dispatchSwipe(x1, y1, x2, y2, durationMs)
+    }
+
+    private fun dispatchSwipe(x1: Float, y1: Float, x2: Float, y2: Float, durationMs: Long): Boolean =
         gesture(Path().apply { moveTo(x1, y1); lineTo(x2, y2) }, durationMs)
 
     private fun gesture(path: Path, durationMs: Long): Boolean {
@@ -254,7 +373,7 @@ class JarvisAccessibilityService : AccessibilityService() {
      * Types [text] into element [id] (or the focused field). [submit] presses Enter, which is done for search boxes only:
      * in a chat, Enter can send the message, which needs the person's confirmation like the Send button.
      */
-    fun typeText(id: Int?, text: String, submit: Boolean, confirmed: Boolean = false): String {
+    fun typeText(id: Int?, text: String, submit: Boolean): String {
         val target = id ?: readScreen().elements.entries.firstOrNull { it.value.isFocused && it.value.isEditable }?.key
             ?: findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.let { focused -> snapshot?.elements?.entries?.firstOrNull { it.value == focused }?.key }
             ?: error("No text field is focused. Tap the field first, or pass its element_id.")
@@ -264,7 +383,7 @@ class JarvisAccessibilityService : AccessibilityService() {
         val args = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text) }
         if (!node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) return "Could not type into that element (is it a text field?)."
         if (!submit) return "Typed text."
-        if (!confirmed && !SensitiveActions.isSearchField(node)) {
+        if (!SensitiveActions.canPressEnter(SensitiveActions.isSearchField(node))) {
             return "Typed text. Enter was not pressed because this may send it; tap the search or send button instead."
         }
         val entered = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
@@ -283,17 +402,17 @@ class JarvisAccessibilityService : AccessibilityService() {
         val scrollable = readScreen().elements.values.firstOrNull { it.isScrollable }
         val action = if (direction in setOf("down", "right")) AccessibilityNodeInfo.ACTION_SCROLL_FORWARD else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
         if (scrollable?.performAction(action) == true) return "Scrolled $direction."
-        // Some apps (feeds drawn by their own views) only respond to a finger: swipe in the middle of the screen.
+        // Never synthesize horizontal feed swipes as a "scroll": they can archive, delete,
+        // or otherwise mutate an item in third-party apps. Use a real scrollable node only.
+        if (!SensitiveActions.canFallbackScroll(direction)) return "Scroll unavailable: horizontal gestures require explicit confirmation.";
+        // Vertical fallback is retained for custom-drawn feeds when no scrollable node is exposed.
         val m = resources.displayMetrics
         val cx = m.widthPixels / 2f
         val cy = m.heightPixels / 2f
         val dy = m.heightPixels * 0.3f
-        val dx = m.widthPixels * 0.35f
         val ok = when (direction) {
-            "down" -> swipe(cx, cy + dy, cx, cy - dy, 350)
-            "up" -> swipe(cx, cy - dy, cx, cy + dy, 350)
-            "right" -> swipe(cx + dx, cy, cx - dx, cy, 350)
-            else -> swipe(cx - dx, cy, cx + dx, cy, 350)
+            "down" -> dispatchSwipe(cx, cy + dy, cx, cy - dy, 350)
+            else -> dispatchSwipe(cx, cy - dy, cx, cy + dy, 350)
         }
         return if (ok) "Swiped to scroll $direction." else "Scroll unavailable."
     }

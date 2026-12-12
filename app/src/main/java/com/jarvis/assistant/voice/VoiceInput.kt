@@ -52,7 +52,22 @@ object SpeechModel {
  * audio stream, so nothing is lost between "Hey Jarvis" and what follows. Everything runs on
  * the phone. Callbacks are delivered on the main thread.
  */
-class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
+/**
+ * Test-only microphone worker seam. Production instances always use the real AudioRecord loop.
+ * This lets lifecycle tests hold a worker open without loading native speech models or touching a mic.
+ */
+internal class VoiceInputTestWorker(val run: (generation: Int) -> Unit)
+
+class VoiceInput private constructor(
+    private val context: Context,
+    private val onWake: () -> Unit,
+    private val testWorker: VoiceInputTestWorker?,
+    @Suppress("UNUSED_PARAMETER") marker: Unit,
+) {
+    constructor(context: Context, onWake: () -> Unit) : this(context, onWake, null, Unit)
+
+    internal constructor(context: Context, onWake: () -> Unit, testWorker: VoiceInputTestWorker) :
+        this(context, onWake, testWorker, Unit)
 
     private val main = Handler(Looper.getMainLooper())
     @Volatile private var spotter: KeywordSpotter? = null
@@ -60,7 +75,14 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
     @Volatile private var running = false
     /** Set by [release]; a model load still in progress must not bring the microphone back. */
     @Volatile private var released = false
+    /** Serializes microphone worker creation, stopping, and thread ownership. */
+    private val lifecycleLock = Any()
     private var thread: Thread? = null
+    private val loadLock = Any()
+    private val nativeReleaseLock = Any()
+    private var nativeModelsReleased = false
+    private var loading = false
+    private val loadCallbacks = mutableListOf<(String?) -> Unit>()
 
     /** Bumped by every start() and stop(), so a microphone thread that is still winding down can never run beside a new one. */
     @Volatile private var generation = 0
@@ -158,14 +180,22 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
 
     /** Loads whichever models are installed. Calls [ready] on the main thread with an error message or null. */
     fun load(ready: (error: String?) -> Unit) {
-        if (released) return
+        synchronized(loadLock) {
+            if (released) return
+            loadCallbacks += ready
+            if (loading) return
+            loading = true
+        }
         Thread {
             val errors = mutableListOf<String>()
+            // Keep newly created native objects local until publication is serialized with release().
+            var loadedSpotter: KeywordSpotter? = null
+            var loadedRecognizer: OnlineRecognizer? = null
             if (spotter == null && WakeModel.isInstalled(context)) {
                 try {
                     val dir = WakeModel.dir(context)
                     File(dir, "jarvis_keywords.txt").writeText(WakeModel.KEYWORDS)
-                    spotter = KeywordSpotter(
+                    loadedSpotter = KeywordSpotter(
                         config = KeywordSpotterConfig(
                             featConfig = FeatureConfig(sampleRate = SAMPLE_RATE, featureDim = 80),
                             modelConfig = OnlineModelConfig(
@@ -190,7 +220,7 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
             if (recognizer == null && SpeechModel.isInstalled(context)) {
                 try {
                     val dir = SpeechModel.dir(context)
-                    recognizer = OnlineRecognizer(
+                    loadedRecognizer = OnlineRecognizer(
                         config = OnlineRecognizerConfig(
                             featConfig = FeatureConfig(sampleRate = SAMPLE_RATE, featureDim = 80),
                             modelConfig = OnlineModelConfig(
@@ -216,35 +246,78 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
                     errors += "Offline speech recognition couldn't start; using Google's instead."
                 }
             }
-            if (released) {
-                // Turned off while loading: free what was just loaded and stay quiet.
-                spotter?.release(); spotter = null
-                recognizer?.release(); recognizer = null
-                return@Thread
+            val callbacks = synchronized(loadLock) {
+                if (released) {
+                    loadedSpotter?.release()
+                    loadedRecognizer?.release()
+                } else {
+                    if (spotter == null) spotter = loadedSpotter else loadedSpotter?.release()
+                    if (recognizer == null) recognizer = loadedRecognizer else loadedRecognizer?.release()
+                }
+                loading = false
+                loadCallbacks.toList().also { loadCallbacks.clear() }
             }
-            main.post { if (!released) ready(errors.firstOrNull()) }
+            main.post {
+                val shouldNotify = synchronized(loadLock) { !released }
+                if (shouldNotify) callbacks.forEach { callback ->
+                    runCatching { callback(errors.firstOrNull()) }
+                        .onFailure { Log.e(TAG, "voice model load callback failed", it) }
+                }
+            }
         }.start()
     }
 
     /** Opens the microphone and starts listening (for the wake word, and for commands when asked). */
     fun start() {
-        if (released || running || (spotter == null && recognizer == null)) return
-        running = true
-        val gen = ++generation
-        thread = Thread({ loop(gen) }, "jarvis-mic").apply { start() }
+        synchronized(lifecycleLock) {
+            if (released || running || thread?.isAlive == true ||
+                (testWorker == null && spotter == null && recognizer == null)
+            ) return
+            running = true
+            val gen = ++generation
+            val worker = Thread({
+                try {
+                    if (testWorker != null) testWorker.run(gen) else loop(gen)
+                } finally {
+                    // Native recognizers/streams must outlive the audio thread that may still be decoding.
+                    if (released) releaseNativeModels()
+                }
+            }, "jarvis-mic")
+            thread = worker
+            worker.start()
+        }
     }
 
     /** Closes the microphone (e.g. so Google's recognizer can use it). */
     fun stop() {
-        running = false
-        generation++
-        thread?.let { if (it !== Thread.currentThread()) it.join(1500) }
-        thread = null
+        val worker = synchronized(lifecycleLock) {
+            running = false
+            generation++
+            thread
+        }
+        if (worker != null && worker !== Thread.currentThread()) {
+            worker.join(1500)
+            synchronized(lifecycleLock) {
+                if (!worker.isAlive && thread === worker) thread = null
+            }
+        }
     }
 
     fun release() {
-        released = true
+        synchronized(loadLock) {
+            released = true
+            loadCallbacks.clear()
+        }
         stop()
+        // If the audio thread did not stop within the join window, it owns native objects until
+        // its finally block runs. Releasing them here could race an in-flight native decode.
+        val workerAlive = synchronized(lifecycleLock) { thread?.isAlive == true }
+        if (!workerAlive) releaseNativeModels()
+    }
+
+    private fun releaseNativeModels() = synchronized(nativeReleaseLock) {
+        if (nativeModelsReleased) return@synchronized
+        nativeModelsReleased = true
         cancelCommand()
         spotter?.release(); spotter = null
         recognizer?.release(); recognizer = null
@@ -316,7 +389,12 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
             val exit = runMic(gen, detectSilence = blocked <= MAX_BLOCKED_RESTARTS)
             if (!alive(gen)) return
             when (exit) {
-                MicExit.NO_PERMISSION -> { running = false; return }
+                MicExit.NO_PERMISSION -> {
+                    running = false
+                    micProblemReported = true
+                    main.post { onMicProblem?.invoke("no_permission", 0) }
+                    return
+                }
                 MicExit.STOPPED -> return
                 MicExit.RESTART -> Unit // switching microphone mode on purpose: reopen at once, not a failure
                 MicExit.FAILED, MicExit.BLOCKED -> {

@@ -292,6 +292,7 @@ class JarvisService : Service() {
         when (problem) {
             "ok" -> update("Say \"${settings.wakePromptPhrase}\"")
             "blocked" -> update("Android is blocking the microphone. Open Jarvis once, then try again.")
+            "no_permission" -> update("Microphone permission is off. Allow Microphone access in Android Settings, then reopen Jarvis.")
             else -> update("Microphone busy. Reconnecting…")
         }
     }
@@ -310,10 +311,15 @@ class JarvisService : Service() {
         activeSession?.cancel()
         activeSession = null
         island { it.hide() }
-        if (!startFailed) {
-            voice.release()
-            google.cancel()
-            speaker.shutdown()
+        // These objects are created before startForeground() is attempted. If Android rejects
+        // microphone foreground startup, startFailed is true but all three still need cleanup.
+        // VoiceInput.release() and CommandListener.cancel() are safe when nothing was started.
+        releaseServiceResources(
+            releaseVoice = { voice.release() },
+            cancelSpeech = { google.cancel() },
+            shutdownSpeaker = { speaker.shutdown() }
+        ) { resource, error ->
+            Log.w(TAG, "Failed to release $resource during service destruction", error)
         }
         runtime.onStatus = null
         runtime.detach(this)

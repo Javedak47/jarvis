@@ -35,18 +35,18 @@ class AiRouter(
 
     override fun plan(task: String, kind: TaskKind): List<ModelProfile> {
         val embedded = builtin()
-        val saved = settings.modelsInOrder()
-            .filter { it.id != RuntimeConfig.BUILTIN_PROFILE_ID }
-            .let { if (settings.fallbackEnabled) it else it.take(1) }
-        // Offline mode includes saved on-device and local-network models, not just the bundled model.
-        val all = if (settings.aiMode == AiMode.OFFLINE) {
-            listOfNotNull(embedded) + saved.filter { Endpoints.isLocal(it.baseUrl) }
-        } else {
-            listOfNotNull(embedded) + saved
-        }
+        val online = Connectivity.isOnline(context)
+        val saved = selectSavedProfiles(
+            settings.modelsInOrder().filter { it.id != RuntimeConfig.BUILTIN_PROFILE_ID },
+            settings.aiMode,
+            online,
+            settings.fallbackEnabled,
+        )
+        // OFFLINE and AUTO-without-internet filter cloud profiles before the fallback limit.
+        val all = listOfNotNull(embedded) + saved
         val byId = all.associateBy { it.id }
         val candidates = all.map { Candidate(it.id, Endpoints.isLocal(it.baseUrl)) }
-        val ordered = RoutePolicy.order(candidates, settings.aiMode, Connectivity.isOnline(context), kind, task, breaker)
+        val ordered = RoutePolicy.order(candidates, settings.aiMode, online, kind, task, breaker)
         return ordered.mapNotNull { byId[it.id] }
     }
 
@@ -56,8 +56,8 @@ class AiRouter(
         val local = Endpoints.isLocal(baseUrl)
         // Offline mode must not reach cloud endpoints. Plain HTTP is allowed only on loopback;
         // local-network endpoints must use HTTPS so credentials are not sent in cleartext.
-        if (settings.aiMode == AiMode.OFFLINE && !local) {
-            status("Offline mode can use only this phone or a local-network model.")
+        if ((settings.aiMode == AiMode.OFFLINE || !Connectivity.isOnline(context)) && !local) {
+            status("Without internet, Jarvis can use only this phone or a local-network model.")
             return false
         }
         if (!Endpoints.secure(baseUrl) && !Endpoints.isLoopback(baseUrl)) {
@@ -121,4 +121,17 @@ class AiRouter(
         }
         return server.explainFailure()
     }
+}
+
+
+/** Selects eligible saved profiles before applying the optional fallback limit. */
+internal fun selectSavedProfiles(
+    profiles: List<com.jarvis.assistant.ModelProfile>,
+    mode: AiMode,
+    online: Boolean,
+    fallbackEnabled: Boolean,
+): List<com.jarvis.assistant.ModelProfile> {
+    val localOnly = mode == AiMode.OFFLINE || !online
+    val eligible = if (localOnly) profiles.filter { Endpoints.isLocal(it.baseUrl) } else profiles
+    return if (fallbackEnabled) eligible else eligible.take(1)
 }
