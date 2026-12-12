@@ -40,25 +40,29 @@ internal class SecretStore {
     }
 
     private fun getOrCreateKey(): SecretKey {
-        // Robolectric does not provide AndroidKeyStore. Unit tests may inject a stable in-memory key;
-        // production builds leave this unset and always use the hardware-backed Android Keystore.
+        // Android Keystore keys are non-exportable; hardware backing depends on the device.
         testKey?.let { return it }
-        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        (store.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
-        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
-        generator.init(
-            KeyGenParameterSpec.Builder(
-                KEY_ALIAS,
-                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
-            ).setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                .setRandomizedEncryptionRequired(true)
-                .build(),
-        )
-        return generator.generateKey()
+        return synchronized(KEY_LOCK) {
+            testKey?.let { return@synchronized it }
+            val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+            (store.getKey(KEY_ALIAS, null) as? SecretKey) ?: run {
+                val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+                generator.init(
+                    KeyGenParameterSpec.Builder(
+                        KEY_ALIAS,
+                        KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
+                    ).setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                        .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                        .setRandomizedEncryptionRequired(true)
+                        .build(),
+                )
+                generator.generateKey()
+            }
+        }
     }
 
     internal companion object {
+        private val KEY_LOCK = Any()
         @Volatile private var testKey: SecretKey? = null
 
         /** Test-only seam; never called by application code. */

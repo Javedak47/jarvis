@@ -11,24 +11,20 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.security.KeyStore
+import java.util.UUID
 
 @RunWith(AndroidJUnit4::class)
 class SecretStoreInstrumentedTest {
     @Test
     fun encryptsCredentialWithAndroidKeystoreAndDecryptsAcrossInstances() {
         val credential = "jarvis-device-test-secret-7f3a"
-        val firstStore = SecretStore()
-
-        val encrypted = firstStore.encrypt(credential)
+        val encrypted = SecretStore().encrypt(credential)
 
         assertNotEquals("Credential must not be stored as plaintext", credential, encrypted)
         assertTrue("Encrypted value must carry the version marker", encrypted.startsWith(SecretStore.PREFIX))
 
         val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         assertNotNull("Credential key must exist in Android Keystore", keyStore.getKey(SecretStore.KEY_ALIAS, null))
-
-        // A second instance proves the ciphertext can be decrypted using the persisted device key,
-        // rather than an in-memory object retained by the first SecretStore instance.
         assertEquals(credential, SecretStore().decrypt(encrypted))
     }
 
@@ -39,30 +35,63 @@ class SecretStoreInstrumentedTest {
     }
 
     @Test
-    fun settingsReadMigratesLegacyPlaintextProfileToEncryptedPreferences() {
+    fun settingsMigrateLegacyModelProviderVoiceAndRuntimeCredentialsInIsolatedPreferences() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val prefs = context.getSharedPreferences("jarvis", android.content.Context.MODE_PRIVATE)
-        prefs.edit().clear().commit()
-        val credential = "legacy-provider-token"
-        val profile = JSONObject()
-            .put("id", "migration-test-profile")
-            .put("name", "Groq")
-            .put("provider", "groq")
-            .put("base", "https://api.groq.com/openai/v1")
-            .put("key", credential)
-            .put("model", "llama-3.3-70b-versatile")
-            .put("effort", "medium")
-        prefs.edit().putString("profiles", JSONArray().put(profile).toString()).commit()
+        val preferenceName = "jarvis_p3_migration_${UUID.randomUUID()}"
+        val prefs = context.getSharedPreferences(preferenceName, android.content.Context.MODE_PRIVATE)
+        val profileCredential = "legacy-profile-token"
+        val providerCredential = "legacy-provider-token"
+        val voiceCredential = "legacy-voice-token"
+        val runtimeCredential = "legacy-runtime-token"
+        try {
+            prefs.edit().clear().commit()
+            val profile = JSONObject()
+                .put("id", "migration-test-profile")
+                .put("name", "Groq")
+                .put("provider", "groq")
+                .put("base", "https://api.groq.com/openai/v1")
+                .put("key", profileCredential)
+                .put("model", "llama-3.3-70b-versatile")
+                .put("effort", "medium")
+            prefs.edit()
+                .putString("profiles", JSONArray().put(profile).toString())
+                .putString("p.groq.key", providerCredential)
+                .putString("p.groq.model", "llama-3.3-70b-versatile")
+                .putString("provider", "groq")
+                .putString("tts_openai_key", voiceCredential)
+                .putString("runtime_key", runtimeCredential)
+                .commit()
 
-        val migrated = Settings(context).profiles()
-        assertEquals(credential, migrated.single().apiKey)
+            val settings = Settings(context, preferenceName)
+            val migrated = settings.profiles()
+            assertEquals(profileCredential, migrated.single().apiKey)
+            val storedProfile = JSONArray(prefs.getString("profiles", "[]")).getJSONObject(0)
+            assertTrue(storedProfile.getString("key").startsWith(SecretStore.PREFIX))
+            assertNotEquals(profileCredential, storedProfile.getString("key"))
 
-        val storedProfile = JSONArray(prefs.getString("profiles", "[]")).getJSONObject(0)
-        val encrypted = storedProfile.getString("key")
-        assertTrue("Legacy credential must be persisted encrypted", encrypted.startsWith(SecretStore.PREFIX))
-        assertNotEquals(credential, encrypted)
-        assertEquals(credential, Settings(context).profiles().single().apiKey)
+            val voice = settings.cloudVoice("openai")
+            assertEquals(voiceCredential, voice.apiKey)
+            assertTrue(prefs.getString("tts_openai_key", "")!!.startsWith(SecretStore.PREFIX))
+            assertEquals(runtimeCredential, settings.runtimeApiKey)
+            assertTrue(prefs.getString("runtime_key", "")!!.startsWith(SecretStore.PREFIX))
 
-        prefs.edit().clear().commit()
+            val legacyName = "jarvis_p3_provider_${UUID.randomUUID()}"
+            val legacyPrefs = context.getSharedPreferences(legacyName, android.content.Context.MODE_PRIVATE)
+            try {
+                legacyPrefs.edit().putString("p.groq.key", providerCredential)
+                    .putString("p.groq.model", "llama-3.3-70b-versatile").putString("provider", "groq").commit()
+                val legacyProfiles = Settings(context, legacyName).profiles()
+                assertEquals(providerCredential, legacyProfiles.single().apiKey)
+                val encrypted = JSONArray(legacyPrefs.getString("profiles", "[]")).getJSONObject(0).getString("key")
+                assertTrue(encrypted.startsWith(SecretStore.PREFIX))
+                assertTrue(!legacyPrefs.contains("p.groq.key"))
+            } finally {
+                legacyPrefs.edit().clear().commit()
+                context.deleteSharedPreferences(legacyName)
+            }
+        } finally {
+            prefs.edit().clear().commit()
+            context.deleteSharedPreferences(preferenceName)
+        }
     }
 }

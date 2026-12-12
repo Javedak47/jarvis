@@ -1,0 +1,24 @@
+package com.jarvis.assistant.ai
+
+import com.jarvis.assistant.ModelProfile
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class AiRouterPolicyTest {
+    private val cloud = ModelProfile(id = "cloud-primary", name = "Groq", providerId = "groq",
+        baseUrl = "https://api.groq.com/openai/v1", apiKey = "key", model = "llama")
+    private val local = ModelProfile(id = "local-secondary", name = "Local", providerId = "custom",
+        baseUrl = "http://127.0.0.1:1234/v1", apiKey = "", model = "local")
+
+    @Test fun offlineFiltersCloudBeforeApplyingFallbackLimit() {
+        assertEquals(listOf(local), selectSavedProfiles(listOf(cloud, local), AiMode.OFFLINE, fallbackEnabled = false))
+    }
+
+    @Test fun onlineFallbackDisabledKeepsOnlyPrimarySavedProfile() {
+        assertEquals(listOf(cloud), selectSavedProfiles(listOf(cloud, local), AiMode.ONLINE, fallbackEnabled = false))
+    }
+
+    @Test fun offlineWithNoLocalProfileDoesNotKeepCloudProfile() {
+        assertEquals(emptyList<ModelProfile>(), selectSavedProfiles(listOf(cloud), AiMode.OFFLINE, fallbackEnabled = true))
+    }
+}

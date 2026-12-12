@@ -15,7 +15,18 @@ class GgufDownloaderTest {
     private fun sha(b: ByteArray) = MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
 
     /** A tiny HTTP server: HEAD/GET, Range, optional redirect, optional connection cut, custom checksum header. */
-    private class Server(val data: ByteArray, val linkedSha: String?, var cutFirstGetAfter: Long = -1, val redirect: Boolean = false, val omitContentRange: Boolean = false) {
+    private class Server(
+        val data: ByteArray,
+        val linkedSha: String?,
+        var cutFirstGetAfter: Long = -1,
+        val redirect: Boolean = false,
+        val omitContentRange: Boolean = false,
+        val contentRangeOverride: String? = null,
+        val contentLengthOverride: String? = null,
+        val responseBodyOverride: ByteArray? = null,
+        val forcePartial: Boolean = false,
+        val linkedEtagOverride: String? = null,
+    ) {
         val ss = ServerSocket(0)
         val requests = CopyOnWriteArrayList<String>()
         private var gets = 0
@@ -39,21 +50,28 @@ class GgufDownloaderTest {
             val out = s.getOutputStream()
             if (redirect && path == "/model.gguf") {
                 out.write("HTTP/1.1 302 Found\r\nLocation: /cdn/model.gguf\r\nContent-Length: 0\r\nConnection: close\r\n".toByteArray())
-                if (linkedSha != null) out.write("X-Linked-Size: ${data.size}\r\nX-Linked-ETag: \"$linkedSha\"\r\n".toByteArray())
+                val etag = linkedEtagOverride ?: linkedSha
+                if (etag != null) out.write("X-Linked-Size: ${data.size}\r\nX-Linked-ETag: \"$etag\"\r\n".toByteArray())
                 out.write("\r\n".toByteArray()); out.flush(); return
             }
             val from = headers["range"]?.substringAfter("bytes=")?.substringBefore('-')?.toLongOrNull() ?: 0L
             val slice = data.copyOfRange(from.toInt(), data.size)
-            val status = if (from > 0) "206 Partial Content" else "200 OK"
-            val sb = StringBuilder("HTTP/1.1 $status\r\nContent-Length: ${slice.size}\r\nConnection: close\r\n")
-            if (from > 0 && !omitContentRange) sb.append("Content-Range: bytes $from-${data.size - 1}/${data.size}\r\n")
-            if (linkedSha != null && !redirect) sb.append("X-Linked-Size: ${data.size}\r\nX-Linked-ETag: \"$linkedSha\"\r\n")
+            val responseBody = responseBodyOverride ?: slice
+            val partial = from > 0 || forcePartial
+            val status = if (partial) "206 Partial Content" else "200 OK"
+            val contentLength = contentLengthOverride ?: responseBody.size.toString()
+            val sb = StringBuilder("HTTP/1.1 $status\r\nContent-Length: $contentLength\r\nConnection: close\r\n")
+            if (partial && !omitContentRange) {
+                sb.append("Content-Range: ${contentRangeOverride ?: "bytes $from-${data.size - 1}/${data.size}"}\r\n")
+            }
+            val etag = linkedEtagOverride ?: linkedSha
+            if (etag != null && !redirect) sb.append("X-Linked-Size: ${data.size}\r\nX-Linked-ETag: \"$etag\"\r\n")
             sb.append("\r\n")
             out.write(sb.toString().toByteArray())
             if (method == "HEAD") { out.flush(); return }
             gets++
-            if (gets == 1 && cutFirstGetAfter >= 0) { out.write(slice, 0, cutFirstGetAfter.toInt()); out.flush(); return }
-            out.write(slice); out.flush()
+            if (gets == 1 && cutFirstGetAfter >= 0) { out.write(responseBody, 0, cutFirstGetAfter.toInt()); out.flush(); return }
+            out.write(responseBody); out.flush()
         }
 
         fun close() = ss.close()
@@ -106,6 +124,44 @@ class GgufDownloaderTest {
             val ranged = srv.requests.filter { it.startsWith("GET") && "bytes=" in it }
             assertTrue("expected a resumed Range request, got ${srv.requests}", ranged.isNotEmpty())
             assertTrue(ranged.first().substringAfter("bytes=").substringBefore('-').toLong() in 1..body.size.toLong())
+        } finally { srv.close() }
+    }
+
+    @Test fun rejectsOverflowingContentRangeWithoutThrowingRuntimeException() {
+        val srv = Server(body, sha(body), contentRangeOverride = "bytes 10-999999999999999999999999/700000")
+        val dir = tmp()
+        try {
+            File(dir, "m.gguf.part").writeBytes(body.copyOfRange(0, 10))
+            val result = GgufDownloader("${srv.base}/model.gguf", File(dir, "m.gguf"), retryPauseMs = 0, maxAttempts = 1).download()
+            assertTrue(result.toString(), result is GgufDownloader.Result.Failed)
+        } finally { srv.close() }
+    }
+
+    @Test fun rejectsContentLengthThatDoesNotMatchContentRange() {
+        val srv = Server(body, sha(body), contentLengthOverride = "1")
+        val dir = tmp()
+        try {
+            File(dir, "m.gguf.part").writeBytes(body.copyOfRange(0, 10))
+            val result = GgufDownloader("${srv.base}/model.gguf", File(dir, "m.gguf"), retryPauseMs = 0, maxAttempts = 1).download()
+            assertTrue(result.toString(), result is GgufDownloader.Result.Failed)
+        } finally { srv.close() }
+    }
+
+    @Test fun rejectsUnsolicitedPartialResponse() {
+        val srv = Server(body, sha(body), forcePartial = true, contentRangeOverride = "bytes 0-699999/700000")
+        val dir = tmp()
+        try {
+            val result = GgufDownloader("${srv.base}/model.gguf", File(dir, "m.gguf"), retryPauseMs = 0, maxAttempts = 1).download()
+            assertTrue(result.toString(), result is GgufDownloader.Result.Failed)
+        } finally { srv.close() }
+    }
+
+    @Test fun rejectsMalformedSha256Header() {
+        val srv = Server(body, sha(body), linkedEtagOverride = "z".repeat(64))
+        val dir = tmp()
+        try {
+            val result = GgufDownloader("${srv.base}/model.gguf", File(dir, "m.gguf"), retryPauseMs = 0, maxAttempts = 1).download()
+            assertTrue(result.toString(), result is GgufDownloader.Result.Failed)
         } finally { srv.close() }
     }
 

@@ -20,6 +20,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import androidx.annotation.RequiresApi
 import com.jarvis.assistant.Settings
 import java.io.ByteArrayOutputStream
+import java.security.MessageDigest
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -122,6 +123,14 @@ class JarvisAccessibilityService : AccessibilityService() {
     fun labelOf(id: Int): String {
         val n = snapshot?.elements?.get(id) ?: return ""
         return (n.text ?: n.contentDescription)?.toString().orEmpty()
+    }
+
+    /** Hashes the current visible screen for one-shot, screen-bound sensitive-action consent. */
+    fun screenFingerprint(): String {
+        val current = snapshot ?: return ""
+        val visible = "${current.foregroundPackage}\n${current.text}"
+        val digest = MessageDigest.getInstance("SHA-256").digest(visible.toByteArray(Charsets.UTF_8))
+        return digest.joinToString("") { "%02x".format(it) }
     }
 
     /** Screenshot as JPEG, scaled so its width is at most [maxWidth]. Returns bytes and the scale used. */
@@ -254,7 +263,7 @@ class JarvisAccessibilityService : AccessibilityService() {
      * Types [text] into element [id] (or the focused field). [submit] presses Enter, which is done for search boxes only:
      * in a chat, Enter can send the message, which needs the person's confirmation like the Send button.
      */
-    fun typeText(id: Int?, text: String, submit: Boolean, confirmed: Boolean = false): String {
+    fun typeText(id: Int?, text: String, submit: Boolean): String {
         val target = id ?: readScreen().elements.entries.firstOrNull { it.value.isFocused && it.value.isEditable }?.key
             ?: findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.let { focused -> snapshot?.elements?.entries?.firstOrNull { it.value == focused }?.key }
             ?: error("No text field is focused. Tap the field first, or pass its element_id.")
@@ -264,7 +273,7 @@ class JarvisAccessibilityService : AccessibilityService() {
         val args = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text) }
         if (!node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) return "Could not type into that element (is it a text field?)."
         if (!submit) return "Typed text."
-        if (!confirmed && !SensitiveActions.isSearchField(node)) {
+        if (!SensitiveActions.canPressEnter(SensitiveActions.isSearchField(node))) {
             return "Typed text. Enter was not pressed because this may send it; tap the search or send button instead."
         }
         val entered = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&

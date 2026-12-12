@@ -35,15 +35,13 @@ class AiRouter(
 
     override fun plan(task: String, kind: TaskKind): List<ModelProfile> {
         val embedded = builtin()
-        val saved = settings.modelsInOrder()
-            .filter { it.id != RuntimeConfig.BUILTIN_PROFILE_ID }
-            .let { if (settings.fallbackEnabled) it else it.take(1) }
-        // Offline mode includes saved on-device and local-network models, not just the bundled model.
-        val all = if (settings.aiMode == AiMode.OFFLINE) {
-            listOfNotNull(embedded) + saved.filter { Endpoints.isLocal(it.baseUrl) }
-        } else {
-            listOfNotNull(embedded) + saved
-        }
+        val saved = selectSavedProfiles(
+            settings.modelsInOrder().filter { it.id != RuntimeConfig.BUILTIN_PROFILE_ID },
+            settings.aiMode,
+            settings.fallbackEnabled,
+        )
+        // Offline mode filters cloud profiles before applying the saved-model fallback limit.
+        val all = listOfNotNull(embedded) + saved
         val byId = all.associateBy { it.id }
         val candidates = all.map { Candidate(it.id, Endpoints.isLocal(it.baseUrl)) }
         val ordered = RoutePolicy.order(candidates, settings.aiMode, Connectivity.isOnline(context), kind, task, breaker)
@@ -121,4 +119,15 @@ class AiRouter(
         }
         return server.explainFailure()
     }
+}
+
+
+/** Selects eligible saved profiles before applying the optional fallback limit. */
+internal fun selectSavedProfiles(
+    profiles: List<com.jarvis.assistant.ModelProfile>,
+    mode: AiMode,
+    fallbackEnabled: Boolean,
+): List<com.jarvis.assistant.ModelProfile> {
+    val eligible = if (mode == AiMode.OFFLINE) profiles.filter { Endpoints.isLocal(it.baseUrl) } else profiles
+    return if (fallbackEnabled) eligible else eligible.take(1)
 }

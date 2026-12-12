@@ -1,27 +1,40 @@
 package com.jarvis.assistant.agent
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SensitiveActionsTest {
-    @Test fun sendingCallingAndPayingNeedConfirmation() {
-        for (label in listOf("Send", "send message", "Call", "Dial", "Post", "Reply", "Pay now", "Place order", "Delete", "  Send  ",
-            "WhatsApp: Send message", "Button: Call", "Instagram: Share", "Continue: Delete item",
-            "संदेश भेजें", "भेजें", "कॉल करें", "भुगतान करें", "पैसे भेजें", "हटाएँ", "मिटाएं", "पोस्ट करें")) {
+    @Test fun sendingCallingPayingAndGenericCommitControlsNeedConfirmation() {
+        for (label in listOf("Send", "send message", "Call", "Dial", "Post", "Reply", "Pay now", "Place order", "Delete",
+            "WhatsApp: Send message", "Button: Call", "Instagram: Share", "Continue", "Confirm", "Done", "Proceed",
+            "Allow", "OK", "Button", "Subscribe", "Checkout", "Recharge", "Connect account", "Grant access", "  Send  ", "संदेश भेजें", "भेजें", "कॉल करें", "भुगतान करें",
+            "पैसे भेजें", "हटाएँ", "मिटाएं", "पोस्ट करें", "जारी रखें")) {
             assertTrue(label, SensitiveActions.needsConfirmation(label))
         }
     }
 
-    @Test fun ordinaryControlsDoNot() {
-        for (label in listOf("Search", "Back", "Messages", "Calls", "Sender name", "Type a message", "View your location settings")) {
+    @Test fun ordinaryNavigationAndReadOnlyControlsDoNotNeedConfirmation() {
+        for (label in listOf("Search", "Back", "Home", "Menu", "Close", "Next page", "Previous page",
+            "Messages", "Calls", "Sender name", "Type a message", "View your location settings",
+            "Settings", "Profile", "Contacts", "Open")) {
             assertFalse(label, SensitiveActions.needsConfirmation(label))
         }
     }
 
-    @Test fun unknownUnlabeledControlsRequireConfirmation() {
+    @Test fun unlabeledControlsFailClosed() {
         assertTrue(SensitiveActions.needsConfirmation(""))
         assertTrue(SensitiveActions.needsConfirmation("   "))
+    }
+
+    @Test fun questionMustNameTheActionAndMustNotBeNegative() {
+        assertEquals(SensitiveActions.ActionKind.SEND, SensitiveActions.kindForQuestion("Can I send this message to Alex?"))
+        assertEquals(SensitiveActions.ActionKind.PAYMENT, SensitiveActions.kindForQuestion("Confirm this payment?"))
+        assertEquals(SensitiveActions.ActionKind.PAYMENT, SensitiveActions.kindForQuestion("May I subscribe to this plan?"))
+        assertEquals(SensitiveActions.ActionKind.GESTURE, SensitiveActions.kindForQuestion("May I swipe this item?"))
+        assertEquals(null, SensitiveActions.kindForQuestion("Are you sure?"))
+        assertEquals(null, SensitiveActions.kindForQuestion("Should I not send this?"))
     }
 
     @Test fun onlyAClearYesConfirms() {
@@ -29,15 +42,18 @@ class SensitiveActionsTest {
         for (a in listOf(null, "", "no", "no don't send it", "yes no wait", "maybe", "nahi", "नहीं", "hmm let me think")) assertFalse(a.toString(), SensitiveActions.isYes(a))
     }
 
-    @Test fun searchBoxesAreRecognised() {
+    @Test fun searchBoxesAreRecognisedAndEnterCannotSubmitNonSearchFields() {
         for (t in listOf("com.google.android.youtube:id/search_edit_text", "Search YouTube", "खोजें")) assertTrue(t, SensitiveActions.looksLikeSearch(t))
         for (t in listOf("com.whatsapp:id/entry", "Message", "Type a message")) assertFalse(t, SensitiveActions.looksLikeSearch(t))
+        assertTrue(SensitiveActions.canPressEnter(true))
+        assertFalse(SensitiveActions.canPressEnter(false))
     }
 
-    @Test fun phoneControlCanSearchAndAsksBeforeSending() {
+    @Test fun phoneControlPromptRequiresActionSpecificApprovalAndVisibleSendButton() {
         val prompt = PhoneAgent.staticPrompt(onPhone = false, confirmSensitive = true)
-        assertTrue(prompt.contains("press_enter true"))
-        assertTrue(prompt.contains("use ask_user to confirm the recipient"))
-        assertFalse(PhoneAgent.staticPrompt(onPhone = true, confirmSensitive = false).contains("confirm the recipient"))
+        assertTrue(prompt.contains("ask_user"))
+        assertTrue(prompt.contains("tap the app's send button"))
+        assertTrue(prompt.contains("screen-bound"))
+        assertFalse(PhoneAgent.staticPrompt(onPhone = true, confirmSensitive = false).contains("screen-bound"))
     }
 }

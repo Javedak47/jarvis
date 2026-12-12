@@ -5,7 +5,7 @@ Audit date: 2026-12-12
 Branch reviewed: `jarvis/android-keystore-instrumentation`  
 Reviewed source: PR #3 branch (current audit refresh)  
 Target device: Android 14 / MT2111  
-Status: **Source review refreshed on PR #3. The prior PR CI run #189 passed APK build, JVM unit tests and lint; Android API 34 instrumentation was still running at the last inspection. New downloader-integrity changes are now committed and require a fresh CI run. Real-device acceptance remains open.**
+Status: **P3 source audit refreshed on PR #3 at head 28383d4. CI run #209 passed Debug APK, 306 JVM/Robolectric tests (0 failures) and lint (39 warnings); API 34 x86_64 instrumentation was still running at the audit checkpoint. A further P3 hardening commit is being prepared and must pass a fresh CI run. MT2111 acceptance remains open.**
 
 ## Evidence rules
 
@@ -14,7 +14,10 @@ A feature is not complete merely because a class or screen exists. Completion re
 ## Current CI evidence
 
 - Master baseline Build #161 previously passed the Debug APK build, JVM unit tests and lint.
-- PR #3 adds API 34 x86_64 Android Keystore instrumentation. Run #189 passed the build, unit-test and lint job; its Android instrumentation job had not yet completed when inspected. The latest source changes after #189 must be re-verified.
+- PR #3 head before the latest hardening work: 28383d488ff1285d4cc6f8abc4bf9fc8cfd594a1. Run #209 passed Debug APK, all 306 JVM/Robolectric tests (0 failures) and lint. The native runtime build step was skipped because a completed cache was restored; the APK ABI check passed.
+- Run #209 lint reported 39 warnings, including DataExtractionRules, OldTargetApi, BatteryLife, GradleDependency, StaticFieldLeak, UsableSpace and accessibility warnings. Lint passing does not mean warnings were reviewed or fixed.
+- Run #208 had 34 test failures while Maven/Robolectric Android artifacts were being fetched; the same commit passed all 306 tests on Run #209. Keep both results in the audit trail.
+- Run #209 API 34 x86_64 Android Keystore instrumentation had not completed at the audit checkpoint. The latest hardening changes require a new run.
 - The earlier emulator failure showed an unsupported `wipe-data` input and repeated `adb: device 'emulator-5554' not found`. The unsupported input has been removed; emulator startup is now configured for API 34 with Linux hardware acceleration disabled. This correction still requires a green CI run.
 
 This is CI evidence only. It does not prove installation, microphone, wake-word, Hindi speech, accessibility, WhatsApp or local-model operation on MT2111.
@@ -114,3 +117,31 @@ A release candidate requires:
 7. Owner reviews the verified APK and acceptance results before release.
 
 **Current verdict:** CI Build #150 is successful and has a verified APK artifact. Jarvis is not yet device-accepted or release-certified; MT2111 testing and the listed P0 checks remain open.
+
+
+## P3 deep source audit — 2026-12-12
+
+### Repository and review evidence
+
+- PR #3 is open and unmerged, with 28 commits and 11 changed files relative to master; its current head is on jarvis/android-keystore-instrumentation. Do not treat the PR branch as shipped in master.
+- PR #3 has no recorded formal review approval or inline review comments. Repository branch metadata reports the branches as unprotected; require CI and owner review before merging.
+- PR #1 and PR #2 are merged. PR #4 is closed without merge. PR #5 is a separate Draft follow-up and must not be merged into P3 as a bundle.
+- The app tree contains 95 production Kotlin files, 59 JVM/Robolectric test files and only one Android instrumentation test file. No end-to-end instrumentation coverage was found for AccessibilityService/PhoneAgent sensitive-action flows.
+
+### Confirmed P3 loopholes found and hardening prepared
+
+1. Sensitive-action consent was a reusable global Boolean. A generic affirmative answer could authorize a different action; type_text could press Enter in a non-search field after that answer and did not consume consent. Consent is now modelled as one-shot, action-kind-specific and tied to a fingerprint of the unchanged visible screen. Non-search Enter submission is blocked; custom swipe and long-press require their own confirmation.
+2. Commit-button label coverage was fail-open. Labels such as Continue, Confirm, Done, Allow, Proceed and generic Button were not consistently gated. These now require confirmation while known navigation/search controls remain usable.
+3. Keystore instrumentation could erase real app settings. The previous test cleared the production jarvis SharedPreferences file. The test now uses unique isolated preference files with cleanup in finally, and exercises model-profile, legacy-provider, cloud-voice and runtime-key migration paths.
+4. Keystore first-use creation could race. Key lookup/generation is now serialized across SecretStore instances. Android Keystore non-exportability is tested; hardware-backed storage is device-dependent and is not claimed as proven by an emulator test.
+5. Offline profile selection applied the fallback limit before removing cloud profiles. With a cloud primary and fallback disabled, a saved local model could be dropped from Offline mode. Local profiles are now selected before applying the saved-profile limit.
+6. GGUF resume validation had edge-case gaps. The previous code parsed Content-Range numbers with throwing conversions, did not validate response Content-Length/body length against the declared range, accepted unsolicited 206 responses and accepted any 64-character ETag as SHA-256. These are now validated; failed replacement preserves the previous model/marker using staged backups.
+7. Backup transfer rules were implicit. Explicit full-backup and Android 12+ data-extraction exclusions now accompany allowBackup=false, protecting encrypted preferences from being transferred without their app-bound Keystore key.
+
+### Verification still required after the hardening commit
+
+- Fresh CI on the exact new P3 head: Debug APK, all unit tests, lint, API 34 x86_64 instrumentation and uploaded reports.
+- Review every remaining lint warning; the 39-warning report above predates the new backup rules and must be regenerated.
+- Verify release workflow behavior with a controlled tag/release test; Run #209 did not execute .github/workflows/release.yml, and its native runtime build used a cache hit.
+- Complete MT2111 Android 14 tests for Keystore persistence, Offline no-cloud routing, Accessibility/WhatsApp exact-recipient confirmation, screen changes after consent, custom gestures, GGUF resume/replacement and process recovery.
+- Do not mark P3 complete until all applicable automated checks and device acceptance evidence are recorded.

@@ -86,8 +86,8 @@ data class ProviderConfig(
     internal val runtimeClient: OkHttpClient? = null,
 )
 
-class Settings(context: Context) {
-    private val prefs = context.applicationContext.getSharedPreferences("jarvis", Context.MODE_PRIVATE)
+class Settings(context: Context, preferencesName: String = "jarvis") {
+    private val prefs = context.applicationContext.getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
     private val secrets = SecretStore()
 
     init {
