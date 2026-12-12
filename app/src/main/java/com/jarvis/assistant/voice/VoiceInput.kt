@@ -52,7 +52,22 @@ object SpeechModel {
  * audio stream, so nothing is lost between "Hey Jarvis" and what follows. Everything runs on
  * the phone. Callbacks are delivered on the main thread.
  */
-class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
+/**
+ * Test-only microphone worker seam. Production instances always use the real AudioRecord loop.
+ * This lets lifecycle tests hold a worker open without loading native speech models or touching a mic.
+ */
+internal class VoiceInputTestWorker(val run: (generation: Int) -> Unit)
+
+class VoiceInput private constructor(
+    private val context: Context,
+    private val onWake: () -> Unit,
+    private val testWorker: VoiceInputTestWorker?,
+    @Suppress("UNUSED_PARAMETER") marker: Unit,
+) {
+    constructor(context: Context, onWake: () -> Unit) : this(context, onWake, null, Unit)
+
+    internal constructor(context: Context, onWake: () -> Unit, testWorker: VoiceInputTestWorker) :
+        this(context, onWake, testWorker, Unit)
 
     private val main = Handler(Looper.getMainLooper())
     @Volatile private var spotter: KeywordSpotter? = null
@@ -255,12 +270,14 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
     /** Opens the microphone and starts listening (for the wake word, and for commands when asked). */
     fun start() {
         synchronized(lifecycleLock) {
-            if (released || running || thread?.isAlive == true || (spotter == null && recognizer == null)) return
+            if (released || running || thread?.isAlive == true ||
+                (testWorker == null && spotter == null && recognizer == null)
+            ) return
             running = true
             val gen = ++generation
             val worker = Thread({
                 try {
-                    loop(gen)
+                    if (testWorker != null) testWorker.run(gen) else loop(gen)
                 } finally {
                     // Native recognizers/streams must outlive the audio thread that may still be decoding.
                     if (released) releaseNativeModels()
