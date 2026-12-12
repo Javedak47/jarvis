@@ -57,6 +57,17 @@ object SensitiveActions {
     /** Unlabeled and known commit/action controls fail closed; known navigation and search controls remain usable. */
     fun needsConfirmation(label: String): Boolean = kindForLabel(label) != null
 
+    /** Consent only authorizes the same freshly observed action kind; stale or changed labels fail closed. */
+    fun confirmationMatches(
+        currentKind: ActionKind?,
+        approvedKind: ActionKind?,
+        confirmed: Boolean,
+    ): Boolean = if (currentKind == null && approvedKind == null) true
+    else confirmed && currentKind == approvedKind
+
+    /** A raw horizontal swipe can archive/delete items in other apps; only scrollable-node actions may do that. */
+    fun canFallbackScroll(direction: String): Boolean = direction == "up" || direction == "down"
+
     fun canNavigate(label: String, editable: Boolean): Boolean =
         (editable && !needsConfirmation(label)) || label.trim().lowercase() in navigationLabels
 
