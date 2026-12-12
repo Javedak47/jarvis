@@ -228,7 +228,7 @@ class PhoneAgent(
                     !confirmation.consume(SensitiveActions.ActionKind.GESTURE, a11y.screenFingerprint())) {
                     settleMs = 0
                     "Blocked: long-press is a sensitive gesture. Use ask_user to confirm it immediately before the gesture."
-                } else a11y.longPress(a.getInt("element_id"))
+                } else a11y.longPress(a.getInt("element_id"), confirmed = true)
                 "tap_point" -> {
                     val x = a.getDouble("x").toFloat()
                     val y = a.getDouble("y").toFloat()
@@ -257,6 +257,7 @@ class PhoneAgent(
                         a.getDouble("x1").toFloat(), a.getDouble("y1").toFloat(),
                         a.getDouble("x2").toFloat(), a.getDouble("y2").toFloat(),
                         a.optLong("duration_ms", 400).coerceIn(50, 3000),
+                        confirmed = true,
                     )) {
                     if (settings.confirmSensitive) host.onIrreversible()
                     "Swiped."
