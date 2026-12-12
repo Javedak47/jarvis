@@ -196,6 +196,10 @@
     <string name="turn_on_jarvis">Jarvis चालू करें</string>
     <string name="item_mic_title">माइक्रोफ़ोन</string>
     <string name="item_mic_sub">ताकि Jarvis आपको सुन सके</string>
+    <string name="item_notifications_title">नोटिफ़िकेशन</string>
+    <string name="item_notifications_sub">फ़ोन रीस्टार्ट होने पर रिमाइंडर के लिए ज़रूरी; Jarvis चलाने के लिए वैकल्पिक</string>
+    <string name="ob_notifications_title">आपको जानकारी देते रहें</string>
+    <string name="ob_notifications_body">फ़ोन रीस्टार्ट होने के बाद Jarvis को खोलने का रिमाइंडर पाने के लिए नोटिफ़िकेशन की अनुमति दें। यह वैकल्पिक है; इसके बिना भी आप Jarvis को खुद खोल सकते हैं।</string>
     <string name="item_control_title">फ़ोन नियंत्रण</string>
     <string name="item_control_sub">Jarvis को आपके लिए टैप, टाइप और स्क्रॉल करने देता है</string>
     <string name="item_bg_title">बैकग्राउंड में चलना</string>
