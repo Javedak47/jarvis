@@ -5,7 +5,7 @@ Audit date: 2026-12-12
 Branch reviewed: `jarvis/android-keystore-instrumentation`  
 Reviewed source: PR #3 branch (current audit refresh)  
 Target device: Android 14 / MT2111  
-Status: **Source review refreshed on PR #3 head. Build #161 on master previously passed; PR #3 CI run #177 is queued. Real-device acceptance remains open.**
+Status: **Source review refreshed on PR #3. The prior PR CI run #189 passed APK build, JVM unit tests and lint; Android API 34 instrumentation was still running at the last inspection. New downloader-integrity changes are now committed and require a fresh CI run. Real-device acceptance remains open.**
 
 ## Evidence rules
 
@@ -14,7 +14,7 @@ A feature is not complete merely because a class or screen exists. Completion re
 ## Current CI evidence
 
 - Master baseline Build #161 previously passed the Debug APK build, JVM unit tests and lint.
-- PR #3 adds API 34 x86_64 Android Keystore instrumentation. Latest PR verification run #182 is queued; it has not passed yet.
+- PR #3 adds API 34 x86_64 Android Keystore instrumentation. Run #189 passed the build, unit-test and lint job; its Android instrumentation job had not yet completed when inspected. The latest source changes after #189 must be re-verified.
 - The earlier emulator failure showed an unsupported `wipe-data` input and repeated `adb: device 'emulator-5554' not found`. The unsupported input has been removed; emulator startup is now configured for API 34 with Linux hardware acceleration disabled. This correction still requires a green CI run.
 
 This is CI evidence only. It does not prove installation, microphone, wake-word, Hindi speech, accessibility, WhatsApp or local-model operation on MT2111.
@@ -36,7 +36,7 @@ This is CI evidence only. It does not prove installation, microphone, wake-word,
 | Speech recognition | English sherpa path plus Android on-device Hindi recognizer path | Offline Hindi depends on Android Hindi speech pack; no bundled sherpa Hindi acoustic model was found |
 | Wake word | sherpa-onnx keyword model/listener path exists | Measure real-user false positives/false negatives, screen-off behavior, battery and noisy-room performance |
 | Voice model downloads | Range resume, response validation, optional SHA-256, staged install and rollback logic exist | CI passed in #150; supply verified trusted archive hashes where available; test interrupted download and replacement on device |
-| Main LLM model download | Resume, HTTPS redirect, size/header and optional SHA-256 checks exist | Test real interrupted downloads, low storage and trusted checksum for selected model |
+| Main LLM model download | Resume, HTTPS redirect, size/header and optional SHA-256 checks exist; cached completed files now persist and re-check a SHA-256 marker | Fresh CI for same-length tampering regression test; test real interrupted downloads, low storage and trusted checksum for selected model |
 | Routines | Create/edit/delete, preview, immediate execution and continue-after-failure exist | No scheduled/time-triggered scheduler was found; decide whether scheduled routines are required, then implement/test if approved |
 | Task tracking/cancellation | Task state, history, replay and cancellation code exists | Process death, foreground-service kill, accessibility disconnect and exactly-once side-effect tests |
 | Privacy/security | Backup disabled, permission boundaries, Keystore encryption and confirmation safeguards exist | Verify key invalidation/reinstall, backup/restore, permission revocation, lock-screen privacy, notification exposure and Android 14 mic restrictions |
@@ -52,7 +52,8 @@ This is CI evidence only. It does not prove installation, microphone, wake-word,
 5. **Android instrumentation coverage has now been added on PR #3** under `app/src/androidTest`; it exercises Android Keystore encryption/decryption and legacy plaintext reads. It still does not replace MT2111 acceptance.
 6. **Memory export is implemented** in the current master commit; the older audit statement saying it was missing is stale and corrected here.
 7. **Trusted model checksums:** downloader code supports SHA-256 validation, but trusted upstream archive hashes must be independently verified before pinning. Never invent or pin a hash copied from an untrusted response.
-8. **CI result identity matters:** inspect run number, branch, exact head SHA, conclusion and artifact; run numbers alone do not establish that the latest source passed.
+8. **Cached model integrity:** completed GGUF files now use a versioned size+SHA-256 marker and are re-hashed before cache reuse; legacy size-only markers are invalidated and cause a safe re-download.
+9. **CI result identity matters:** inspect run number, branch, exact head SHA, conclusion and artifact; run numbers alone do not establish that the latest source passed.
 
 ## Automated test inventory
 
