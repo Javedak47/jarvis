@@ -128,7 +128,21 @@ class JarvisAccessibilityService : AccessibilityService() {
     /** Hashes the current visible screen for one-shot, screen-bound sensitive-action consent. */
     fun screenFingerprint(): String {
         val current = snapshot ?: return ""
-        val visible = "${current.foregroundPackage}\n${current.text}"
+        // Include the full live node values, not only ScreenReader's shortened display text.
+        // This binds consent to the complete visible recipient/message text and target bounds.
+        val details = current.elements.entries.joinToString("\n") { (id, node) ->
+            runCatching {
+                val refreshed = node.refresh()
+                val bounds = Rect().also { node.getBoundsInScreen(it) }
+                listOf(
+                    id, refreshed, node.windowId, node.packageName?.toString(), node.className?.toString(),
+                    node.viewIdResourceName, node.text?.toString(), node.contentDescription?.toString(),
+                    node.hintText?.toString(), bounds.flattenToString(), node.isClickable, node.isLongClickable,
+                    node.isEditable, node.isScrollable, node.isCheckable, node.isChecked, node.isEnabled,
+                ).joinToString("\u001f")
+            }.getOrElse { "$id|unavailable" }
+        }
+        val visible = "${current.foregroundPackage}\n${current.text}\n$details"
         val digest = MessageDigest.getInstance("SHA-256").digest(visible.toByteArray(Charsets.UTF_8))
         return digest.joinToString("") { "%02x".format(it) }
     }
