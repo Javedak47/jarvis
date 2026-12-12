@@ -12,20 +12,20 @@ object Connectivity {
         false
     }
 
-    /** True if the phone has a working internet connection. If that cannot be determined, assumes yes. */
+    /** True if the phone has a working internet connection. If that cannot be determined, fails closed to offline/local-only routing. */
     fun isOnline(context: Context): Boolean = try {
         val cm = context.applicationContext.getSystemService(ConnectivityManager::class.java)
         val network = cm?.activeNetwork
         val caps = if (cm != null && network != null) cm.getNetworkCapabilities(network) else null
         when {
-            cm == null -> true
+            cm == null -> false
             caps == null -> false
             else -> caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
                 caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
         }
     } catch (_: SecurityException) {
-        true
+        false
     } catch (_: RuntimeException) {
-        true
+        false
     }
 }
