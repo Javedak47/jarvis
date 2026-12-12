@@ -68,11 +68,16 @@ class PhoneAgent(
         confirmation.invalidate()
         actionLog.clear()
         earlier = if (conversation.isEmpty()) "" else
-            "Earlier in this conversation (oldest first):\n" +
-                conversation.joinToString("\n") { (asked, replied) -> "- The person asked: \"$asked\". You replied: \"$replied\"" } +
-                "\nUse this to understand what the new request refers to. Don't redo earlier tasks. If the new request " +
+            "Earlier in this conversation (oldest first):
+" +
+                conversation.joinToString("
+") { (asked, replied) -> "- The person asked: \"$asked\". You replied: \"$replied\"" } +
+                "
+Use this to understand what the new request refers to. Don't redo earlier tasks. If the new request " +
                 "continues the earlier one (for example \"search for X\" or \"open the first video\" after an app was opened), " +
-                "carry on from the current screen in that app instead of starting over.\n\n"
+                "carry on from the current screen in that app instead of starting over.
+
+"
         val a11y = JarvisAccessibilityService.instance
             ?: return AgentResult(false, "I can't control the phone yet. Please turn on phone control in the Jarvis app.")
         val models = gate.plan(task, TaskKind.AGENT)
@@ -133,10 +138,17 @@ class PhoneAgent(
             runCatching { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() }.getOrNull()
         }
         val handover = if (takingOver && actionLog.isNotEmpty()) {
-            "\n\nAnother assistant started this task and was interrupted. It already did these actions, in order:\n" +
-                actionLog.joinToString("\n") { "- $it" } + "\nCheck the current screen and continue from there; don't repeat anything already done (for example, don't send a message twice)."
+            "
+
+Another assistant started this task and was interrupted. It already did these actions, in order:
+" +
+                actionLog.joinToString("
+") { "- $it" } + "
+Check the current screen and continue from there; don't repeat anything already done (for example, don't send a message twice)."
         } else ""
-        var userText: String? = "${earlier}${contextNotes(task, profile)}Task: $task$handover\n\n${observe(a11y)}"
+        var userText: String? = "${earlier}${contextNotes(task, profile)}Task: $task$handover
+
+${observe(a11y)}"
         var outputs = emptyList<ToolOutput>()
         var nudges = 0
 
@@ -301,7 +313,11 @@ class PhoneAgent(
                     val answer = host.ask(question)
                     if (settings.confirmSensitive) {
                         val kind = SensitiveActions.kindForQuestion(question)
-                        val target = when (kind) {\n                            SensitiveActions.ActionKind.GESTURE -> "gesture"\n                            null -> null\n                            else -> a11y.uniqueSensitiveTargetDescriptor(kind)\n                        }
+                        val target = when (kind) {
+                            SensitiveActions.ActionKind.GESTURE -> "gesture"
+                            null -> null
+                            else -> a11y.uniqueSensitiveTargetDescriptor(kind)
+                        }
                         confirmation.grant(question, answer, screen, target)
                     } else confirmation.invalidate()
                     answer?.let { "The user said: \"$it\"" } ?: "The user did not answer."
@@ -327,11 +343,15 @@ class PhoneAgent(
             if (host.isCancelled || message == SensitiveActions.MANUAL) return ToolOutput(call.id, message)
             val screen = observe(a11y)
             Log.i(TAG, "tool=${call.name} action=${actionMs}ms wait=${waitMs}ms total=${android.os.SystemClock.elapsedRealtime() - toolStartedAt}ms")
-            ToolOutput(call.id, "$message\n\n$screen", imageJpeg = image)
+            ToolOutput(call.id, "$message
+
+$screen", imageJpeg = image)
         } catch (e: Exception) {
             host.recordStep("Could not finish the ${call.name.replace('_', ' ')} step.")
             Log.w(TAG, "tool ${call.name} failed", e)
-            ToolOutput(call.id, "Failed: ${e.message}\n\n${observe(a11y)}", isError = true)
+            ToolOutput(call.id, "Failed: ${e.message}
+
+${observe(a11y)}", isError = true)
         }
     }
 
@@ -341,11 +361,17 @@ class PhoneAgent(
         val notes = if (profile.runtimeClient != null || settings.shareMemoryWithCloud) settings.personalNotes.trim() else ""
         val memory = gate.memoryContext(task, profile)
         return buildString {
-            append("Current date/time: $now.\n")
-            append(ReplyLanguage.instruction(settings.speechLanguage)).append(" This applies to finish summaries and ask_user questions.\n")
-            if (notes.isNotEmpty()) append("User notes:\n$notes\n")
-            if (memory.isNotEmpty()) append(memory).append('\n')
-            append('\n')
+            append("Current date/time: $now.
+")
+            append(ReplyLanguage.instruction(settings.speechLanguage)).append(" This applies to finish summaries and ask_user questions.
+")
+            if (notes.isNotEmpty()) append("User notes:
+$notes
+")
+            if (memory.isNotEmpty()) append(memory).append('
+')
+            append('
+')
         }
     }
 
@@ -354,11 +380,16 @@ class PhoneAgent(
         if (host.isCancelled) return "Task stopped."
         val snapshot = a11y.readScreen(if (compact) COMPACT_ELEMENTS else 300)
         var screen = snapshot.text
-        if (compact && screen.length > COMPACT_SCREEN_CHARS) screen = screen.take(COMPACT_SCREEN_CHARS) + "\n(screen list shortened)\n"
+        if (compact && screen.length > COMPACT_SCREEN_CHARS) screen = screen.take(COMPACT_SCREEN_CHARS) + "
+(screen list shortened)
+"
         Log.i(TAG, "screen_read=${android.os.SystemClock.elapsedRealtime() - startedAt}ms chars=${screen.length}")
         // Tips go before the screen marker, so they stay in the conversation when older screens are trimmed.
-        val tip = appTips?.forForeground(snapshot.foregroundPackage)?.let { "$it\n\n" }.orEmpty()
-        return "$tip${OpenAiCompatibleSession.SCREEN_MARKER} ===\n$screen"
+        val tip = appTips?.forForeground(snapshot.foregroundPackage)?.let { "$it
+
+" }.orEmpty()
+        return "$tip${OpenAiCompatibleSession.SCREEN_MARKER} ===
+$screen"
     }
 
     private fun describe(call: ToolCall) = when (call.name) {
@@ -382,7 +413,8 @@ class PhoneAgent(
          */
         fun staticPrompt(onPhone: Boolean, confirmSensitive: Boolean = true): String {
             val confirm = if (confirmSensitive) {
-                "- Prepare the exact recipient and content first. Immediately before sending, calling, paying, deleting, sharing or publishing, use ask_user to confirm the exact action and target. After yes, do not change the screen, recipient or content; perform that matching action immediately. Consent is one-time and screen-bound.\n"
+                "- Prepare the exact recipient and content first. Immediately before sending, calling, paying, deleting, sharing or publishing, use ask_user to confirm the exact action and target. After yes, do not change the screen, recipient or content; perform that matching action immediately. Consent is one-time and screen-bound.
+"
             } else ""
             if (onPhone) {
                 return """
