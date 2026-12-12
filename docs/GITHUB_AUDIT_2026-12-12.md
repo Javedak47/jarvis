@@ -142,3 +142,14 @@ Runs #252 and #253 failed at the Kotlin test compile stage because the initial t
 - PR #3 currently reports mergeable=true against master, but remains open/unmerged pending Run #299 and security review.
 - PR #5 currently reports mergeable=false and remains based on the old PR #3 ancestor. It is 9 commits ahead and 49 commits behind the current PR #3 branch; no merge or automatic conflict resolution attempted.
 - The exact-control binding is implemented for element and coordinate taps. Gesture approvals are still one-shot/screen-bound, not exact-path-bound. MT2111 hardware acceptance remains pending.
+
+
+## 13. Latest source checkpoint — 2026-12-12
+
+- Reviewed source before this documentation refresh: PR #3 head `efcc0ea11cc5ea28fbea52279cb2b311a64873b5`; PR #3 is open, unmerged, 89 commits / 29 changed files, and reports mergeable=true. No merge was performed.
+- CI for that exact source head: pull-request Run #300 (ID `48969433934`) and push Run #299 (ID `48969431199`) were queued/running at the time of inspection. The pull-request build job had started; **no green result is claimed**.
+- Previous Run #314 build job passed Debug APK, unit tests, lint and verified APK upload, but its API 34 instrumentation job was cancelled after subsequent pushes. Run #315 was cancelled. These are not a complete green run for the latest source.
+- Gesture approval gap has been changed to fail closed: generic `"gesture"` grants are rejected. When sensitive-action confirmation is enabled, custom swipe and long-press are blocked and the model is instructed to ask the person to perform the gesture manually. Exact gesture parameter binding remains future work; do not claim gestures are consent-authorized.
+- VoiceInput lifecycle changes now prevent overlapping microphone workers after a timed-out stop, defer native recognizer/model release until the audio worker exits, and invoke model-load callbacks outside the lifecycle lock with exception logging. These changes await current-head CI and MT2111 device validation.
+- Documentation has been refreshed in `docs/FULL_APP_AUDIT.md`; historical entries above are retained for traceability and are superseded by this checkpoint where they conflict.
+- PR #5 remains a divergent Draft follow-up and must not be merged as-is. Neither PR #3 nor PR #5 has been merged. MT2111 acceptance, Hindi offline ASR pack validation, local-model performance, accessibility/WhatsApp end-to-end checks and Android 14 background/microphone tests remain open.
