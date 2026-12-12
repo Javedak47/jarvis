@@ -318,9 +318,17 @@ class VoiceInput private constructor(
     private fun releaseNativeModels() = synchronized(nativeReleaseLock) {
         if (nativeModelsReleased) return@synchronized
         nativeModelsReleased = true
-        cancelCommand()
-        spotter?.release(); spotter = null
-        recognizer?.release(); recognizer = null
+        val oldSpotter = spotter
+        val oldRecognizer = recognizer
+        spotter = null
+        recognizer = null
+        releaseVoiceNativeResources(
+            cancelCommand = { cancelCommand() },
+            releaseSpotter = { oldSpotter?.release() },
+            releaseRecognizer = { oldRecognizer?.release() },
+        ) { resource, error ->
+            Log.w(TAG, "Failed to release $resource", error)
+        }
     }
 
     /**
