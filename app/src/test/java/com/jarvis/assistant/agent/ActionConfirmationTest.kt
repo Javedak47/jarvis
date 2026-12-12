@@ -16,7 +16,7 @@ class ActionConfirmationTest {
         val wrongAction = ActionConfirmation()
         wrongAction.grant("May I send this message?", "yes", "screen-a", "send-button-a")
         assertFalse(wrongAction.consume(SensitiveActions.ActionKind.DELETE, "screen-a", "delete-button-a"))
-        assertFalse(wrongAction.consume(SensitiveActions.ActionKind.SEND, "screen-a"))
+        assertFalse(wrongAction.consume(SensitiveActions.ActionKind.SEND, "screen-a", "send-button-a"))
 
         val changedScreen = ActionConfirmation()
         changedScreen.grant("May I call Alex?", "yes", "screen-a", "call-button-a")
