@@ -7,9 +7,18 @@ import android.net.NetworkCapabilities
 object Connectivity {
     /** Unknown connectivity must never authorize cloud routing. */
     internal fun isValidatedInternet(managerAvailable: Boolean, capabilities: NetworkCapabilities?): Boolean =
-        managerAvailable && capabilities != null &&
-            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        isValidatedInternet(
+            managerAvailable = managerAvailable,
+            hasInternetCapability = capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true,
+            isValidated = capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true,
+        )
+
+    /** Pure capability check so unit tests do not depend on platform-only NetworkCapabilities builders. */
+    internal fun isValidatedInternet(
+        managerAvailable: Boolean,
+        hasInternetCapability: Boolean,
+        isValidated: Boolean,
+    ): Boolean = managerAvailable && hasInternetCapability && isValidated
 
     /** True on a metered connection (mobile data, or Wi-Fi marked as metered). */
     fun isMetered(context: Context): Boolean = try {
