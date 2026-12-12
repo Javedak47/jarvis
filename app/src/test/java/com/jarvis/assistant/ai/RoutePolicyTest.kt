@@ -21,12 +21,12 @@ class RoutePolicyTest {
     @Test fun onlineModePrefersCloudWhenReachable() {
         assertEquals(listOf("groq", "gemini", "qwen"), ids(RoutePolicy.order(all, AiMode.ONLINE, true, TaskKind.CHAT, "hi")))
         assertEquals(listOf("qwen"), ids(RoutePolicy.order(all, AiMode.ONLINE, false, TaskKind.CHAT, "hi")))
+        assertEquals(emptyList<String>(), ids(RoutePolicy.order(listOf(cloudA), AiMode.ONLINE, false, TaskKind.CHAT, "hi")))
     }
 
-    @Test fun autoWithoutInternetFallsBackToLocal() {
+    @Test fun autoWithoutInternetFallsBackToLocalOnly() {
         assertEquals(listOf("qwen"), ids(RoutePolicy.order(all, AiMode.AUTO, false, TaskKind.CHAT, "explain gravity")))
-        // nothing local configured: still try the cloud rather than give up silently
-        assertEquals(listOf("groq"), ids(RoutePolicy.order(listOf(cloudA), AiMode.AUTO, false, TaskKind.CHAT, "hi")))
+        assertEquals(emptyList<String>(), ids(RoutePolicy.order(listOf(cloudA), AiMode.AUTO, false, TaskKind.CHAT, "hi")))
     }
 
     @Test fun autoSendsPhoneAutomationToTheStrongerCloudModel() {
@@ -34,7 +34,6 @@ class RoutePolicyTest {
     }
 
     @Test fun autoAsksYourCloudModelFirstWhenOnline() {
-        // Short questions used to go to the on-device model first, which loaded 1 GB on the phone for a worse answer.
         assertEquals(listOf("groq", "gemini", "qwen"), ids(RoutePolicy.order(all, AiMode.AUTO, true, TaskKind.CHAT, "what is two plus two")))
     }
 
@@ -66,12 +65,12 @@ class RoutePolicyTest {
         assertTrue(b.isOpen("a"))
         now = 1001
         assertFalse(b.isOpen("a"))
-        b.failure("a") // second failure: 2000 ms
+        b.failure("a")
         now += 1500
         assertTrue(b.isOpen("a"))
         now += 600
         assertFalse(b.isOpen("a"))
-        b.failure("a"); b.failure("a"); b.failure("a") // capped at 4000 ms
+        b.failure("a"); b.failure("a"); b.failure("a")
         now += 4001
         assertFalse(b.isOpen("a"))
         b.failure("a")
