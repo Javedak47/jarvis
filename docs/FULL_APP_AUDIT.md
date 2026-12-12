@@ -173,3 +173,15 @@ A release candidate requires:
 - Previous PR #5 Run #266 failed 106 of 306 tests because Robolectric could not fetch its Android 15 instrumented framework artifact; Maven Central returned HTTP 429. Google's Maven Central mirror is the mitigation, not yet verified by the new runs.
 - PR #3 reports mergeable against master but is not merged. PR #5 reports non-mergeable against its base; it is 49 commits behind current PR #3 and must be integrated carefully.
 - Sensitive tap approvals now require the same screen fingerprint and exact UI-control descriptor. Gesture consent remains screen-bound rather than exact-path-bound. No physical MT2111 acceptance is claimed.
+
+
+## Latest source and CI addendum — 2026-12-12 (PR #3)
+
+- Exact reviewed source head: `efcc0ea11cc5ea28fbea52279cb2b311a64873b5`; PR #3 remains open, unmerged, and currently reports mergeable=true. No merge was performed.
+- Fresh CI for this head is queued/running: pull-request Run #300 (ID `48969433934`) and push Run #299 (ID `48969431199`). The pull-request build job is in progress; **no passing result is claimed yet**.
+- The previous Run #314 (ID `48968737115`) completed its build job successfully, including Debug APK, unit tests, lint and verified APK upload, but its Android instrumentation job was cancelled after later source updates. Run #315 was also cancelled. Neither is a full green verification of the current head.
+- Gesture consent hardening: generic `"gesture"` approval is now rejected. With sensitive-action confirmation enabled, custom swipe and long-press are fail-closed and the agent is instructed to ask the person to perform them manually. Exact gesture-path consent is not implemented; do not claim it is.
+- Voice lifecycle hardening: stopping the microphone retains the worker reference if it remains alive after the join window; a second microphone worker cannot start concurrently. On release, native recognizer/keyword models and the command stream are released only after the audio worker exits, avoiding a release-vs-decode race. Model-load callbacks now execute outside the lifecycle lock and callback exceptions are logged rather than escaping on the main thread.
+- No dedicated physical-device or voice lifecycle instrumentation proof has been added for these latest changes. CI on the exact head must pass, followed by MT2111 Android 14 acceptance.
+- PR #3 contains 89 commits and 29 changed files at this checkpoint. PR #5 remains a divergent draft follow-up; do not merge it or merge PR #3 without the owner's explicit approval.
+- Remaining product gaps are unchanged: bundled offline Hindi ASR is not present (Android Hindi offline pack is required), first-party in-app web retrieval/citations are absent, scheduled routines are absent, and MT2111 hardware acceptance remains outstanding.
