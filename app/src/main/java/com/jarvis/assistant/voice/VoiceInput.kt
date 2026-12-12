@@ -316,7 +316,12 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
             val exit = runMic(gen, detectSilence = blocked <= MAX_BLOCKED_RESTARTS)
             if (!alive(gen)) return
             when (exit) {
-                MicExit.NO_PERMISSION -> { running = false; return }
+                MicExit.NO_PERMISSION -> {
+                    running = false
+                    micProblemReported = true
+                    main.post { onMicProblem?.invoke("no_permission", 0) }
+                    return
+                }
                 MicExit.STOPPED -> return
                 MicExit.RESTART -> Unit // switching microphone mode on purpose: reopen at once, not a failure
                 MicExit.FAILED, MicExit.BLOCKED -> {
