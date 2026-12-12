@@ -229,7 +229,7 @@ class PhoneAgent(
                 "long_press" -> {
                     val approvalFingerprint = a11y.screenFingerprint()
                     val confirmed = !settings.confirmSensitive ||
-                        confirmation.consume(SensitiveActions.ActionKind.GESTURE, approvalFingerprint)
+                        confirmation.consume(SensitiveActions.ActionKind.GESTURE, approvalFingerprint, "gesture")
                     if (!confirmed) {
                         settleMs = 0
                         "Blocked: long-press is a sensitive gesture. Use ask_user to confirm it immediately before the gesture."
@@ -301,7 +301,7 @@ class PhoneAgent(
                     val answer = host.ask(question)
                     if (settings.confirmSensitive) {
                         val kind = SensitiveActions.kindForQuestion(question)
-                        val target = kind?.let(a11y::uniqueSensitiveTargetDescriptor)
+                        val target = when (kind) {\n                            SensitiveActions.ActionKind.GESTURE -> "gesture"\n                            null -> null\n                            else -> a11y.uniqueSensitiveTargetDescriptor(kind)\n                        }
                         confirmation.grant(question, answer, screen, target)
                     } else confirmation.invalidate()
                     answer?.let { "The user said: \"$it\"" } ?: "The user did not answer."
