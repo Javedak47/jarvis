@@ -121,3 +121,15 @@ Runs #252 and #253 failed at the Kotlin test compile stage because the initial t
 - PR #5 follow-up: code head `a9065499d65840ad2e4c8a0a414b52a8b4001a8a` adds a further VoiceInput native-model release-race fix. CI Run #266 (`48961702354`) was in progress at the time of this refresh; its result is not yet counted. The earlier Run #262 instrumentation job was cancelled when a newer commit superseded it.
 - PR #5 still diverges from the current PR #3 branch: it is based on common ancestor `44f2fe2274b280aeb1f4a28deec5fde93bc29999`, while current PR #3 is 31 commits ahead of the PR #5 base. The follow-up must be rebased/ported and revalidated before integration; do not merge it as-is.
 - PR #3 and PR #5 remain open/unmerged. MT2111 device acceptance remains pending.
+
+
+## 11. Sensitive-action target binding and CI rate-limit follow-up — 2026-12-12
+
+- Added a stable descriptor for a sensitive UI control and its clickable ancestor. Approval for SEND/CALL/PAYMENT/DELETE/SHARE/POST now requires the same screen fingerprint **and** the same target-control descriptor at consumption time.
+- Approval is granted only if the current screen exposes exactly one matching sensitive control of that kind. If zero or multiple matching controls are visible, the grant is not created; this is fail-closed and may require the user to complete the action manually.
+- Coordinate taps derive the descriptor from the smallest observed element under the requested point. Element taps derive it from the selected element and clickable ancestor.
+- Added a unit regression asserting that a second control of the same kind on an otherwise unchanged screen cannot reuse approval.
+- Custom swipe/long-press gesture consent remains screen-bound and one-shot, but is not yet bound to an exact gesture path. Treat that as an open hardening item.
+- PR #5 CI Run #266 failed at unit tests: 306 tests, 106 failures. The downloaded test report identifies the common cause as Robolectric failing to fetch `org.robolectric:android-all-instrumented:15-robolectric-12650502-i7` because Maven Central returned HTTP 429. This is an infrastructure/dependency-fetch failure, not evidence that all 106 application assertions independently regressed.
+- Updated the Robolectric runtime artifact repository to Google's Maven Central mirror: `https://maven-central.storage-download.googleapis.com/maven2`. This mitigation is pending a fresh CI run; do not mark the failure resolved until the rerun passes.
+- Latest PR #3 source changes are not yet verified by a fresh CI run. Do not merge PR #3 or #5 until the new target-binding tests and full CI pass.
