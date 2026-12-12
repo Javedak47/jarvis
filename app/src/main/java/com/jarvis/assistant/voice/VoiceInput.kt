@@ -61,6 +61,9 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
     /** Set by [release]; a model load still in progress must not bring the microphone back. */
     @Volatile private var released = false
     private var thread: Thread? = null
+    private val loadLock = Any()
+    private var loading = false
+    private val loadCallbacks = mutableListOf<(String?) -> Unit>()
 
     /** Bumped by every start() and stop(), so a microphone thread that is still winding down can never run beside a new one. */
     @Volatile private var generation = 0
@@ -158,7 +161,15 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
 
     /** Loads whichever models are installed. Calls [ready] on the main thread with an error message or null. */
     fun load(ready: (error: String?) -> Unit) {
-        if (released) return
+        synchronized(loadLock) {
+            if (released) {
+                main.post { ready("Voice input has been released.") }
+                return
+            }
+            loadCallbacks += ready
+            if (loading) return
+            loading = true
+        }
         Thread {
             val errors = mutableListOf<String>()
             if (spotter == null && WakeModel.isInstalled(context)) {
@@ -220,9 +231,16 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
                 // Turned off while loading: free what was just loaded and stay quiet.
                 spotter?.release(); spotter = null
                 recognizer?.release(); recognizer = null
-                return@Thread
             }
-            main.post { if (!released) ready(errors.firstOrNull()) }
+            val callbacks = synchronized(loadLock) {
+                loading = false
+                loadCallbacks.toList().also { loadCallbacks.clear() }
+            }
+            main.post {
+                callbacks.forEach { callback ->
+                    callback(if (released) "Voice input has been released." else errors.firstOrNull())
+                }
+            }
         }.start()
     }
 
@@ -316,7 +334,12 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
             val exit = runMic(gen, detectSilence = blocked <= MAX_BLOCKED_RESTARTS)
             if (!alive(gen)) return
             when (exit) {
-                MicExit.NO_PERMISSION -> { running = false; return }
+                MicExit.NO_PERMISSION -> {
+                    running = false
+                    micProblemReported = true
+                    main.post { onMicProblem?.invoke("no_permission", 0) }
+                    return
+                }
                 MicExit.STOPPED -> return
                 MicExit.RESTART -> Unit // switching microphone mode on purpose: reopen at once, not a failure
                 MicExit.FAILED, MicExit.BLOCKED -> {

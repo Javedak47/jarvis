@@ -167,7 +167,7 @@ class GgufDownloader(
             first.setRequestProperty("User-Agent", "JarvisAssistant")
             first.responseCode
             size = first.getHeaderField("X-Linked-Size")?.toLongOrNull()
-            sha = first.getHeaderField("X-Linked-ETag")?.trim('"', ' ')?.takeIf { it.length == 64 }
+            sha = first.getHeaderField("X-Linked-ETag")?.trim('"', ' ')?.takeIf { it.matches(Regex("[0-9a-fA-F]{64}")) }
         } finally {
             first.disconnect()
         }
@@ -176,7 +176,7 @@ class GgufDownloader(
             try {
                 if (c.responseCode !in 200..299) throw IOException("The server answered ${c.responseCode}")
                 size = c.getHeaderField("Content-Length")?.toLongOrNull()
-                if (sha == null) sha = c.getHeaderField("X-Linked-ETag")?.trim('"', ' ')?.takeIf { it.length == 64 }
+                if (sha == null) sha = c.getHeaderField("X-Linked-ETag")?.trim('"', ' ')?.takeIf { it.matches(Regex("[0-9a-fA-F]{64}")) }
             } finally {
                 c.disconnect()
             }
