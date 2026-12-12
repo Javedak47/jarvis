@@ -5,7 +5,7 @@ Audit date: 2026-12-12
 Branch reviewed: `jarvis/android-keystore-instrumentation`  
 Reviewed source: PR #3 branch (current audit refresh)  
 Target device: Android 14 / MT2111  
-Status: **P3 source audit refreshed on PR #3 at head 28383d4. CI run #209 passed Debug APK, 306 JVM/Robolectric tests (0 failures) and lint (39 warnings); API 34 x86_64 instrumentation was still running at the audit checkpoint. A further P3 hardening commit is being prepared and must pass a fresh CI run. MT2111 acceptance remains open.**
+Status: **Historical audit details below are retained for traceability. Latest verified code checkpoint is PR #3 head 2efdee8 (CI Run #265): Debug APK, unit tests, lint and API 34 x86_64 instrumentation all passed. MT2111 device acceptance remains open. PR #5 voice follow-up is separate and its newer Run #266 was still in progress at the latest check; do not merge it as-is because it is based on an older PR #3 ancestor.**
 
 ## Evidence rules
 
@@ -145,3 +145,12 @@ A release candidate requires:
 - Verify release workflow behavior with a controlled tag/release test; Run #209 did not execute .github/workflows/release.yml, and its native runtime build used a cache hit.
 - Complete MT2111 Android 14 tests for Keystore persistence, Offline no-cloud routing, Accessibility/WhatsApp exact-recipient confirmation, screen changes after consent, custom gestures, GGUF resume/replacement and process recovery.
 - Do not mark P3 complete until all applicable automated checks and device acceptance evidence are recorded.
+
+
+## Latest verification addendum — 2026-12-12
+
+- PR #3 code head `2efdee86839f7fb4a85f90552d0c444bc0a765f0`: CI Run #265 passed the build job and Android instrumentation job. This includes Debug APK assembly, JVM unit tests, lint, verified artifact/report upload, and Android API 34 x86_64 Keystore instrumentation.
+- The successful CI run does not validate the MT2111 handset. The device checklist above remains open, especially Hindi offline ASR pack availability, Hindi/English TTS, wake-word accuracy, microphone lifecycle, Accessibility, WhatsApp recipient/content confirmation, Offline no-cloud routing and local-model performance.
+- PR #5 has a separate follow-up head `a9065499d65840ad2e4c8a0a414b52a8b4001a8a` containing a VoiceInput model-publication/release race fix. CI Run #266 was still running at the last check; no pass is claimed for that head.
+- PR #5 is not ready to merge: its base is the older common ancestor `44f2fe2274b280aeb1f4a28deec5fde93bc29999`, 31 commits behind the current PR #3 branch. Integrate by carefully rebasing/porting its changes onto the current PR #3 source, then rerun all checks.
+- Neither PR #3 nor PR #5 has been merged. No physical-device acceptance or release certification is claimed.
