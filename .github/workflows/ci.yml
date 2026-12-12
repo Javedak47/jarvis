@@ -125,8 +125,12 @@ jobs:
           path: app/src/main/jniLibs/*/libllama_server.so
           key: llama-server-three-abis-${{ env.LLAMA_CPP_REF }}-${{ hashFiles('scripts/build-llama-android.sh') }}
 
-      - name: Run Android instrumentation tests on API 35 emulator
+      - name: Run Android instrumentation tests on API 34 emulator
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          # The hosted Linux runner has no KVM. Newer Android Emulator builds
+          # require this opt-in before they will start with software CPU emulation.
+          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 34
           target: google_apis
@@ -134,7 +138,7 @@ jobs:
           profile: pixel_2
           force-avd-creation: true
           disable-linux-hw-accel: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back none -camera-front none
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back none -camera-front none -no-metrics
           emulator-boot-timeout: 900
           disable-animations: true
           script: ./gradlew connectedDebugAndroidTest
