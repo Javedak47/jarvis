@@ -38,6 +38,21 @@ class SensitiveActionsTest {
         assertEquals(null, SensitiveActions.kindForQuestion("Should I not send this?"))
     }
 
+    @Test fun approvalMustMatchTheLiveActionKind() {
+        assertTrue(SensitiveActions.confirmationMatches(SensitiveActions.ActionKind.SEND, SensitiveActions.ActionKind.SEND, true))
+        assertFalse(SensitiveActions.confirmationMatches(SensitiveActions.ActionKind.DELETE, SensitiveActions.ActionKind.SEND, true))
+        assertFalse(SensitiveActions.confirmationMatches(SensitiveActions.ActionKind.SEND, null, false))
+        assertFalse(SensitiveActions.confirmationMatches(SensitiveActions.ActionKind.UNKNOWN, null, true))
+        assertTrue(SensitiveActions.confirmationMatches(null, null, false))
+    }
+
+    @Test fun scrollFallbackNeverSynthesizesHorizontalGestures() {
+        assertTrue(SensitiveActions.canFallbackScroll("up"))
+        assertTrue(SensitiveActions.canFallbackScroll("down"))
+        assertFalse(SensitiveActions.canFallbackScroll("left"))
+        assertFalse(SensitiveActions.canFallbackScroll("right"))
+    }
+
     @Test fun onlyAClearYesConfirms() {
         for (a in listOf("yes", "Yeah go ahead", "ok send it", "haan", "theek hai", "हाँ", "हां कर दो")) assertTrue(a, SensitiveActions.isYes(a))
         for (a in listOf(null, "", "no", "no don't send it", "yes no wait", "maybe", "nahi", "नहीं", "hmm let me think")) assertFalse(a.toString(), SensitiveActions.isYes(a))
