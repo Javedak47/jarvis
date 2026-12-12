@@ -148,25 +148,7 @@ jobs:
             # Build both APKs before the final emulator health check. The emulator's
             # package/activity services have previously disappeared during Gradle packaging.
             ./gradlew assembleDebug assembleDebugAndroidTest
-            attempt=0
-            while [ "$attempt" -lt 60 ]; do
-              attempt=$((attempt + 1))
-              booted="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')"
-              package_service="$(adb shell service check package 2>&1 || true)"
-              activity_service="$(adb shell service check activity 2>&1 || true)"
-              if [ "$booted" = "1" ] && echo "$package_service" | grep -q "found" && echo "$activity_service" | grep -q "found"; then
-                echo "Android boot, PackageManager, and ActivityManager are ready."
-                break
-              fi
-              if [ "$attempt" -eq 60 ]; then
-                echo "Android system services did not remain ready."
-                echo "$package_service"
-                echo "$activity_service"
-                adb logcat -d -t 500 || true
-                exit 1
-              fi
-              sleep 5
-            done
+            bash -c 'attempt=0; while [ "$attempt" -lt 60 ]; do attempt=$((attempt + 1)); booted="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\\r")"; package_service="$(adb shell service check package 2>&1 || true)"; activity_service="$(adb shell service check activity 2>&1 || true)"; if [ "$booted" = "1" ] && echo "$package_service" | grep -q "found" && echo "$activity_service" | grep -q "found"; then echo "Android boot, PackageManager, and ActivityManager are ready."; exit 0; fi; if [ "$attempt" -eq 60 ]; then echo "Android system services did not remain ready."; echo "$package_service"; echo "$activity_service"; adb logcat -d -t 500 || true; exit 1; fi; sleep 5; done'
             # APKs are already assembled; avoid rebuilding while installing on the emulator.
             ./gradlew connectedDebugAndroidTest -x assembleDebug -x assembleDebugAndroidTest
 
