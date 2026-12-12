@@ -61,6 +61,9 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
     /** Set by [release]; a model load still in progress must not bring the microphone back. */
     @Volatile private var released = false
     private var thread: Thread? = null
+    private val loadLock = Any()
+    private var loading = false
+    private val loadCallbacks = mutableListOf<(String?) -> Unit>()
 
     /** Bumped by every start() and stop(), so a microphone thread that is still winding down can never run beside a new one. */
     @Volatile private var generation = 0
@@ -158,14 +161,22 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
 
     /** Loads whichever models are installed. Calls [ready] on the main thread with an error message or null. */
     fun load(ready: (error: String?) -> Unit) {
-        if (released) return
+        synchronized(loadLock) {
+            if (released) return
+            loadCallbacks += ready
+            if (loading) return
+            loading = true
+        }
         Thread {
             val errors = mutableListOf<String>()
+            // Keep newly created native objects local until publication is serialized with release().
+            var loadedSpotter: KeywordSpotter? = null
+            var loadedRecognizer: OnlineRecognizer? = null
             if (spotter == null && WakeModel.isInstalled(context)) {
                 try {
                     val dir = WakeModel.dir(context)
                     File(dir, "jarvis_keywords.txt").writeText(WakeModel.KEYWORDS)
-                    spotter = KeywordSpotter(
+                    loadedSpotter = KeywordSpotter(
                         config = KeywordSpotterConfig(
                             featConfig = FeatureConfig(sampleRate = SAMPLE_RATE, featureDim = 80),
                             modelConfig = OnlineModelConfig(
@@ -190,7 +201,7 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
             if (recognizer == null && SpeechModel.isInstalled(context)) {
                 try {
                     val dir = SpeechModel.dir(context)
-                    recognizer = OnlineRecognizer(
+                    loadedRecognizer = OnlineRecognizer(
                         config = OnlineRecognizerConfig(
                             featConfig = FeatureConfig(sampleRate = SAMPLE_RATE, featureDim = 80),
                             modelConfig = OnlineModelConfig(
@@ -216,13 +227,22 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
                     errors += "Offline speech recognition couldn't start; using Google's instead."
                 }
             }
-            if (released) {
-                // Turned off while loading: free what was just loaded and stay quiet.
-                spotter?.release(); spotter = null
-                recognizer?.release(); recognizer = null
-                return@Thread
+            val callbacks = synchronized(loadLock) {
+                if (released) {
+                    loadedSpotter?.release()
+                    loadedRecognizer?.release()
+                } else {
+                    if (spotter == null) spotter = loadedSpotter else loadedSpotter?.release()
+                    if (recognizer == null) recognizer = loadedRecognizer else loadedRecognizer?.release()
+                }
+                loading = false
+                loadCallbacks.toList().also { loadCallbacks.clear() }
             }
-            main.post { if (!released) ready(errors.firstOrNull()) }
+            main.post {
+                synchronized(loadLock) {
+                    if (!released) callbacks.forEach { callback -> callback(errors.firstOrNull()) }
+                }
+            }
         }.start()
     }
 
@@ -243,7 +263,10 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
     }
 
     fun release() {
-        released = true
+        synchronized(loadLock) {
+            released = true
+            loadCallbacks.clear()
+        }
         stop()
         cancelCommand()
         spotter?.release(); spotter = null
