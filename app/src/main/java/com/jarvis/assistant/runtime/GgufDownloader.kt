@@ -40,10 +40,24 @@ class GgufDownloader(
     private val part = File(dest.path + ".part")
     private val marker = File(dest.path + ".ok")
 
-    /** True when [dest] was fully downloaded and verified earlier (and nothing has changed it since). */
-    fun isComplete(): Boolean =
-        dest.isFile && marker.isFile && marker.readText().trim() == "${dest.length()}" &&
-            (expectedSize == null || dest.length() == expectedSize) && hasGgufHeader(dest)
+    /**
+     * A size/header check alone cannot detect a same-length file replacement. Versioned markers
+     * therefore retain the SHA-256 computed after the original download and re-hash the file
+     * before treating it as already present. Legacy size-only markers are deliberately invalidated.
+     */
+    fun isComplete(): Boolean = try {
+        if (!dest.isFile || !marker.isFile || !hasGgufHeader(dest)) return false
+        val fields = marker.readText().trim().split(':')
+        if (fields.size != 3 || fields[0] != "v2") return false
+        val size = fields[1].toLongOrNull() ?: return false
+        val recordedSha = fields[2].lowercase()
+        if (size != dest.length() || (expectedSize != null && size != expectedSize)) return false
+        if (!recordedSha.matches(Regex("[0-9a-f]{64}"))) return false
+        if (expectedSha256 != null && !recordedSha.equals(expectedSha256, ignoreCase = true)) return false
+        sha256Of(dest).equals(recordedSha, ignoreCase = true)
+    } catch (_: Exception) {
+        false
+    }
 
     fun download(onProgress: (done: Long, total: Long) -> Unit = { _, _ -> }, onPhase: (String) -> Unit = {}): Result {
         cancelled = false
@@ -95,7 +109,17 @@ class GgufDownloader(
         }
         if (dest.exists() && !dest.delete()) return Result.Failed("Could not replace the old model file.", false)
         if (!part.renameTo(dest)) return Result.Failed("Could not save the model file.", false)
-        marker.writeText("${dest.length()}")
+        val verifiedSha = sha256Of(dest)
+        val markerTemp = File(marker.path + ".tmp")
+        markerTemp.writeText("v2:${dest.length()}:$verifiedSha")
+        if (marker.exists() && !marker.delete()) {
+            markerTemp.delete()
+            return Result.Failed("Could not update the model verification marker.", false)
+        }
+        if (!markerTemp.renameTo(marker)) {
+            markerTemp.delete()
+            return Result.Failed("Could not save the model verification marker.", false)
+        }
         return Result.Ok(dest, alreadyPresent = false)
     }
 
