@@ -185,3 +185,16 @@ A release candidate requires:
 - No dedicated physical-device or voice lifecycle instrumentation proof has been added for these latest changes. CI on the exact head must pass, followed by MT2111 Android 14 acceptance.
 - PR #3 contains 89 commits and 29 changed files at this checkpoint. PR #5 remains a divergent draft follow-up; do not merge it or merge PR #3 without the owner's explicit approval.
 - Remaining product gaps are unchanged: bundled offline Hindi ASR is not present (Android Hindi offline pack is required), first-party in-app web retrieval/citations are absent, scheduled routines are absent, and MT2111 hardware acceptance remains outstanding.
+
+
+## Verification addendum — 2026-12-12 (PR #3 head 8b190655)
+
+- GitHub Actions Run #335 (ID 48973577994) completed successfully on the exact PR #3 head `8b190655b316cb11e7be89ece042ae8b3c01ac14`.
+- Build job passed: Debug APK assembly, APK ABI verification, JVM unit tests, lint, and verified APK/report artifact uploads.
+- Android instrumentation job passed on API 34 x86_64 emulator. The log reports 4 tests completed, 0 skipped, 0 failed. These are Keystore/credential encryption, legacy migration, and corrupt-credential handling tests; they do not exercise microphone hardware or VoiceInput lifecycle.
+- The CI emulator readiness script correction is therefore verified by a successful complete run; previous transient emulator-offline and multiline-shell failures did not recur in Run #335.
+- PR #3 remains open and unmerged, head `8b190655b316cb11e7be89ece042ae8b3c01ac14`, 95 commits and 29 changed files; GitHub reports mergeable=true.
+- VoiceInput source now declares `released` volatile and uses a lifecycle lock for microphone worker ownership. There is still no dedicated VoiceInput lifecycle test in the PR's changed-file list. Add focused concurrency/lifecycle coverage where practical; do not treat source inspection as runtime proof.
+- PR #5 remains an open Draft, non-mergeable follow-up based on the PR #3 branch; do not merge it as-is.
+- Still required before release: MT2111 Android 14 device acceptance (Hindi/English speech and TTS, wake word, microphone start/stop/restart, offline no-cloud routing, Accessibility/WhatsApp exact-recipient confirmation, local-model performance, background/process-death recovery), plus review of remaining product gaps documented above.
+- Neither PR #3 nor PR #5 was merged. No release readiness or physical-device acceptance is claimed.
