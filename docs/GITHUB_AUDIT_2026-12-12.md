@@ -110,3 +110,14 @@ The following changes are on the current P3 audit branch. The latest head at thi
 **Important residual limitation:** consent is now bound to a full live screen fingerprint and action kind, but it is not yet bound to a canonical selected target descriptor (for example, a specific recipient/message send-button ID or exact gesture path). A same-screen alternate target could still be selected after approval. This remains an open P1 item and must be closed before claiming the sensitive-action boundary is complete. Device validation on the MT2111 Android 14 phone also remains outstanding.
 
 Runs #252 and #253 failed at the Kotlin test compile stage because the initial test used `addCapability` directly on `NetworkCapabilities`; that was corrected using `NetworkCapabilities.Builder`. Those runs are historical failures, not passing evidence. Runs #254–#257 were cancelled by subsequent branch updates. Do not count cancelled runs as passing.
+
+
+## 10. Verified CI checkpoint — 2026-12-12 (refresh)
+
+- Reviewed code head: `2efdee86839f7fb4a85f90552d0c444bc0a765f0` on `jarvis/android-keystore-instrumentation`.
+- CI Run #265 (`48959222611`), push and pull-request verification for that exact head: **build job passed** and **android-instrumentation job passed**. The job steps confirm Debug APK build, unit tests, lint, artifact/report upload, and Android API 34 x86_64 Keystore instrumentation all completed successfully.
+- The connectivity unit test was changed to exercise the pure validated-network predicate without relying on `NetworkCapabilities.Builder`, resolving the prior test compilation issue.
+- This is repository CI/emulator evidence only. It does not constitute MT2111 device acceptance, native model performance validation, Hindi offline speech validation, or full Accessibility/WhatsApp end-to-end validation.
+- PR #5 follow-up: code head `a9065499d65840ad2e4c8a0a414b52a8b4001a8a` adds a further VoiceInput native-model release-race fix. CI Run #266 (`48961702354`) was in progress at the time of this refresh; its result is not yet counted. The earlier Run #262 instrumentation job was cancelled when a newer commit superseded it.
+- PR #5 still diverges from the current PR #3 branch: it is based on common ancestor `44f2fe2274b280aeb1f4a28deec5fde93bc29999`, while current PR #3 is 31 commits ahead of the PR #5 base. The follow-up must be rebased/ported and revalidated before integration; do not merge it as-is.
+- PR #3 and PR #5 remain open/unmerged. MT2111 device acceptance remains pending.
