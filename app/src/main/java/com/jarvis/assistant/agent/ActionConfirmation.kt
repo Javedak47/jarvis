@@ -13,7 +13,14 @@ internal class ActionConfirmation {
     @Synchronized
     fun grant(question: String, answer: String?, screenFingerprint: String, targetDescriptor: String?) {
         val kind = SensitiveActions.kindForQuestion(question)
-        pending = if (kind != null && SensitiveActions.isYes(answer) && screenFingerprint.isNotEmpty() && !targetDescriptor.isNullOrBlank()) {
+        // Gesture approvals are deliberately denied until the confirmation flow can bind the
+        // user's yes to the exact gesture type, target/coordinates, direction and duration.
+        // A generic "gesture" token is not a safe target: it can authorize a different action
+        // on the same screen (for example, a swipe after asking about a long-press).
+        pending = if (kind != null && kind != SensitiveActions.ActionKind.GESTURE &&
+            SensitiveActions.isYes(answer) && screenFingerprint.isNotEmpty() &&
+            !targetDescriptor.isNullOrBlank()
+        ) {
             Grant(kind, screenFingerprint, targetDescriptor)
         } else null
     }
