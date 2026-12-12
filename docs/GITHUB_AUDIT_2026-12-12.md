@@ -133,3 +133,12 @@ Runs #252 and #253 failed at the Kotlin test compile stage because the initial t
 - PR #5 CI Run #266 failed at unit tests: 306 tests, 106 failures. The downloaded test report identifies the common cause as Robolectric failing to fetch `org.robolectric:android-all-instrumented:15-robolectric-12650502-i7` because Maven Central returned HTTP 429. This is an infrastructure/dependency-fetch failure, not evidence that all 106 application assertions independently regressed.
 - Updated the Robolectric runtime artifact repository to Google's Maven Central mirror: `https://maven-central.storage-download.googleapis.com/maven2`. This mitigation is pending a fresh CI run; do not mark the failure resolved until the rerun passes.
 - Latest PR #3 source changes are not yet verified by a fresh CI run. Do not merge PR #3 or #5 until the new target-binding tests and full CI pass.
+
+
+## 12. Latest queued verification — 2026-12-12
+
+- PR #3 latest head: `0162fd35c651f430255cffc5b75c5c11ab2969fb`. CI Run #299 (`48962268560`) is in progress. It includes the exact-control approval changes, new regression tests, and the Google Maven Central mirror setting.
+- PR #5 latest head: `abaca1f9a111b921cc7a083a192ea6f30d945a1b`. CI Run #295 (`48962215609`) is in progress and includes the same Robolectric mirror mitigation. The prior Run #266 failure was specifically HTTP 429 while fetching Robolectric's Android 15 instrumented framework artifact.
+- PR #3 currently reports mergeable=true against master, but remains open/unmerged pending Run #299 and security review.
+- PR #5 currently reports mergeable=false and remains based on the old PR #3 ancestor. It is 9 commits ahead and 49 commits behind the current PR #3 branch; no merge or automatic conflict resolution attempted.
+- The exact-control binding is implemented for element and coordinate taps. Gesture approvals are still one-shot/screen-bound, not exact-path-bound. MT2111 hardware acceptance remains pending.
