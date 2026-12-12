@@ -5,25 +5,27 @@ internal class ActionConfirmation {
     private data class Grant(
         val kind: SensitiveActions.ActionKind,
         val screenFingerprint: String,
+        val targetDescriptor: String,
     )
 
     private var pending: Grant? = null
 
     @Synchronized
-    fun grant(question: String, answer: String?, screenFingerprint: String) {
+    fun grant(question: String, answer: String?, screenFingerprint: String, targetDescriptor: String?) {
         val kind = SensitiveActions.kindForQuestion(question)
-        pending = if (kind != null && SensitiveActions.isYes(answer) && screenFingerprint.isNotEmpty()) {
-            Grant(kind, screenFingerprint)
+        pending = if (kind != null && SensitiveActions.isYes(answer) && screenFingerprint.isNotEmpty() && !targetDescriptor.isNullOrBlank()) {
+            Grant(kind, screenFingerprint, targetDescriptor)
         } else null
     }
 
     /** Always consumes the grant, including on mismatch, so it can never authorize a second action. */
     @Synchronized
-    fun consume(kind: SensitiveActions.ActionKind, currentFingerprint: String): Boolean {
+    fun consume(kind: SensitiveActions.ActionKind, currentFingerprint: String, currentTargetDescriptor: String?): Boolean {
         val grant = pending
         pending = null
         return grant != null && grant.kind == kind && grant.screenFingerprint == currentFingerprint &&
-            currentFingerprint.isNotEmpty()
+            currentFingerprint.isNotEmpty() && grant.targetDescriptor == currentTargetDescriptor &&
+            !currentTargetDescriptor.isNullOrBlank()
     }
 
     @Synchronized
