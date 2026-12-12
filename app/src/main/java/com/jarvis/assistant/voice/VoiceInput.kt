@@ -241,8 +241,10 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
                 loadCallbacks.toList().also { loadCallbacks.clear() }
             }
             main.post {
-                synchronized(loadLock) {
-                    if (!released) callbacks.forEach { callback -> callback(errors.firstOrNull()) }
+                val shouldNotify = synchronized(loadLock) { !released }
+                if (shouldNotify) callbacks.forEach { callback ->
+                    runCatching { callback(errors.firstOrNull()) }
+                        .onFailure { Log.e(TAG, "voice model load callback failed", it) }
                 }
             }
         }.start()
