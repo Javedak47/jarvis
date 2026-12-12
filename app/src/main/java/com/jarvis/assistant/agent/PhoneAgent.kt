@@ -261,7 +261,7 @@ class PhoneAgent(
                 "swipe" -> {
                     val approvalFingerprint = a11y.screenFingerprint()
                     val confirmed = !settings.confirmSensitive ||
-                        confirmation.consume(SensitiveActions.ActionKind.GESTURE, approvalFingerprint)
+                        confirmation.consume(SensitiveActions.ActionKind.GESTURE, approvalFingerprint, "gesture")
                     if (!confirmed) {
                         settleMs = 0
                         "Blocked: custom swipes require a fresh yes. Use scroll for ordinary scrolling, or ask_user immediately before this gesture."
