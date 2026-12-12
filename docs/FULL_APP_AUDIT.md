@@ -164,3 +164,12 @@ A release candidate requires:
 - CI Run #266 on PR #5 built the Debug APK but failed unit tests: 106/306 failed because Robolectric could not download `android-all-instrumented:15-robolectric-12650502-i7`; Maven Central responded HTTP 429. The test artifact confirms the failure is a Robolectric runtime artifact fetch failure.
 - Both PR #3 and PR #5 build configurations were changed to use Google's Maven Central mirror for Robolectric runtime downloads. These latest changes have not yet received a fresh CI run; the mitigation is pending verification.
 - PR #3 and PR #5 remain open and unmerged. Do not claim CI green for the latest commits. MT2111 Android 14 physical-device acceptance remains pending.
+
+
+## Current CI state — 2026-12-12 (latest)
+
+- PR #3 head `0162fd35c651f430255cffc5b75c5c11ab2969fb`, CI Run #299: in progress. It contains exact-control consent binding and the Robolectric mirror configuration.
+- PR #5 head `abaca1f9a111b921cc7a083a192ea6f30d945a1b`, CI Run #295: in progress. It contains the voice lifecycle fixes and the Robolectric mirror configuration.
+- Previous PR #5 Run #266 failed 106 of 306 tests because Robolectric could not fetch its Android 15 instrumented framework artifact; Maven Central returned HTTP 429. Google's Maven Central mirror is the mitigation, not yet verified by the new runs.
+- PR #3 reports mergeable against master but is not merged. PR #5 reports non-mergeable against its base; it is 49 commits behind current PR #3 and must be integrated carefully.
+- Sensitive tap approvals now require the same screen fingerprint and exact UI-control descriptor. Gesture consent remains screen-bound rather than exact-path-bound. No physical MT2111 acceptance is claimed.
