@@ -198,3 +198,14 @@ A release candidate requires:
 - PR #5 remains an open Draft, non-mergeable follow-up based on the PR #3 branch; do not merge it as-is.
 - Still required before release: MT2111 Android 14 device acceptance (Hindi/English speech and TTS, wake word, microphone start/stop/restart, offline no-cloud routing, Accessibility/WhatsApp exact-recipient confirmation, local-model performance, background/process-death recovery), plus review of remaining product gaps documented above.
 - Neither PR #3 nor PR #5 was merged. No release readiness or physical-device acceptance is claimed.
+
+
+## Verification addendum — 2026-12-12 (PR #3 head 9808cb86)
+
+- Exact source head: `9808cb86cb6111436e3df408c00db887b626f482`. PR #3 remains open and unmerged; GitHub currently reports mergeable=true. No merge was performed.
+- Pull-request CI Run #343 (ID `48983254517`) passed on this exact head. Build job passed Debug APK assembly, ABI verification, JVM unit tests, lint and artifact uploads. Android API 34 x86_64 instrumentation passed; the log reports 4/4 tests completed, 0 skipped, 0 failed.
+- The new `VoiceInputLifecycleTest` adds two JVM/Robolectric tests for (1) preventing a second microphone worker after a timed-out stop and preventing restart after release, and (2) allowing restart after a normally stopped worker. These are covered by the passing JVM unit-test job; they do not exercise a physical microphone or device audio stack.
+- Push CI Run #342 (ID `48983247850`) failed only in the instrumentation task while resolving Kotlin stdlib from Maven Central: HTTP 429 Too Many Requests. The emulator had booted and APK assembly succeeded. The independent PR Run #343 on the same commit passed the complete instrumentation job, so Run #342 is recorded as a transient dependency-rate-limit failure, not a source/test failure.
+- The passing emulator instrumentation currently covers the four Keystore/credential tests. VoiceInput lifecycle coverage is JVM/Robolectric, not Android instrumentation.
+- PR #3 now has 99 commits and 30 changed files. PR #5 remains a separate open Draft follow-up and must not be merged as-is. Do not merge PR #3 without explicit owner approval.
+- Remaining acceptance gaps: physical MT2111 Android 14 microphone/wake-word behavior, Hindi/English speech and TTS, local-model performance, Accessibility/WhatsApp confirmation, offline no-cloud routing, and background/process-death recovery. No release-readiness claim is made.
