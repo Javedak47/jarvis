@@ -175,7 +175,12 @@ class JarvisAccessibilityService : AccessibilityService() {
         canAct: () -> Boolean,
         confirmed: Boolean = false,
         approvedKind: SensitiveActions.ActionKind? = null,
+        expectedScreenFingerprint: String? = null,
     ): String {
+        if (confirmed && expectedScreenFingerprint != null) {
+            readScreen()
+            if (screenFingerprint() != expectedScreenFingerprint) return SensitiveActions.MANUAL
+        }
         val node = element(id)
         val label = node.text?.toString()?.ifBlank { null } ?: node.contentDescription?.toString().orEmpty()
         val currentKind = SensitiveActions.kindForLabel(label)
@@ -211,14 +216,25 @@ class JarvisAccessibilityService : AccessibilityService() {
         y: Float,
         confirmed: Boolean = false,
         approvedKind: SensitiveActions.ActionKind? = null,
+        expectedScreenFingerprint: String? = null,
     ): String {
         readScreen()
+        if (confirmed && expectedScreenFingerprint != null && screenFingerprint() != expectedScreenFingerprint)
+            return SensitiveActions.MANUAL
         val currentKind = SensitiveActions.kindForLabel(labelAt(x, y))
         if (!SensitiveActions.confirmationMatches(currentKind, approvedKind, confirmed)) return SensitiveActions.MANUAL
         return if (tapAt(x, y)) "Tapped point." else "Tap failed."
     }
 
-    fun longPress(id: Int, confirmed: Boolean = false): String {
+    fun longPress(
+        id: Int,
+        confirmed: Boolean = false,
+        expectedScreenFingerprint: String? = null,
+    ): String {
+        if (confirmed && expectedScreenFingerprint != null) {
+            readScreen()
+            if (screenFingerprint() != expectedScreenFingerprint) return SensitiveActions.MANUAL
+        }
         val node = element(id)
         if (!confirmed) return SensitiveActions.MANUAL
         var target: AccessibilityNodeInfo? = node
@@ -236,8 +252,13 @@ class JarvisAccessibilityService : AccessibilityService() {
         y2: Float,
         durationMs: Long,
         confirmed: Boolean = false,
+        expectedScreenFingerprint: String? = null,
     ): Boolean {
         if (!confirmed) return false
+        if (expectedScreenFingerprint != null) {
+            readScreen()
+            if (screenFingerprint() != expectedScreenFingerprint) return false
+        }
         return dispatchSwipe(x1, y1, x2, y2, durationMs)
     }
 
