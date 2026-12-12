@@ -6,7 +6,9 @@ import org.junit.Test
 
 class SensitiveActionsTest {
     @Test fun sendingCallingAndPayingNeedConfirmation() {
-        for (label in listOf("Send", "send message", "Call", "Dial", "Post", "Reply", "Pay now", "Place order", "Delete", "  Send  ", "संदेश भेजें", "भेजें", "कॉल करें", "भुगतान करें", "पैसे भेजें", "हटाएँ", "मिटाएं", "पोस्ट करें")) {
+        for (label in listOf("Send", "send message", "Call", "Dial", "Post", "Reply", "Pay now", "Place order", "Delete", "  Send  ",
+            "WhatsApp: Send message", "Button: Call", "Instagram: Share", "Continue: Delete item",
+            "संदेश भेजें", "भेजें", "कॉल करें", "भुगतान करें", "पैसे भेजें", "हटाएँ", "मिटाएं", "पोस्ट करें")) {
             assertTrue(label, SensitiveActions.needsConfirmation(label))
         }
     }
