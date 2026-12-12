@@ -209,7 +209,7 @@ class PhoneAgent(
                     val kind = SensitiveActions.kindForLabel(label)
                     val approvalFingerprint = a11y.screenFingerprint()
                     val confirmed = if (settings.confirmSensitive && kind != null) {
-                        confirmation.consume(kind, approvalFingerprint)
+                        confirmation.consume(kind, approvalFingerprint, a11y.targetDescriptor(id))
                     } else {
                         confirmation.invalidate()
                         !settings.confirmSensitive
@@ -243,7 +243,7 @@ class PhoneAgent(
                     val kind = SensitiveActions.kindForLabel(label)
                     val approvalFingerprint = a11y.screenFingerprint()
                     val confirmed = if (settings.confirmSensitive && kind != null) {
-                        confirmation.consume(kind, approvalFingerprint)
+                        confirmation.consume(kind, approvalFingerprint, a11y.targetDescriptorAt(x, y))
                     } else {
                         confirmation.invalidate()
                         !settings.confirmSensitive
@@ -299,7 +299,11 @@ class PhoneAgent(
                     val question = a.getString("question")
                     val screen = a11y.screenFingerprint()
                     val answer = host.ask(question)
-                    if (settings.confirmSensitive) confirmation.grant(question, answer, screen) else confirmation.invalidate()
+                    if (settings.confirmSensitive) {
+                        val kind = SensitiveActions.kindForQuestion(question)
+                        val target = kind?.let(a11y::uniqueSensitiveTargetDescriptor)
+                        confirmation.grant(question, answer, screen, target)
+                    } else confirmation.invalidate()
                     answer?.let { "The user said: \"$it\"" } ?: "The user did not answer."
                 }
                 else -> {
