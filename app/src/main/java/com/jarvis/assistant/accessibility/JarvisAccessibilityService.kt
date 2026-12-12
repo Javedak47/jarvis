@@ -154,8 +154,9 @@ class JarvisAccessibilityService : AccessibilityService() {
     private fun targetDescriptor(node: AccessibilityNodeInfo): String? = runCatching {
         check(node.refresh() && node.isVisibleToUser)
         val selectedLabel = (node.text ?: node.contentDescription)?.toString().orEmpty()
-        var target = node
-        while (target.parent != null && !target.isClickable) target = target.parent
+        var candidate: AccessibilityNodeInfo? = node
+        while (candidate != null && !candidate.isClickable) candidate = candidate.parent
+        val target = candidate ?: node
         val bounds = Rect().also { target.getBoundsInScreen(it) }
         val material = listOf(
             selectedLabel, target.windowId, target.packageName?.toString(), target.className?.toString(),
