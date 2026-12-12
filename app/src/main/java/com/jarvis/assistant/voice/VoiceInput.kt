@@ -162,10 +162,7 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
     /** Loads whichever models are installed. Calls [ready] on the main thread with an error message or null. */
     fun load(ready: (error: String?) -> Unit) {
         synchronized(loadLock) {
-            if (released) {
-                main.post { ready("Voice input has been released.") }
-                return
-            }
+            if (released) return
             loadCallbacks += ready
             if (loading) return
             loading = true
@@ -237,8 +234,10 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
                 loadCallbacks.toList().also { loadCallbacks.clear() }
             }
             main.post {
-                callbacks.forEach { callback ->
-                    callback(if (released) "Voice input has been released." else errors.firstOrNull())
+                synchronized(loadLock) {
+                    // A release may happen after this worker snapshots callbacks but before
+                    // the main-thread delivery. Never revive a stopped service via stale callbacks.
+                    if (!released) callbacks.forEach { callback -> callback(errors.firstOrNull()) }
                 }
             }
         }.start()
@@ -261,7 +260,10 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
     }
 
     fun release() {
-        released = true
+        synchronized(loadLock) {
+            released = true
+            loadCallbacks.clear()
+        }
         stop()
         cancelCommand()
         spotter?.release(); spotter = null
