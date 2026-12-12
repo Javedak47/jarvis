@@ -140,7 +140,6 @@ jobs:
           disable-linux-hw-accel: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back none -camera-front none -no-metrics
           emulator-boot-timeout: 900
-          disable-animations: true
           script: ./gradlew connectedDebugAndroidTest
 
       - name: Upload instrumentation reports
