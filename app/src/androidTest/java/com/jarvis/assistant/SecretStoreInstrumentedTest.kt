@@ -1,6 +1,9 @@
 package com.jarvis.assistant
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
@@ -33,5 +36,33 @@ class SecretStoreInstrumentedTest {
     fun legacyPlaintextCredentialRemainsReadableForMigration() {
         val legacy = "legacy-provider-token"
         assertEquals(legacy, SecretStore().decrypt(legacy))
+    }
+
+    @Test
+    fun settingsReadMigratesLegacyPlaintextProfileToEncryptedPreferences() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefs = context.getSharedPreferences("jarvis", android.content.Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+        val credential = "legacy-provider-token"
+        val profile = JSONObject()
+            .put("id", "migration-test-profile")
+            .put("name", "Groq")
+            .put("provider", "groq")
+            .put("base", "https://api.groq.com/openai/v1")
+            .put("key", credential)
+            .put("model", "llama-3.3-70b-versatile")
+            .put("effort", "medium")
+        prefs.edit().putString("profiles", JSONArray().put(profile).toString()).commit()
+
+        val migrated = Settings(context).profiles()
+        assertEquals(credential, migrated.single().apiKey)
+
+        val storedProfile = JSONArray(prefs.getString("profiles", "[]")).getJSONObject(0)
+        val encrypted = storedProfile.getString("key")
+        assertTrue("Legacy credential must be persisted encrypted", encrypted.startsWith(SecretStore.PREFIX))
+        assertNotEquals(credential, encrypted)
+        assertEquals(credential, Settings(context).profiles().single().apiKey)
+
+        prefs.edit().clear().commit()
     }
 }
