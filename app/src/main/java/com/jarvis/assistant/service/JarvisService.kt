@@ -314,9 +314,13 @@ class JarvisService : Service() {
         // These objects are created before startForeground() is attempted. If Android rejects
         // microphone foreground startup, startFailed is true but all three still need cleanup.
         // VoiceInput.release() and CommandListener.cancel() are safe when nothing was started.
-        voice.release()
-        google.cancel()
-        speaker.shutdown()
+        releaseServiceResources(
+            releaseVoice = { voice.release() },
+            cancelSpeech = { google.cancel() },
+            shutdownSpeaker = { speaker.shutdown() }
+        ) { resource, error ->
+            Log.w(TAG, "Failed to release $resource during service destruction", error)
+        }
         runtime.onStatus = null
         runtime.detach(this)
         history.interruptAll()
