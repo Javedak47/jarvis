@@ -9,7 +9,7 @@ class ActionConfirmationTest {
         val gate = ActionConfirmation()
         gate.grant("May I send this message to Alex?", "yes", "screen-a", "send-button-a")
         assertTrue(gate.consume(SensitiveActions.ActionKind.SEND, "screen-a", "send-button-a"))
-        assertFalse(gate.consume(SensitiveActions.ActionKind.SEND, "screen-a"))
+        assertFalse(gate.consume(SensitiveActions.ActionKind.SEND, "screen-a", "send-button-a"))
     }
 
     @Test fun mismatchedActionOrChangedScreenConsumesApproval() {
@@ -33,7 +33,7 @@ class ActionConfirmationTest {
 
     @Test fun invalidationClearsApprovalAtTaskBoundary() {
         val gate = ActionConfirmation()
-        gate.grant("May I send this message to Alex?", "yes", "screen-a")
+        gate.grant("May I send this message to Alex?", "yes", "screen-a", "send-button-a")
         assertTrue(gate.hasPending())
         gate.invalidate()
         assertFalse(gate.consume(SensitiveActions.ActionKind.SEND, "screen-a"))
