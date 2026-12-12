@@ -170,9 +170,16 @@ class JarvisAccessibilityService : AccessibilityService() {
      * Taps element [id]. A control that sends, calls, pays or deletes is only tapped when [confirmed] (the person said
      * yes in this task, or turned off "Ask before calls and messages"); otherwise the person is asked to tap it themselves.
      */
-    fun tap(id: Int, canAct: () -> Boolean, confirmed: Boolean = false): String {
+    fun tap(
+        id: Int,
+        canAct: () -> Boolean,
+        confirmed: Boolean = false,
+        approvedKind: SensitiveActions.ActionKind? = null,
+    ): String {
         val node = element(id)
         val label = node.text?.toString()?.ifBlank { null } ?: node.contentDescription?.toString().orEmpty()
+        val currentKind = SensitiveActions.kindForLabel(label)
+        if (!SensitiveActions.confirmationMatches(currentKind, approvedKind, confirmed)) return SensitiveActions.MANUAL
         if (!canAct()) return "Task stopped."
         if (node.isEditable) {
             return if (node.performAction(AccessibilityNodeInfo.ACTION_FOCUS) || node.performAction(AccessibilityNodeInfo.ACTION_CLICK))
@@ -292,17 +299,17 @@ class JarvisAccessibilityService : AccessibilityService() {
         val scrollable = readScreen().elements.values.firstOrNull { it.isScrollable }
         val action = if (direction in setOf("down", "right")) AccessibilityNodeInfo.ACTION_SCROLL_FORWARD else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
         if (scrollable?.performAction(action) == true) return "Scrolled $direction."
-        // Some apps (feeds drawn by their own views) only respond to a finger: swipe in the middle of the screen.
+        // Never synthesize horizontal feed swipes as a "scroll": they can archive, delete,
+        // or otherwise mutate an item in third-party apps. Use a real scrollable node only.
+        if (!SensitiveActions.canFallbackScroll(direction)) return "Scroll unavailable: horizontal gestures require explicit confirmation.";
+        // Vertical fallback is retained for custom-drawn feeds when no scrollable node is exposed.
         val m = resources.displayMetrics
         val cx = m.widthPixels / 2f
         val cy = m.heightPixels / 2f
         val dy = m.heightPixels * 0.3f
-        val dx = m.widthPixels * 0.35f
         val ok = when (direction) {
             "down" -> swipe(cx, cy + dy, cx, cy - dy, 350)
-            "up" -> swipe(cx, cy - dy, cx, cy + dy, 350)
-            "right" -> swipe(cx + dx, cy, cx - dx, cy, 350)
-            else -> swipe(cx - dx, cy, cx + dx, cy, 350)
+            else -> swipe(cx, cy - dy, cx, cy + dy, 350)
         }
         return if (ok) "Swiped to scroll $direction." else "Scroll unavailable."
     }
