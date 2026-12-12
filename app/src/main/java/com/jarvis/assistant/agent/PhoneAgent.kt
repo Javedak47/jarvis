@@ -64,6 +64,9 @@ class PhoneAgent(
      * (oldest first), used only to understand references like "her" or "that one".
      */
     fun run(task: String, conversation: List<Pair<String, String>> = emptyList()): AgentResult {
+        // Consent and action history must never leak from a previous task.
+        confirmation.invalidate()
+        actionLog.clear()
         earlier = if (conversation.isEmpty()) "" else
             "Earlier in this conversation (oldest first):\n" +
                 conversation.joinToString("\n") { (asked, replied) -> "- The person asked: \"$asked\". You replied: \"$replied\"" } +
