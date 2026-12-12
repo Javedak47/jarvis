@@ -311,11 +311,12 @@ class JarvisService : Service() {
         activeSession?.cancel()
         activeSession = null
         island { it.hide() }
-        if (!startFailed) {
-            voice.release()
-            google.cancel()
-            speaker.shutdown()
-        }
+        // These objects are created before startForeground() is attempted. If Android rejects
+        // microphone foreground startup, startFailed is true but all three still need cleanup.
+        // VoiceInput.release() and CommandListener.cancel() are safe when nothing was started.
+        voice.release()
+        google.cancel()
+        speaker.shutdown()
         runtime.onStatus = null
         runtime.detach(this)
         history.interruptAll()
