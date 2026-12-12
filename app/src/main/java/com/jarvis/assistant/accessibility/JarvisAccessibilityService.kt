@@ -205,8 +205,18 @@ class JarvisAccessibilityService : AccessibilityService() {
         return (hit.text ?: hit.contentDescription)?.toString().orEmpty()
     }
 
-    /** Taps the screen point (x, y), for things the element list doesn't show (seen in a screenshot). */
-    fun tapPoint(x: Float, y: Float): String = if (tapAt(x, y)) "Tapped point." else "Tap failed."
+    /** Re-read the live screen and verify the current hit target before dispatching a coordinate tap. */
+    fun tapPoint(
+        x: Float,
+        y: Float,
+        confirmed: Boolean = false,
+        approvedKind: SensitiveActions.ActionKind? = null,
+    ): String {
+        readScreen()
+        val currentKind = SensitiveActions.kindForLabel(labelAt(x, y))
+        if (!SensitiveActions.confirmationMatches(currentKind, approvedKind, confirmed)) return SensitiveActions.MANUAL
+        return if (tapAt(x, y)) "Tapped point." else "Tap failed."
+    }
 
     fun longPress(id: Int): String {
         val node = element(id)
