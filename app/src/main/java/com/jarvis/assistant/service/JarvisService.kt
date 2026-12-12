@@ -292,6 +292,7 @@ class JarvisService : Service() {
         when (problem) {
             "ok" -> update("Say \"${settings.wakePromptPhrase}\"")
             "blocked" -> update("Android is blocking the microphone. Open Jarvis once, then try again.")
+            "no_permission" -> update("Microphone permission is off. Allow Microphone access in Android Settings, then reopen Jarvis.")
             else -> update("Microphone busy. Reconnecting…")
         }
     }
