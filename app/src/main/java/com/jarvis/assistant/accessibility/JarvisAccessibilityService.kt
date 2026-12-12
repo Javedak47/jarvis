@@ -218,8 +218,9 @@ class JarvisAccessibilityService : AccessibilityService() {
         return if (tapAt(x, y)) "Tapped point." else "Tap failed."
     }
 
-    fun longPress(id: Int): String {
+    fun longPress(id: Int, confirmed: Boolean = false): String {
         val node = element(id)
+        if (!confirmed) return SensitiveActions.MANUAL
         var target: AccessibilityNodeInfo? = node
         while (target != null && !target.isLongClickable) target = target.parent
         if (target != null && target.performAction(AccessibilityNodeInfo.ACTION_LONG_CLICK)) return "Long-pressed [$id]."
@@ -228,7 +229,19 @@ class JarvisAccessibilityService : AccessibilityService() {
             "Long-pressed [$id]." else "Long press failed."
     }
 
-    fun swipe(x1: Float, y1: Float, x2: Float, y2: Float, durationMs: Long): Boolean =
+    fun swipe(
+        x1: Float,
+        y1: Float,
+        x2: Float,
+        y2: Float,
+        durationMs: Long,
+        confirmed: Boolean = false,
+    ): Boolean {
+        if (!confirmed) return false
+        return dispatchSwipe(x1, y1, x2, y2, durationMs)
+    }
+
+    private fun dispatchSwipe(x1: Float, y1: Float, x2: Float, y2: Float, durationMs: Long): Boolean =
         gesture(Path().apply { moveTo(x1, y1); lineTo(x2, y2) }, durationMs)
 
     private fun gesture(path: Path, durationMs: Long): Boolean {
@@ -318,8 +331,8 @@ class JarvisAccessibilityService : AccessibilityService() {
         val cy = m.heightPixels / 2f
         val dy = m.heightPixels * 0.3f
         val ok = when (direction) {
-            "down" -> swipe(cx, cy + dy, cx, cy - dy, 350)
-            else -> swipe(cx, cy - dy, cx, cy + dy, 350)
+            "down" -> dispatchSwipe(cx, cy + dy, cx, cy - dy, 350)
+            else -> dispatchSwipe(cx, cy - dy, cx, cy + dy, 350)
         }
         return if (ok) "Swiped to scroll $direction." else "Scroll unavailable."
     }
