@@ -56,7 +56,6 @@ class SecretStoreInstrumentedTest {
         val migrated = Settings(context).profiles()
         assertEquals(credential, migrated.single().apiKey)
 
-        val stored = JSONObject(prefs.getString("profiles", "[]")!!).let { it }
         val storedProfile = org.json.JSONArray(prefs.getString("profiles", "[]")).getJSONObject(0)
         val encrypted = storedProfile.getString("key")
         assertTrue("Legacy credential must be persisted encrypted", encrypted.startsWith(SecretStore.PREFIX))
