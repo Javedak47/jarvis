@@ -45,7 +45,8 @@ class GgufDownloader(
      * therefore retain the SHA-256 computed after the original download and re-hash the file
      * before treating it as already present. Legacy size-only markers are deliberately invalidated.
      */
-    fun isComplete(): Boolean = try {
+    fun isComplete(): Boolean {
+        return try {
         if (!dest.isFile || !marker.isFile || !hasGgufHeader(dest)) return false
         val fields = marker.readText().trim().split(':')
         if (fields.size != 3 || fields[0] != "v2") return false
@@ -55,8 +56,9 @@ class GgufDownloader(
         if (!recordedSha.matches(Regex("[0-9a-f]{64}"))) return false
         if (expectedSha256 != null && !recordedSha.equals(expectedSha256, ignoreCase = true)) return false
         sha256Of(dest).equals(recordedSha, ignoreCase = true)
-    } catch (_: Exception) {
-        false
+        } catch (_: Exception) {
+            false
+        }
     }
 
     fun download(onProgress: (done: Long, total: Long) -> Unit = { _, _ -> }, onPhase: (String) -> Unit = {}): Result {
