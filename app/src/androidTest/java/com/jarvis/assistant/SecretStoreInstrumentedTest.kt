@@ -35,6 +35,36 @@ class SecretStoreInstrumentedTest {
     }
 
     @Test
+    fun unreadableEncryptedCredentialsDoNotCrashSettingsOrEraseOtherProfiles() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val preferenceName = "jarvis_p3_corrupt_${UUID.randomUUID()}"
+        val prefs = context.getSharedPreferences(preferenceName, android.content.Context.MODE_PRIVATE)
+        try {
+            val profile = JSONObject()
+                .put("id", "corrupt-test-profile")
+                .put("name", "Groq")
+                .put("provider", "groq")
+                .put("base", "https://api.groq.com/openai/v1")
+                .put("key", SecretStore.PREFIX + "not-valid-base64")
+                .put("model", "llama-3.3-70b-versatile")
+            prefs.edit()
+                .putString("profiles", JSONArray().put(profile).toString())
+                .putString("tts_openai_key", SecretStore.PREFIX + "broken-voice")
+                .putString("runtime_key", SecretStore.PREFIX + "broken-runtime")
+                .commit()
+
+            val settings = Settings(context, preferenceName)
+            assertEquals("", settings.profiles().single().apiKey)
+            assertEquals("", settings.cloudVoice("openai").apiKey)
+            assertEquals("", settings.runtimeApiKey)
+            assertTrue(prefs.getString("profiles", "")!!.contains(SecretStore.PREFIX))
+        } finally {
+            prefs.edit().clear().commit()
+            context.deleteSharedPreferences(preferenceName)
+        }
+    }
+
+    @Test
     fun settingsMigrateLegacyModelProviderVoiceAndRuntimeCredentialsInIsolatedPreferences() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val preferenceName = "jarvis_p3_migration_${UUID.randomUUID()}"

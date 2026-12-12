@@ -1,6 +1,7 @@
 package com.jarvis.assistant
 
 import android.content.Context
+import android.util.Log
 import com.jarvis.assistant.ai.AiMode
 import com.jarvis.assistant.ai.Endpoints
 import okhttp3.OkHttpClient
@@ -171,7 +172,7 @@ class Settings(context: Context, preferencesName: String = "jarvis") {
         val arr = JSONArray(prefs.getString("profiles", "[]"))
         val profiles = (0 until arr.length()).map { index ->
             val stored = arr.getJSONObject(index)
-            val decoded = JSONObject(stored.toString()).put("key", secrets.decrypt(stored.optString("key")))
+            val decoded = JSONObject(stored.toString()).put("key", decryptSecret(stored.optString("key"), "model profile"))
             ModelProfile.fromJson(decoded)
         }
         // Transparently upgrade older plaintext profile keys the first time settings are read.
@@ -213,6 +214,14 @@ class Settings(context: Context, preferencesName: String = "jarvis") {
             profile.toJson().put("key", secrets.encrypt(profile.apiKey))
         })
         prefs.edit().putString("profiles", stored.toString()).apply()
+    }
+
+    /** A lost or invalidated Keystore key must not crash the whole app; the user can re-enter that credential. */
+    private fun decryptSecret(value: String, purpose: String): String = try {
+        secrets.decrypt(value)
+    } catch (e: Exception) {
+        Log.e("JarvisSettings", "Stored $purpose credential could not be decrypted; re-enter it in Settings.", e)
+        ""
     }
 
     /** Earlier versions stored one setting per provider; turn any that were filled in into profiles. */
@@ -262,7 +271,7 @@ class Settings(context: Context, preferencesName: String = "jarvis") {
     fun cloudVoice(id: String): CloudVoiceConfig {
         val preset = CLOUD_VOICES.first { it.id == id }
         val storedKey = prefs.getString("tts_${id}_key", "")!!
-        val decodedKey = secrets.decrypt(storedKey)
+        val decodedKey = decryptSecret(storedKey, "cloud voice")
         if (decodedKey.isNotEmpty() && !storedKey.startsWith("enc:v1:")) {
             prefs.edit().putString("tts_${id}_key", secrets.encrypt(decodedKey)).apply()
         }
@@ -366,7 +375,7 @@ class Settings(context: Context, preferencesName: String = "jarvis") {
     var runtimeApiKey: String
         get() {
             val stored = prefs.getString("runtime_key", "") ?: ""
-            val decoded = secrets.decrypt(stored)
+            val decoded = decryptSecret(stored, "local runtime")
             if (decoded.isNotEmpty() && !stored.startsWith("enc:v1:")) {
                 prefs.edit().putString("runtime_key", secrets.encrypt(decoded)).apply()
             }
