@@ -77,6 +77,26 @@ class GgufDownloaderTest {
         } finally { srv.close() }
     }
 
+    @Test fun sameLengthTamperingInvalidatesTheCachedModelAndRedownloads() {
+        val srv = Server(body, sha(body)); val dir = tmp()
+        try {
+            val dest = File(dir, "m.gguf")
+            val downloader = GgufDownloader("${srv.base}/model.gguf", dest, retryPauseMs = 10)
+            val first = downloader.download()
+            assertTrue(first.toString(), first is GgufDownloader.Result.Ok)
+            val originalLength = dest.length()
+            val changed = dest.readBytes()
+            changed[changed.lastIndex] = (changed.last().toInt() xor 0x01).toByte()
+            dest.writeBytes(changed)
+            assertEquals(originalLength, dest.length())
+
+            val second = GgufDownloader("${srv.base}/model.gguf", dest, retryPauseMs = 10).download()
+            assertTrue(second.toString(), second is GgufDownloader.Result.Ok && !(second as GgufDownloader.Result.Ok).alreadyPresent)
+            assertEquals(sha(body), GgufDownloader.sha256Of(dest))
+            assertEquals(2, srv.requests.count { it.startsWith("GET") })
+        } finally { srv.close() }
+    }
+
     @Test fun resumesAfterTheConnectionDrops() {
         val srv = Server(body, sha(body), cutFirstGetAfter = 250_000); val dir = tmp()
         try {
