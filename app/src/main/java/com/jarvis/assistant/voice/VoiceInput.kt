@@ -60,6 +60,8 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
     @Volatile private var running = false
     /** Set by [release]; a model load still in progress must not bring the microphone back. */
     @Volatile private var released = false
+    /** Serializes microphone worker creation, stopping, and thread ownership. */
+    private val lifecycleLock = Any()
     private var thread: Thread? = null
     private val loadLock = Any()
     private val nativeReleaseLock = Any()
@@ -252,28 +254,35 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
 
     /** Opens the microphone and starts listening (for the wake word, and for commands when asked). */
     fun start() {
-        if (released || running || thread?.isAlive == true || (spotter == null && recognizer == null)) return
-        thread = null
-        running = true
-        val gen = ++generation
-        thread = Thread({
-            try {
-                loop(gen)
-            } finally {
-                // Native recognizers/streams must outlive the audio thread that may still be decoding.
-                if (released) releaseNativeModels()
-            }
-        }, "jarvis-mic").apply { start() }
+        synchronized(lifecycleLock) {
+            if (released || running || thread?.isAlive == true || (spotter == null && recognizer == null)) return
+            running = true
+            val gen = ++generation
+            val worker = Thread({
+                try {
+                    loop(gen)
+                } finally {
+                    // Native recognizers/streams must outlive the audio thread that may still be decoding.
+                    if (released) releaseNativeModels()
+                }
+            }, "jarvis-mic")
+            thread = worker
+            worker.start()
+        }
     }
 
     /** Closes the microphone (e.g. so Google's recognizer can use it). */
     fun stop() {
-        running = false
-        generation++
-        val worker = thread
+        val worker = synchronized(lifecycleLock) {
+            running = false
+            generation++
+            thread
+        }
         if (worker != null && worker !== Thread.currentThread()) {
             worker.join(1500)
-            if (!worker.isAlive && thread === worker) thread = null
+            synchronized(lifecycleLock) {
+                if (!worker.isAlive && thread === worker) thread = null
+            }
         }
     }
 
@@ -285,7 +294,8 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
         stop()
         // If the audio thread did not stop within the join window, it owns native objects until
         // its finally block runs. Releasing them here could race an in-flight native decode.
-        if (thread?.isAlive != true) releaseNativeModels()
+        val workerAlive = synchronized(lifecycleLock) { thread?.isAlive == true }
+        if (!workerAlive) releaseNativeModels()
     }
 
     private fun releaseNativeModels() = synchronized(nativeReleaseLock) {
