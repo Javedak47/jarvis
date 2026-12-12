@@ -7,8 +7,8 @@ import android.net.NetworkCapabilities
 object Connectivity {
     /** Unknown connectivity must never authorize cloud routing. */
     internal fun isValidatedInternet(managerAvailable: Boolean, capabilities: NetworkCapabilities?): Boolean =
-        managerAvailable &&
-            capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true &&
+        managerAvailable && capabilities != null &&
+            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
             capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
 
     /** True on a metered connection (mobile data, or Wi-Fi marked as metered). */
