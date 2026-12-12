@@ -154,3 +154,13 @@ A release candidate requires:
 - PR #5 has a separate follow-up head `a9065499d65840ad2e4c8a0a414b52a8b4001a8a` containing a VoiceInput model-publication/release race fix. CI Run #266 was still running at the last check; no pass is claimed for that head.
 - PR #5 is not ready to merge: its base is the older common ancestor `44f2fe2274b280aeb1f4a28deec5fde93bc29999`, 31 commits behind the current PR #3 branch. Integrate by carefully rebasing/porting its changes onto the current PR #3 source, then rerun all checks.
 - Neither PR #3 nor PR #5 has been merged. No physical-device acceptance or release certification is claimed.
+
+
+## Security hardening addendum — 2026-12-12
+
+- Sensitive SEND/CALL/PAYMENT/DELETE/SHARE/POST approval now checks a one-time action kind, the full observed screen fingerprint, and a stable descriptor of the exact selected UI control/clickable ancestor. Ambiguous screens with zero or multiple matching sensitive controls do not receive an approval grant.
+- A regression test covers attempting to use approval on a different control of the same kind while the screen fingerprint remains unchanged.
+- Custom gesture approvals (swipe/long-press) remain one-shot and screen-bound but are not yet bound to exact gesture coordinates/path. This remains an explicit hardening gap.
+- CI Run #266 on PR #5 built the Debug APK but failed unit tests: 106/306 failed because Robolectric could not download `android-all-instrumented:15-robolectric-12650502-i7`; Maven Central responded HTTP 429. The test artifact confirms the failure is a Robolectric runtime artifact fetch failure.
+- Both PR #3 and PR #5 build configurations were changed to use Google's Maven Central mirror for Robolectric runtime downloads. These latest changes have not yet received a fresh CI run; the mitigation is pending verification.
+- PR #3 and PR #5 remain open and unmerged. Do not claim CI green for the latest commits. MT2111 Android 14 physical-device acceptance remains pending.
