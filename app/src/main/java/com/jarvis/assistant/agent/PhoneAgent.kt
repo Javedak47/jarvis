@@ -218,7 +218,8 @@ class PhoneAgent(
                         "Blocked: tapping \"$label\" needs a fresh yes for this exact action and unchanged screen. " +
                             "Prepare the recipient and content first, then use ask_user immediately before tapping."
                     } else {
-                        a11y.tap(id, { !host.isCancelled }, confirmed = true).also {
+                        a11y.tap(id, { !host.isCancelled }, confirmed = confirmed,
+                            approvedKind = if (confirmed) kind else null).also {
                             if (settings.confirmSensitive && kind != null && it.startsWith("Tapped [")) host.onIrreversible()
                         }
                     }
@@ -243,7 +244,8 @@ class PhoneAgent(
                         settleMs = 0
                         "Blocked: that point needs a fresh yes for the matching action and unchanged screen. " +
                             "Use ask_user immediately before tapping."
-                    } else a11y.tapPoint(x, y).also {
+                    } else a11y.tapPoint(x, y, confirmed = confirmed,
+                        approvedKind = if (confirmed) kind else null).also {
                         if (settings.confirmSensitive && kind != null && it == "Tapped point.") host.onIrreversible()
                     }
                 }
