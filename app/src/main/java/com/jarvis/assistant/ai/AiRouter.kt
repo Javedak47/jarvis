@@ -56,8 +56,8 @@ class AiRouter(
         val local = Endpoints.isLocal(baseUrl)
         // Offline mode must not reach cloud endpoints. Plain HTTP is allowed only on loopback;
         // local-network endpoints must use HTTPS so credentials are not sent in cleartext.
-        if (settings.aiMode == AiMode.OFFLINE && !local) {
-            status("Offline mode can use only this phone or a local-network model.")
+        if ((settings.aiMode == AiMode.OFFLINE || !Connectivity.isOnline(context)) && !local) {
+            status("Without internet, Jarvis can use only this phone or a local-network model.")
             return false
         }
         if (!Endpoints.secure(baseUrl) && !Endpoints.isLoopback(baseUrl)) {
@@ -131,7 +131,7 @@ internal fun selectSavedProfiles(
     online: Boolean,
     fallbackEnabled: Boolean,
 ): List<com.jarvis.assistant.ModelProfile> {
-    val localOnly = mode == AiMode.OFFLINE || (mode == AiMode.AUTO && !online)
+    val localOnly = mode == AiMode.OFFLINE || !online
     val eligible = if (localOnly) profiles.filter { Endpoints.isLocal(it.baseUrl) } else profiles
     return if (fallbackEnabled) eligible else eligible.take(1)
 }

@@ -22,6 +22,10 @@ class AiRouterPolicyTest {
         assertEquals(listOf(cloud), selectSavedProfiles(listOf(cloud, local), AiMode.AUTO, online = true, fallbackEnabled = false))
     }
 
+    @Test fun onlineModeWithoutInternetFiltersCloudBeforeApplyingFallbackLimit() {
+        assertEquals(listOf(local), selectSavedProfiles(listOf(cloud, local), AiMode.ONLINE, online = false, fallbackEnabled = false))
+    }
+
     @Test fun onlineFallbackDisabledKeepsOnlyPrimarySavedProfile() {
         assertEquals(listOf(cloud), selectSavedProfiles(listOf(cloud, local), AiMode.ONLINE, online = true, fallbackEnabled = false))
     }
