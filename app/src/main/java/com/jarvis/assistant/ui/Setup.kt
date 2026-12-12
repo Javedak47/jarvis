@@ -42,6 +42,7 @@ object Setup {
         val required: Boolean,
     ) {
         MICROPHONE(R.drawable.ic_mic, R.string.item_mic_title, R.string.item_mic_sub, R.string.allow, true),
+        NOTIFICATIONS(R.drawable.ic_mic, R.string.item_notifications_title, R.string.item_notifications_sub, R.string.allow, false),
         PHONE_CONTROL(R.drawable.ic_touch, R.string.item_control_title, R.string.item_control_sub, R.string.enable, true),
         BACKGROUND(R.drawable.ic_battery, R.string.item_bg_title, R.string.item_bg_sub, R.string.allow, false),
         WAKE_WORD(R.drawable.ic_wave, R.string.item_wake_title, R.string.item_wake_sub, R.string.download, false),
@@ -49,13 +50,13 @@ object Setup {
         VOICE(R.drawable.ic_voice, R.string.item_voice_title, R.string.item_voice_sub, R.string.download, false),
     }
 
-    val PERMISSIONS: Array<String> = buildList {
-        add(Manifest.permission.RECORD_AUDIO)
-        if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
-    }.toTypedArray()
+    // Keep microphone consent separate from the optional notification permission.
+    val PERMISSIONS: Array<String> = arrayOf(Manifest.permission.RECORD_AUDIO)
 
     fun isDone(context: Context, item: Item): Boolean = when (item) {
         Item.MICROPHONE -> ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        Item.NOTIFICATIONS -> !needsNotificationPermission(Build.VERSION.SDK_INT,
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
         Item.PHONE_CONTROL -> isAccessibilityEnabled(context)
         Item.BACKGROUND -> context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName)
         Item.WAKE_WORD -> WakeModel.isInstalled(context)
@@ -63,11 +64,17 @@ object Setup {
         Item.VOICE -> Kokoro.isInstalled(context)
     }
 
+    internal fun needsNotificationPermission(sdkInt: Int, granted: Boolean): Boolean =
+        sdkInt >= 33 && !granted
+
     fun remaining(context: Context) = Item.entries.filter { !isDone(context, it) }
 
     fun act(activity: Activity, item: Item) {
         when (item) {
             Item.MICROPHONE -> activity.requestPermissions(PERMISSIONS, 1)
+            Item.NOTIFICATIONS -> if (Build.VERSION.SDK_INT >= 33) {
+                activity.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 703)
+            }
             Item.PHONE_CONTROL -> {
                 Toast.makeText(
                     activity,
