@@ -200,6 +200,10 @@
     <string name="turn_on_jarvis">Turn on Jarvis</string>
     <string name="item_mic_title">Microphone</string>
     <string name="item_mic_sub">So Jarvis can hear you</string>
+    <string name="item_notifications_title">Notifications</string>
+    <string name="item_notifications_sub">Needed for the restart reminder; optional for using Jarvis</string>
+    <string name="ob_notifications_title">Keep you informed</string>
+    <string name="ob_notifications_body">Allow notifications so Jarvis can remind you to open the app after your phone restarts. This permission is optional; you can still open Jarvis yourself without it.</string>
     <string name="item_control_title">Phone control</string>
     <string name="item_control_sub">Lets Jarvis tap, type and scroll for you</string>
     <string name="item_bg_title">Background power</string>
