@@ -73,6 +73,10 @@ class MainActivity : AppCompatActivity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == NOTIFICATION_PERMISSION_REQUEST) {
+            (supportFragmentManager.findFragmentById(R.id.pages) as? SettingsFragment)?.refreshSetupRows()
+            return
+        }
         if (requestCode != BOOT_PERMISSION_REQUEST) return
         bootPermissionRequestPending = false
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
@@ -93,5 +97,6 @@ class MainActivity : AppCompatActivity() {
         const val EXTRA_TAB = "tab"
         const val EXTRA_START_AFTER_BOOT = "start_after_boot"
         private const val BOOT_PERMISSION_REQUEST = 702
+        private const val NOTIFICATION_PERMISSION_REQUEST = 703
     }
 }
