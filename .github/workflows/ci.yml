@@ -140,7 +140,26 @@ jobs:
           disable-linux-hw-accel: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back none -camera-front none -no-metrics
           emulator-boot-timeout: 900
-          script: ./gradlew connectedDebugAndroidTest
+          disable-animations: true
+          # The emulator action can report boot before PackageManager is responsive.
+          # Wait for the Android package service before installing the split APKs.
+          script: |
+            adb wait-for-device
+            for attempt in $(seq 1 60); do
+              if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && adb shell pm list packages >/dev/null 2>&1; then
+                echo "Android boot and PackageManager are ready."
+                break
+              fi
+              if [ "$attempt" -eq 60 ]; then
+                echo "Android PackageManager did not become ready."
+                adb shell getprop sys.boot_completed || true
+                adb shell service check package || true
+                adb logcat -d -t 300 || true
+                exit 1
+              fi
+              sleep 5
+            done
+            ./gradlew connectedDebugAndroidTest
 
       - name: Upload instrumentation reports
         uses: actions/upload-artifact@v4
