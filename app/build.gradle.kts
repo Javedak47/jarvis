@@ -68,10 +68,10 @@ android {
         unitTests.all {
             it.maxHeapSize = "3g"
             // Robolectric fetches instrumented Android framework jars at test runtime.
-            // repo1.maven.org returned HTTP 429 in GitHub Actions; use Maven Central's
-            // canonical Apache hostname to avoid that rate-limited edge endpoint.
-            it.systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
-            it.systemProperty("robolectric.dependency.repo.id", "maven-central-apache")
+            // Maven Central returned HTTP 429 from GitHub-hosted runners; use Google's
+            // read-only Maven Central mirror to avoid making tests depend on the throttled edge.
+            it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
+            it.systemProperty("robolectric.dependency.repo.id", "google-maven-central-mirror")
             if (project.hasProperty("real")) {
                 // ./gradlew testDebugUnitTest -Preal : run the app's voice code on the real sherpa-onnx
                 // engine (Linux build) with real models. See test-native/README.md.
