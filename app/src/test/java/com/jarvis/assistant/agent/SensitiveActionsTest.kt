@@ -33,6 +33,7 @@ class SensitiveActionsTest {
         assertEquals(SensitiveActions.ActionKind.PAYMENT, SensitiveActions.kindForQuestion("Confirm this payment?"))
         assertEquals(SensitiveActions.ActionKind.PAYMENT, SensitiveActions.kindForQuestion("May I subscribe to this plan?"))
         assertEquals(SensitiveActions.ActionKind.GESTURE, SensitiveActions.kindForQuestion("May I swipe this item?"))
+        assertEquals(SensitiveActions.ActionKind.GESTURE, SensitiveActions.kindForQuestion("May I long-press this message to delete it?"))
         assertEquals(null, SensitiveActions.kindForQuestion("Are you sure?"))
         assertEquals(null, SensitiveActions.kindForQuestion("Should I not send this?"))
     }

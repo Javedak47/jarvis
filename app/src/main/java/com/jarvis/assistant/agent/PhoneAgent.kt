@@ -252,7 +252,10 @@ class PhoneAgent(
                         a.getDouble("x1").toFloat(), a.getDouble("y1").toFloat(),
                         a.getDouble("x2").toFloat(), a.getDouble("y2").toFloat(),
                         a.optLong("duration_ms", 400).coerceIn(50, 3000),
-                    )) "Swiped." else "Swipe failed."
+                    )) {
+                    if (settings.confirmSensitive) host.onIrreversible()
+                    "Swiped."
+                } else "Swipe failed."
                 "type_text" -> a11y.typeText(a.optIntOrNull("element_id"), a.getString("text"), a.optBoolean("press_enter", false))
                 "scroll" -> a11y.scroll(a.optIntOrNull("element_id"), a.optString("direction", "down"))
                 "press_key" -> a.getString("key").let {
@@ -288,7 +291,7 @@ class PhoneAgent(
             // screenshots, typed values, the list of installed apps, or the user's spoken answer.
             host.recordStep(when {
                 call.name == "ask_user" -> if (message.startsWith("The user said")) "Received your answer." else "No answer received."
-                message.startsWith("Blocked:") -> "Tap blocked pending confirmation."
+                message.startsWith("Blocked:") -> "Action blocked pending confirmation."
                 else -> message.substringBefore(" Installed apps include:").substringBefore(" It is scaled")
             })
             val actionMs = android.os.SystemClock.elapsedRealtime() - toolStartedAt
@@ -420,7 +423,7 @@ When done, call finish with a one or two sentence summary written to be spoken a
             ))
             if (!onPhone) {
                 add(ToolSpec("long_press", "Long-press an on-screen element; requires immediate ask_user confirmation.", obj("element_id" to int("Element id from the latest screen."), required = listOf("element_id"))))
-                add(ToolSpec("tap_point", "Tap at exact screen pixel coordinates. Prefer tap with an element_id when possible.",
+                add(ToolSpec("tap_point", "Tap at exact screen pixel coordinates; sensitive targets require matching one-time confirmation. Prefer element_id when possible.",
                     obj("x" to int("X in screen pixels."), "y" to int("Y in screen pixels."), required = listOf("x", "y"))))
                 add(ToolSpec("swipe", "Custom swipe between two points; requires immediate ask_user confirmation. Use scroll for scrolling.",
                     obj("x1" to int("Start x"), "y1" to int("Start y"), "x2" to int("End x"), "y2" to int("End y"), "duration_ms" to int("Default 400"), required = listOf("x1", "y1", "x2", "y2"))))

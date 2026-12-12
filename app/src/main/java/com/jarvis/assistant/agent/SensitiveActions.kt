@@ -50,10 +50,11 @@ object SensitiveActions {
     /** Only an affirmative answer to a question naming the same sensitive action grants consent. */
     fun kindForQuestion(question: String): ActionKind? {
         if (negativeQuestion.containsMatchIn(question)) return null
+        if (gesture.containsMatchIn(question)) return ActionKind.GESTURE
         return kindForLabel(question)
     }
 
-    /** Unknown or unlabeled action controls fail closed; known navigation and search controls remain usable. */
+    /** Unlabeled and known commit/action controls fail closed; known navigation and search controls remain usable. */
     fun needsConfirmation(label: String): Boolean = kindForLabel(label) != null
 
     fun canNavigate(label: String, editable: Boolean): Boolean =
