@@ -219,7 +219,7 @@ class Settings(context: Context, preferencesName: String = "jarvis") {
             val key = arr.getJSONObject(i).optString("key")
             key.isNotEmpty() && !key.startsWith("enc:v1:")
         }
-        if (modelIdsMigrated || plaintextKeys) writeProfiles(profiles)
+        if (modelIdsMigrated || plaintextKeys) writeProfiles(profiles, arr)
         return profiles
     }
 
@@ -249,9 +249,19 @@ class Settings(context: Context, preferencesName: String = "jarvis") {
         if (prefs.getString("primary", null) == id) primaryId = profiles().firstOrNull()?.id
     }
 
-    private fun writeProfiles(list: List<ModelProfile>) {
-        val stored = JSONArray(list.map { profile ->
-            profile.toJson().put("key", secrets.encrypt(profile.apiKey))
+    private fun writeProfiles(list: List<ModelProfile>, preserveUnreadableFrom: JSONArray? = null) {
+        val stored = JSONArray(list.mapIndexed { index, profile ->
+            val previousKey = preserveUnreadableFrom
+                ?.optJSONObject(index)
+                ?.optString("key")
+                .orEmpty()
+            // A failed decrypt is represented in memory as an empty string so the app can
+            // continue safely. Do not turn that temporary fallback into data loss when an
+            // unrelated migration (for example, a model-ID update) rewrites the profile.
+            val keyToStore = if (
+                profile.apiKey.isEmpty() && previousKey.startsWith(SecretStore.PREFIX)
+            ) previousKey else secrets.encrypt(profile.apiKey)
+            profile.toJson().put("key", keyToStore)
         })
         prefs.edit().putString("profiles", stored.toString()).apply()
     }
