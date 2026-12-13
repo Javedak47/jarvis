@@ -8,6 +8,19 @@ import org.junit.Test
 class GeminiModelsTest {
 
     @Test
+    fun retiredArgonIsNeverSelectedEvenWhenCatalogListsItAsNewest() {
+        assertEquals(
+            "gemini-3-flash",
+            GeminiModels.pick(listOf("models/gemini-4-argon", "models/gemini-3-flash", "models/gemini-2.5-flash")),
+        )
+    }
+
+    @Test
+    fun retiredArgonAloneIsNotConsideredUsable() {
+        assertNull(GeminiModels.pick(listOf("models/gemini-4-argon")))
+    }
+
+    @Test
     fun picksTheNewestStableFlashModel() {
         val ids = listOf(
             "models/gemini-2.0-flash", "models/gemini-2.5-flash", "models/gemini-2.5-pro", "models/gemini-2.5-flash-lite",
