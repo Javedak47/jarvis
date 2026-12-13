@@ -8,15 +8,15 @@ import org.junit.Test
 class GeminiModelsTest {
 
     @Test
-    fun autoPrefersFreeTierHydrogenOverPaidAndDeprecatedGeminiFourModels() {
+    fun autoPrefersDocumentedGeminiApiFreeTierModelOverPaidAndDeprecatedModels() {
         assertEquals(
-            "gemini-4-hydrogen",
+            "gemini-3.8-flash",
             GeminiModels.pick(
                 listOf(
                     "models/gemini-4-argon",
                     "models/gemini-4-carbon",
                     "models/gemini-4-neon",
-                    "models/gemini-4-hydrogen",
+                    "models/gemini-3.8-flash",
                     "models/gemini-3.8-flash",
                 ),
             ),
@@ -39,7 +39,7 @@ class GeminiModelsTest {
     @Test
     fun autoDoesNotSelectRetiredOrPaidOnlyModelsWhenNoFreeModelIsListed() {
         assertNull(
-            GeminiModels.pick(listOf("models/gemini-4-argon", "models/gemini-4-carbon", "models/gemini-4-neon")),
+            GeminiModels.pick(listOf("models/gemini-4-argon", "models/gemini-4-carbon", "models/gemini-4-neon", "models/gemini-4-hydrogen")),
         )
     }
 
