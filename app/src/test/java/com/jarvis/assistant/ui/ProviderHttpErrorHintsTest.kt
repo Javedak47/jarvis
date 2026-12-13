@@ -5,9 +5,21 @@ import org.junit.Test
 
 class ProviderHttpErrorHintsTest {
     @Test
+    fun deprecatedModelExplainsThatUserMustChooseSupportedId() {
+        val message = ProviderHttpErrorHints.describe(
+            """HTTP 404 from OpenAI: {"error":{"message":"The model gpt-5 has been deprecated","code":"model_not_found"}}""",
+            "OpenAI",
+            "gpt-5",
+        )
+        assertTrue(message.contains("gpt-5"))
+        assertTrue(message.contains("deprecated"))
+        assertTrue(message.contains("did not switch models"))
+    }
+
+    @Test
     fun modelNotFoundExplainsAccessAndDoesNotSuggestChangingModel() {
         val message = ProviderHttpErrorHints.describe(
-            "HTTP 404 from OpenAI: {\"error\":{\"code\":\"model_not_found\"}}",
+            """HTTP 404 from OpenAI: {"error":{"code":"model_not_found"}}""",
             "OpenAI",
             "gpt-5",
         )
