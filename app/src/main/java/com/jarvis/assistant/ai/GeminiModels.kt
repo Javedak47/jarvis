@@ -27,20 +27,28 @@ object GeminiModels {
     )
 
     /**
-     * The best general model among [ids] ("gemini-2.5-flash" or "models/gemini-2.5-flash"): stable before preview, then
-     * the newest version, then Flash (quick enough for a voice assistant) before Pro before Flash-Lite. Null if none fit.
+     * Auto mode deliberately stays on models listed as free-tier eligible by Google's current Gemini API pricing.
+     * Gemini 4 Carbon/Neon are paid-only, and Argon is deprecated and redirects to Carbon.
+     * A model typed manually is still honored; this allowlist applies only to auto selection.
      */
-    fun pick(ids: List<String>): String? = ids
-        .map { it.removePrefix("models/").trim() }
-        .filter { id -> id.startsWith("gemini-") && id != "gemini-4-argon" && NOT_FOR_CHAT.none { it in id } }
-        .distinct()
-        .sortedWith(
-            compareBy<String> { if ("preview" in it || "latest" in it) 1 else 0 }
-                .thenByDescending { version(it) }
-                .thenBy { tier(it) }
-                .thenBy { it.length },
-        )
-        .firstOrNull()
+    private val AUTO_FREE_TIER_ORDER = listOf(
+        "gemini-4-hydrogen",
+        "gemini-3.8-flash",
+        "gemini-3.6-flash",
+        "gemini-3.5-flash-lite",
+    )
+
+    /**
+     * Picks a current free-tier chat model for auto mode. The order favors the strongest free-tier option first.
+     * Models list can contain models unavailable to a given tier, so numeric "newest wins" is not safe here.
+     */
+    fun pick(ids: List<String>): String? {
+        val usable = ids.asSequence()
+            .map { it.removePrefix("models/").trim() }
+            .filter { it.startsWith("gemini-") && NOT_FOR_CHAT.none { blocked -> blocked in it } }
+            .toSet()
+        return AUTO_FREE_TIER_ORDER.firstOrNull { it in usable }
+    }
 
     private fun version(id: String): Double =
         Regex("""^gemini-(\d+(?:\.\d+)?)""").find(id)?.groupValues?.get(1)?.toDoubleOrNull() ?: 0.0
