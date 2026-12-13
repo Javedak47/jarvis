@@ -143,7 +143,7 @@ class ModelEditActivity : AppCompatActivity() {
                     ui.testResult.text = getString(R.string.test_ok, profile.name, it.take(60))
                 }.onFailure {
                     ui.testResult.setTextColor(color(R.color.danger))
-                    ui.testResult.text = "✗ ${it.message?.take(300) ?: it.javaClass.simpleName}"
+                    ui.testResult.text = "✗ ${ProviderHttpErrorHints.describe(it.message, profile.preset.label, profile.model)}"
                 }
             }
         }.start()
