@@ -1,15 +1,13 @@
 # Jarvis — current execution backlog
 
-This backlog follows `docs/IMPLEMENTATION_ROADMAP.md`. The single-voice product decision is fixed: keep only the Ultron-inspired profile; do not spend priority effort on alternate Kokoro/cloud voices.
+This backlog follows `docs/IMPLEMENTATION_ROADMAP.md`. The product voice decision is fixed: keep only the Ultron-inspired profile; do not spend priority effort on alternate Kokoro/cloud voices.
 
-## 1. Close the stacked PR verification chain
+## 1. Final aggregate verification
 
-- [ ] PR #6 → #7 → #8 → #9 → #10 in dependency order; do not merge around a failed parent.
-- [ ] PR #8: complete fresh CI after adding actionable HTTP 429, provider 5xx and timeout guidance/tests.
-- [ ] PR #10: complete fresh Android instrumentation after preserving unreadable encrypted credentials during unrelated profile migrations.
-- [ ] PR #11: rerun exact-head CI after PR #10 base synchronization; confirm the single voice and Hinglish requirements remain intact.
-- [ ] PR #12: finish exact-head Android instrumentation after the explicit Phone Internet Search opt-in and Settings UI changes.
-- [ ] Keep PR #11 and #12 as sibling follow-ups to PR #10; merge neither before their base chain is accepted.
+- [ ] Run final exact-head CI on PR #6 aggregate branch after PR #12 integration: Debug APK, unit tests, lint and Android API 34 instrumentation.
+- [ ] Review the test reports and actionable lint/security warnings from that exact head.
+- [x] PRs #7–#12 integrated into PR #6 aggregate branch; PR #5 closed as superseded.
+- [ ] Merge PR #6 to master only after the aggregate CI is green.
 
 ## 2. P0 — OnePlus 9RT / Android 14 acceptance
 
@@ -29,18 +27,19 @@ This backlog follows `docs/IMPLEMENTATION_ROADMAP.md`. The single-voice product 
 - [ ] Lock-screen privacy, notification exposure, permission revocation and Accessibility disconnect recovery.
 - [ ] Wake-word false positives/false negatives and battery use on MT2111.
 - [ ] Review actionable lint/security findings and record accepted platform-policy warnings.
+- [ ] Validate the single Ultron-inspired Hindi voice on the actual device; exact movie timbre is not guaranteed by Android TTS styling.
 
 ## 4. P2 — advanced features
 
 - [ ] Validate Phone Internet Search over Wi-Fi and mobile data; setting must remain off on fresh install.
-- [ ] Validate the optional search-then-AI-analysis flow on MT2111: Offline must use the local model only; Auto/Online cloud transfer must match the explicit Settings opt-in and disclosure.
-- [ ] Build scheduled routines/reminders with exact triggers, cancellation and duplicate-run protection.
+- [ ] Validate search-then-AI analysis consent: Offline uses local model only; Auto/Online may send results to configured cloud/fallback models only after the second opt-in.
+- [ ] Build scheduled routines/reminders with exact triggers, time-zone handling, reboot recovery, cancellation and duplicate-run protection.
 - [ ] Finish searchable multi-chat transcripts and per-chat context isolation, retention, export and delete.
 - [ ] Improve task recovery/progress reporting after process death and Accessibility interruption.
 
 ## 5. Release
 
-- [ ] Green CI on exact release SHA: build, unit tests, lint and Android instrumentation.
+- [ ] Green CI on exact aggregate release SHA: build, unit tests, lint and Android instrumentation.
 - [ ] Verify release signing, APK contents/ABI and SHA-256.
 - [ ] Record the MT2111 physical-device matrix; do not infer hardware PASS from emulator CI.
 - [ ] Owner reviews the final artifact and evidence before production release.
