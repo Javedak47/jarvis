@@ -160,8 +160,8 @@ class ArcReactorView @JvmOverloads constructor(
         // Orbiting data nodes.
         if (active) {
             for (i in 0 until 4) {
-                val angle = t * if (mode == Mode.WORKING) 1.15f else 0.32f + i * (Math.PI.toFloat() / 2f)
-                val a = angle + i * (Math.PI.toFloat() / 2f)
+                val speed = if (mode == Mode.WORKING) 1.15f else 0.32f
+                val a = t * speed + i * (Math.PI.toFloat() / 2f)
                 val radius = outer * 0.56f
                 fill.color = withAlpha(if (i % 2 == 0) secondary else primary, 220)
                 canvas.drawCircle(cx + cos(a) * radius, cy + sin(a) * radius, size * 0.018f, fill)
