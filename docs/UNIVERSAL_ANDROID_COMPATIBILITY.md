@@ -84,6 +84,10 @@ A device is accepted only after:
 
 These tests validate capability reporting, not successful provider/network calls or physical-device behavior. A dedicated end-to-end regression proving the service's CHAT route never invokes `PhoneAgent` remains pending, as do physical-device checks.
 
+### Chat-versus-phone routing regression tests
+
+`TaskRoutingRegressionTest` now covers ordinary Hindi/English questions and greetings as conversation requests, while app, messaging, notification, screen and media commands remain outside the conversation route. This locks down the classifier boundary. It does not yet execute the private `JarvisService.runModelTask()` worker path or assert a mocked `PhoneAgent` is never constructed; service-level dependency-injection coverage remains a separate follow-up.
+
 ## Current baseline and honest status
 
 The current PR #3 source already has separate CHAT and PHONE task paths in `JarvisService.kt`. Ordinary conversation is routed to `runChatTask()`; phone tasks use `PhoneAgent`. This is a useful foundation, but it still needs a dedicated regression test and physical-device verification.
