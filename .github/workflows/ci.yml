@@ -138,7 +138,7 @@ jobs:
           profile: pixel_2
           force-avd-creation: true
           disable-linux-hw-accel: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back none -camera-front none -no-metrics
+          emulator-options: -memory 4096 -cores 4 -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back none -camera-front none -no-metrics
           emulator-boot-timeout: 900
           disable-animations: true
           # The emulator action can report boot before PackageManager is responsive.
