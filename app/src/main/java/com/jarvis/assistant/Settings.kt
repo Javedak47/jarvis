@@ -376,7 +376,10 @@ class Settings(context: Context, preferencesName: String = "jarvis") {
     /** Explicit opt-in for direct in-app web retrieval over the phone's Wi-Fi/mobile data. Off by default. */
     var phoneInternetSearchEnabled: Boolean
         get() = prefs.getBoolean("phone_internet_search_enabled", false)
-        set(v) = prefs.edit().putBoolean("phone_internet_search_enabled", v).apply()
+        set(v) {
+            prefs.edit().putBoolean("phone_internet_search_enabled", v).apply()
+            if (!v) analyzeSearchWithAi = false
+        }
 
     /** Send retrieved snippets to the selected AI model for analysis only after separate consent. */
     var analyzeSearchWithAi: Boolean
