@@ -1,8 +1,10 @@
-name: CI
+name: Jarvis CI — Build, Tests & Emulator
 
 on:
+  # Push verification is reserved for the protected integration branches.
+  # Feature branches are verified by their pull_request run, avoiding duplicate yellow checks.
   push:
-    branches: [main, master, 'jarvis/**']
+    branches: [main, master]
   pull_request:
   workflow_dispatch:
 
