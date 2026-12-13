@@ -60,6 +60,23 @@ class DeviceCapabilitiesTest {
     }
 
     @Test
+    fun insecureRemoteEndpointDoesNotReportChatReady() {
+        settings.saveProfile(
+            ModelProfile(
+                name = "Insecure Custom",
+                providerId = "custom",
+                baseUrl = "http://example.com/v1",
+                apiKey = "",
+                model = "test-model",
+            ),
+        )
+
+        val result = DeviceCapabilities.detect(context, settings, EmbeddedRuntime.get(context))
+
+        assertFalse(result.chatConfigured)
+    }
+
+    @Test
     fun cloudProfileWithoutRequiredKeyDoesNotReportChatReady() {
         settings.saveProfile(
             ModelProfile(
