@@ -37,10 +37,10 @@ class SettingsFragment : Fragment() {
         val activity = requireActivity()
 
         // Voice
-        ui.engineChips.addChoice("ULTRON VOICE", "kokoro")
-        settings.voiceEngine = "kokoro"
-        settings.kokoroSpeaker = 9
-        ui.engineChips.select("kokoro")
+        ui.engineChips.addChoice("ULTRON HINGLISH VOICE", "system")
+        settings.voiceEngine = "system"
+        settings.speechLanguage = "hi"
+        ui.engineChips.select("system")
         ui.engineChips.isEnabled = false
         ui.engineChips.setOnCheckedStateChangeListener { _, _ ->
             saveCloudFields()
@@ -217,11 +217,7 @@ class SettingsFragment : Fragment() {
         ui.previewButton.isEnabled = false
         ui.previewButton.text = getString(R.string.speaking_ellipsis)
         val speaker = preview ?: Speaker(requireContext()).also { preview = it }
-        val previewText = if (settings.speechLanguage == "hi") {
-            "नमस्ते! मैं जार्विस हूँ। आपके सभी सिस्टम तैयार हैं। बताइए, मैं आपकी क्या मदद करूँ?"
-        } else {
-            "Good evening. I am Ultron. All systems are online and ready when you are."
-        }
+        val previewText = "Hello! Main Jarvis hoon. Systems ready hain. Bataiye, aaj main aapki kya help kar sakta hoon?"
         speaker.speak(previewText) {
             _ui?.let {
                 it.previewButton.isEnabled = true
