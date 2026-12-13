@@ -39,6 +39,13 @@ object AssistantSection {
             modeHint.setText(modeText(mode))
         }
 
+        view.findViewById<MaterialSwitch>(R.id.phoneInternetSearchSwitch).apply {
+            isChecked = settings.phoneInternetSearchEnabled
+            setOnCheckedChangeListener { _, checked ->
+                settings.phoneInternetSearchEnabled = checked
+            }
+        }
+
         val langChips = view.findViewById<ChipGroup>(R.id.speechLangChips)
         val langHint = view.findViewById<TextView>(R.id.speechLangHint)
         langChips.addChoice(context.getString(R.string.lang_en), "en")
