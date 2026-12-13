@@ -66,3 +66,24 @@ These tests already exist and should be retained/extended rather than duplicated
 
 ## Audit verdict
 Existing unit/instrumentation tests provide useful foundations, but no source reviewed so far proves all five acceptance gates pass. Highest-priority gap is conversation/contact-scoped memory: chat histories are separated, but durable memory facts/preferences are not demonstrated as scoped to those conversations. Treat this as a blocker for the strict no-cross-contact-leakage requirement until implemented and tested.
+
+
+## Memory isolation implementation notes (source inspection)
+
+Inspected on `master`:
+- `ChatStore` persists each transcript under `messages.conversation_id` and exposes `activeConversationId()` / `recentExchanges(conversationId)`.
+- `MemoryStore.fact` has only `id,text,style,updated`; no conversation/contact owner column.
+- `MemoryStore.promptContext(task,toLocal,shareWithCloud)` queries global style facts, facts, and task history; it accepts no conversation ID.
+- `AiRouter.memoryContext(task,profile)` calls that global prompt-context API and also accepts no conversation ID.
+- `MemoryManager.memories`, aliases, and command corrections are also globally keyed; `getPromptContext()` reads the global learned-memory list.
+
+### Safe implementation sequence (do not skip)
+1. Trace the UI/request pipeline that selects the active conversation and passes the router/model gate; propagate an explicit stable conversation ID to prompt construction. Do not infer a conversation from contact display name.
+2. Add nullable `conversation_id` ownership to facts/preferences and task history, with additive SQLite migrations. Keep existing rows as `GLOBAL` only if the user explicitly opts to preserve them globally; otherwise quarantine legacy rows from conversation prompts until the user assigns scope. Never copy legacy private facts into every conversation.
+3. Make every read/write/delete/export operation scope-aware. Define separate APIs for intentional global preferences versus conversation-private facts.
+4. Add database tests with two conversations containing deliberately overlapping query terms; assert exact isolation for facts, style preferences, task history, edits, forgetting, export, and prompt context.
+5. Add router prompt tests proving only the selected conversation ID is passed to memory lookup. Test no active/invalid conversation ID fails closed to safe global-only context.
+6. Add migration tests from the current schema and verify old notes remain visible/manageable without leaking into any conversation by default.
+
+### Current implementation decision
+No production code was changed in this pass. The complete request-ID/conversation-ID call chain has not yet been traced, and changing only the SQLite schema would leave the AI router reading global memory. A schema-only patch would create a false privacy fix, so implementation is held until the call chain can be changed atomically and tested.
