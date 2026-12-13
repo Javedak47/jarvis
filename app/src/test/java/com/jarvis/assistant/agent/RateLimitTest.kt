@@ -2,6 +2,7 @@ package com.jarvis.assistant.agent
 
 import com.jarvis.assistant.PROVIDERS
 import com.jarvis.assistant.ProviderConfig
+import com.jarvis.assistant.agent.Llm
 import com.jarvis.assistant.ai.GeminiModels
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
@@ -92,6 +93,55 @@ class RateLimitTest {
         refuse = { _, attempt -> if (attempt == 1) MockResponse().setResponseCode(429).setBody(perMinute(1)) else null }
         val reply = session("key-minute").send("hi", emptyList()).text
         assertTrue(reply, reply.startsWith("Hello from"))
+    }
+
+
+    @Test
+    fun aListedModelThatReturnsModelNotFoundIsExcludedAndAnotherIsTried() {
+        refuse = { model, _ ->
+            if (model == "gemini-3.8-flash") MockResponse().setResponseCode(404)
+                .setBody("""{"error":{"code":404,"status":"NOT_FOUND","message":"models/gemini-3.8-flash is not found"}}""")
+            else null
+        }
+        val first = session("key-404").send("hi", emptyList())
+        assertEquals("Hello from gemini-3.6-flash", first.text)
+        assertEquals(listOf("gemini-3.8-flash", "gemini-3.6-flash"), asked.toList())
+        val config = ProviderConfig(PROVIDERS.first { it.id == "gemini" }, server.url("/v1beta/openai").toString().trimEnd('/'), "key-404", "auto", "")
+        assertTrue(GeminiModels.isUnavailable(config, "gemini-3.8-flash"))
+        asked.clear()
+        assertEquals("Hello from gemini-3.6-flash", session("key-404").send("again", emptyList()).text)
+        assertEquals(listOf("gemini-3.6-flash"), asked.toList())
+    }
+
+    @Test
+    fun everyListedModelCanStillBeUnavailableForGeneration() {
+        refuse = { _, _ -> MockResponse().setResponseCode(404)
+            .setBody("""{"error":{"code":404,"status":"NOT_FOUND","message":"model not found"}}""") }
+        try {
+            session("key-no-generation").send("hi", emptyList())
+            fail("expected a model-access error")
+        } catch (e: java.io.IOException) {
+            assertTrue(e.message, e.message!!.contains("No other usable free-tier model"))
+        }
+        assertEquals(listOf("gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite"), asked.toList())
+    }
+
+    @Test
+    fun emptyGenerationResponseIsReportedInsteadOfAcceptedAsSuccess() {
+        refuse = { _, _ -> MockResponse().setBody(
+            """{"choices":[{"message":{"role":"assistant","content":""},"finish_reason":"stop"}]}"""
+        ) }
+        val config = ProviderConfig(
+            PROVIDERS.first { it.id == "gemini" },
+            server.url("/v1beta/openai").toString().trimEnd('/'),
+            "key-empty-response", "auto", "",
+        )
+        try {
+            Llm.test(config)
+            fail("expected an empty-response error")
+        } catch (e: java.io.IOException) {
+            assertTrue(e.message, e.message!!.contains("empty response"))
+        }
     }
 
     @Test
