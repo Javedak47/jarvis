@@ -198,6 +198,7 @@ class PhoneAgent(
                 if (host.isCancelled) return Outcome.Done(AgentResult(false, "Okay, I stopped."))
                 if (!hasCurrentAccessibilitySession(a11y)) return disconnectedAccessibilityResult()
                 val output = execute(a11y, call)
+                if (!hasCurrentAccessibilitySession(a11y)) return disconnectedAccessibilityResult()
                 if (output.text == SensitiveActions.MANUAL) return Outcome.Done(AgentResult(false, SensitiveActions.MANUAL))
                 results += output
                 actionLog += call.name
