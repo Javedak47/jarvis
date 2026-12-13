@@ -100,8 +100,8 @@ class ModelEditActivity : AppCompatActivity() {
         ui.apiKeyLayout.error = null
         ui.name.error = null
         val url = if (preset.needsKey) preset.defaultBaseUrl else ui.baseUrl.text.toString().trim().ifBlank { preset.defaultBaseUrl }
-        if (!Endpoints.secure(url)) {
-            ui.baseUrlLayout.error = "Use an HTTPS address with a trusted certificate."
+        if (!Endpoints.secure(url) && !Endpoints.isLoopback(url)) {
+            ui.baseUrlLayout.error = "Use HTTPS for remote servers. HTTP is allowed only for localhost or 127.0.0.1."
             return null
         }
         ui.baseUrlLayout.error = null
