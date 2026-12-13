@@ -125,6 +125,8 @@
     <string name="mode_offline_hint">Jarvis AI सिर्फ़ फ़ोन वाला मॉडल इस्तेमाल करता है। आप खुद web search मांगेंगे तो browser खुलेगा; Jarvis के अंदर direct results के लिए नीचे अलग opt-in चालू करें।</string>
     <string name="phone_internet_search">Phone Internet Search (Wi-Fi / मोबाइल डेटा)</string>
     <string name="phone_internet_search_hint">डिफ़ॉल्ट रूप से बंद। चालू करने पर Jarvis आपकी search query सार्वजनिक search provider को भेजकर source snippets दिखाएगा; AI API key नहीं चाहिए। यह AI Offline mode में भी इंटरनेट इस्तेमाल करेगा। बंद रखने पर खोज browser में खुलेगी।</string>
+    <string name="analyze_search_with_ai">चुने हुए AI से search results का analysis करें</string>
+    <string name="analyze_search_with_ai_hint">वैकल्पिक और डिफ़ॉल्ट रूप से बंद। मिले हुए titles, snippets और source links चुने हुए AI model को भेजे जाएंगे। Offline mode में केवल फ़ोन वाला model इस्तेमाल होगा; Auto/Online mode में चुना हुआ cloud provider ये results पा सकता है।</string>
     <string name="lang_hi_hint">Android की स्पीच पहचान इस्तेमाल होती है; Auto/Online मोड में इंटरनेट लग सकता है। Offline मोड के लिए Android का हिंदी ऑफ़लाइन स्पीच पैक इंस्टॉल होना चाहिए। जवाब चुनी हुई आवाज़ में मिलेंगे; Android System आवाज़ बिना Voice API Key के हिंदी बोल सकती है।</string>
     <string name="lang_en_hint">आपके फ़ोन पर ऑफ़लाइन पहचान। सिर्फ़ अंग्रेज़ी।</string>
     <string name="models_title">मॉडल</string>
