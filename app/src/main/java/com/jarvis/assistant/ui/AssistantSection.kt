@@ -19,7 +19,7 @@ import com.jarvis.assistant.contacts.PermissionActivity
 import com.jarvis.assistant.memory.MemoryActivity
 import com.jarvis.assistant.runtime.EmbeddedRuntime
 
-/** The "Assistant" card on the Settings page: AI mode, voice language, safety and memory switches, on-phone model status. */
+/** The "Assistant" card on the Settings page: AI mode, Hinglish replies, safety and memory switches, on-phone model status. */
 object AssistantSection {
     /** Adds the card to [parent] and returns a function that refreshes it (called when the page is shown). */
     fun attach(context: Context, settings: Settings, parent: ViewGroup): () -> Unit {
@@ -41,15 +41,10 @@ object AssistantSection {
 
         val langChips = view.findViewById<ChipGroup>(R.id.speechLangChips)
         val langHint = view.findViewById<TextView>(R.id.speechLangHint)
-        langChips.addChoice(context.getString(R.string.lang_en), "en")
-        langChips.addChoice(context.getString(R.string.lang_hi), "hi")
-        langChips.select(settings.speechLanguage)
-        langHint.setText(langText(settings.speechLanguage))
-        langChips.setOnCheckedStateChangeListener { _, _ ->
-            val lang = langChips.selectedTag ?: "en"
-            settings.speechLanguage = lang
-            langHint.setText(langText(lang))
-        }
+        // Jarvis understands Hindi and English input, but always replies in the user's requested Hinglish.
+        settings.speechLanguage = "hi"
+        langChips.visibility = View.GONE
+        langHint.text = "Jarvis Hindi aur English dono samjhega, aur Hinglish mein reply karega."
 
         view.findViewById<MaterialSwitch>(R.id.confirmSwitch).apply {
             isChecked = settings.confirmSensitive
@@ -138,8 +133,7 @@ object AssistantSection {
             val text = when (state) {
                 ServerHealth.State.OK -> context.getString(R.string.local_running, profile.name)
                 ServerHealth.State.LOADING -> context.getString(R.string.local_loading, profile.name)
-                ServerHealth.State.DOWN ->
-                    context.getString(R.string.local_down, profile.name)
+                ServerHealth.State.DOWN -> context.getString(R.string.local_down, profile.name)
             }
             view.post { status.text = text }
         }, "jarvis-status").apply { isDaemon = true }.start()
@@ -150,7 +144,4 @@ object AssistantSection {
         AiMode.ONLINE -> R.string.mode_online_hint
         AiMode.OFFLINE -> R.string.mode_offline_hint
     }
-
-    private fun langText(lang: String) =
-        if (lang == "hi") R.string.lang_hi_hint else R.string.lang_en_hint
 }

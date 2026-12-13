@@ -37,18 +37,20 @@ class SettingsFragment : Fragment() {
         val activity = requireActivity()
 
         // Voice
-        ui.engineChips.addChoice(getString(R.string.engine_kokoro), "kokoro")
-        ui.engineChips.addChoice(getString(R.string.engine_system), "system")
-        CLOUD_VOICES.forEach { ui.engineChips.addChoice(it.name, it.id) }
-        ui.engineChips.select(settings.voiceEngine)
+        ui.engineChips.addChoice("ULTRON HINGLISH VOICE", "system")
+        settings.voiceEngine = "system"
+        settings.speechLanguage = "hi"
+        ui.engineChips.select("system")
+        ui.engineChips.isEnabled = false
         ui.engineChips.setOnCheckedStateChangeListener { _, _ ->
             saveCloudFields()
             settings.voiceEngine = ui.engineChips.selectedTag ?: "system"
             showVoiceSection()
         }
         refreshers += Setup.bindRows(activity, ui.kokoroRow, listOf(Setup.Item.VOICE))
-        KOKORO_VOICES.forEach { ui.voiceChips.addChoice("${it.name} · ${if (it.accent.startsWith("British")) "UK" else "US"}", it.sid.toString()) }
-        ui.voiceChips.select(settings.kokoroSpeaker.toString())
+        // One fixed voice profile only; alternate speaker chips are intentionally hidden.
+        ui.voiceChips.visibility = View.GONE
+        ui.voiceChips.select("9")
         ui.voiceChips.setOnCheckedStateChangeListener { _, _ ->
             ui.voiceChips.selectedTag?.toIntOrNull()?.let {
                 settings.kokoroSpeaker = it
@@ -140,7 +142,6 @@ class SettingsFragment : Fragment() {
 
     override fun onResume() {
         super.onResume()
-        Kokoro.warmUp(requireContext()) // so Preview responds quickly
         Downloads.listen(onDownload)
         refreshers.forEach { it() }
     }
@@ -211,19 +212,11 @@ class SettingsFragment : Fragment() {
         if (settings.voiceEngine == "kokoro" && !Kokoro.isInstalled(requireContext())) {
             Toast.makeText(requireContext(), getString(R.string.kokoro_not_downloaded), Toast.LENGTH_SHORT).show()
         }
-        val voice = when {
-            cloud != null -> "${cloud.name}"
-            settings.voiceEngine == "system" -> getString(R.string.engine_system)
-            else -> KOKORO_VOICES.firstOrNull { it.sid == settings.kokoroSpeaker }?.name ?: "Jarvis"
-        }
+        val voice = "Ultron"
         ui.previewButton.isEnabled = false
         ui.previewButton.text = getString(R.string.speaking_ellipsis)
         val speaker = preview ?: Speaker(requireContext()).also { preview = it }
-        val previewText = if (settings.speechLanguage == "hi") {
-            "नमस्ते! मैं जार्विस हूँ। आपके सभी सिस्टम तैयार हैं। बताइए, मैं आपकी क्या मदद करूँ?"
-        } else {
-            "Good evening. This is the $voice voice. All systems are online and ready when you are."
-        }
+        val previewText = "Hello! Main Jarvis hoon. Systems ready hain. Bataiye, aaj main aapki kya help kar sakta hoon?"
         speaker.speak(previewText) {
             _ui?.let {
                 it.previewButton.isEnabled = true
