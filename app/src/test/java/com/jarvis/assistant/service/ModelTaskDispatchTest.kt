@@ -74,7 +74,7 @@ class ModelTaskDispatchTest {
 
         assertTrue(AccessibilitySessionGuard.isCurrent(originalSession, originalSession))
         if (AccessibilitySessionGuard.isCurrent(originalSession, null)) stalePhoneActionInvoked = true
+        if (AccessibilitySessionGuard.isCurrent(originalSession, Any())) stalePhoneActionInvoked = true
         assertFalse(stalePhoneActionInvoked)
-        assertFalse(AccessibilitySessionGuard.isCurrent(originalSession, Any()))
     }
 }
