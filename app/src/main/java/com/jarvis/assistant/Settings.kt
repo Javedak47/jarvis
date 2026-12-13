@@ -253,9 +253,12 @@ class Settings(context: Context, preferencesName: String = "jarvis") {
         val previousProfiles = runCatching {
             JSONArray(prefs.getString("profiles", "[]"))
         }.getOrDefault(JSONArray())
-        val previousById = (0 until previousProfiles.length()).associateNotNull { index ->
-            previousProfiles.optJSONObject(index)?.let { it.optString("id") to it }
-                ?.takeIf { it.first.isNotBlank() }
+        val previousById = buildMap<String, JSONObject> {
+            for (index in 0 until previousProfiles.length()) {
+                val previous = previousProfiles.optJSONObject(index) ?: continue
+                val id = previous.optString("id")
+                if (id.isNotBlank()) put(id, previous)
+            }
         }
         val stored = JSONArray(list.map { profile ->
             val previousKey = previousById[profile.id]?.optString("key").orEmpty()
