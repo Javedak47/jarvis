@@ -359,14 +359,23 @@ class FastActionExecutor(
             )
         }
 
-        val summary = results.take(3).mapIndexed { index, item ->
+        val limited = results.take(3)
+        val summary = limited.mapIndexed { index, item ->
             val host = runCatching { java.net.URI(item.url).host }.getOrNull().orEmpty()
             val snippet = item.snippet.take(180)
             "${index + 1}. ${item.title.take(110)}" +
                 (if (snippet.isNotBlank()) " — $snippet" else "") +
                 (if (host.isNotBlank()) " (Source: $host)" else "")
         }.joinToString("\n")
-        return Result(true, true, "Phone internet search results for ${cmd.query}:\n$summary")
+        val analysisContext = limited.joinToString("\n\n") { item ->
+            "Title: ${item.title.take(110)}\nSnippet: ${item.snippet.take(180)}\nSource: ${item.url}"
+        }.take(10_000)
+        return Result(
+            true,
+            true,
+            "Phone internet search results for ${cmd.query}:\n$summary",
+            analysisContext = analysisContext,
+        )
     }
     private fun openSettings(cmd: FastCommand.OpenSettings): Result {
         val action = when (cmd.page) {
