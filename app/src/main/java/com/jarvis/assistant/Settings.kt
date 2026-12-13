@@ -370,6 +370,11 @@ class Settings(context: Context, preferencesName: String = "jarvis") {
         get() = AiMode.parse(prefs.getString("ai_mode", null))
         set(v) = prefs.edit().putString("ai_mode", v.name).apply()
 
+    /** Explicit opt-in for direct in-app web retrieval over the phone's Wi-Fi/mobile data. Off by default. */
+    var phoneInternetSearchEnabled: Boolean
+        get() = prefs.getBoolean("phone_internet_search_enabled", false)
+        set(v) = prefs.edit().putBoolean("phone_internet_search_enabled", v).apply()
+
     /** "en" = offline English recognizer; "hi" = Google recognizer in Hindi (also understands Hinglish). */
     var speechLanguage: String
         get() = prefs.getString("speech_lang", "hi") ?: "hi"
