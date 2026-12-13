@@ -240,8 +240,26 @@ class Settings(context: Context, preferencesName: String = "jarvis") {
     }
 
     private fun writeProfiles(list: List<ModelProfile>) {
+        val previousProfiles = runCatching {
+            JSONArray(prefs.getString("profiles", "[]"))
+        }.getOrDefault(JSONArray())
+        val previousById = buildMap<String, JSONObject> {
+            for (index in 0 until previousProfiles.length()) {
+                val previous = previousProfiles.optJSONObject(index) ?: continue
+                val id = previous.optString("id")
+                if (id.isNotBlank()) put(id, previous)
+            }
+        }
         val stored = JSONArray(list.map { profile ->
-            profile.toJson().put("key", secrets.encrypt(profile.apiKey))
+            val previousKey = previousById[profile.id]?.optString("key").orEmpty()
+            // A failed decrypt is represented in memory as an empty string so the app can
+            // continue safely. Preserve only ciphertext that is actually unreadable; this
+            // protects it during unrelated edits without blocking an intentional key clear.
+            val unreadablePreviousKey = profile.apiKey.isEmpty() &&
+                previousKey.startsWith(SecretStore.PREFIX) &&
+                runCatching { secrets.decrypt(previousKey) }.isFailure
+            val keyToStore = if (unreadablePreviousKey) previousKey else secrets.encrypt(profile.apiKey)
+            profile.toJson().put("key", keyToStore)
         })
         prefs.edit().putString("profiles", stored.toString()).apply()
     }
