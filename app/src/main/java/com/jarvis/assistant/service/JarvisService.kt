@@ -68,6 +68,8 @@ import com.jarvis.assistant.voice.ReplyStreamer
 import com.jarvis.assistant.voice.Kokoro
 import com.jarvis.assistant.ui.MainActivity
 import com.jarvis.assistant.voice.CommandListener
+import com.jarvis.assistant.voice.SpeechRecognitionPolicy
+import com.jarvis.assistant.voice.SpeechRecognitionRoute
 import com.jarvis.assistant.voice.Speaker
 import com.jarvis.assistant.voice.VoiceInput
 import java.util.concurrent.CountDownLatch
@@ -440,49 +442,53 @@ class JarvisService : Service() {
         update("Listening…")
         speaker.warmUp() // load the voice now, so the reply has no delay
         island { it.listening(if (useOfflineAsr) ({ voice.partialText }) else null, { voice.level }) }
-        if (useOfflineAsr) {
-            voice.start()
-            // Keeps transcribing from the wake word on, so "Hey Jarvis, call mum" works in one breath.
-            voice.listenForCommand(if (followUp) FOLLOW_UP_MS else 7000) { text -> onHeard(text, followUp, interrupted) }
-            if (promptIfQuiet) main.postDelayed({
-                // Not muted: if the user starts talking over it, nothing is lost (a stray "yes" is stripped).
-                if (state == State.LISTENING_COMMAND && !voice.speechSinceWake && voice.partialText.isEmpty()) {
-                    val prompt = wakePrompt()
-                    island { it.speaking(prompt) { speaker.level() } }
-                    speaker.speak(prompt) { island { if (it.isShowing) it.speakingDone() } }
+        when (SpeechRecognitionPolicy.select(settings.aiMode, settings.speechLanguage, locked, useOfflineAsr)) {
+            SpeechRecognitionRoute.BUNDLED_OFFLINE -> {
+                voice.start()
+                // Keeps transcribing from the wake word on, so "Hey Jarvis, call mum" works in one breath.
+                voice.listenForCommand(if (followUp) FOLLOW_UP_MS else 7000) { text -> onHeard(text, followUp, interrupted) }
+                if (promptIfQuiet) main.postDelayed({
+                    // Not muted: if the user starts talking over it, nothing is lost (a stray "yes" is stripped).
+                    if (state == State.LISTENING_COMMAND && !voice.speechSinceWake && voice.partialText.isEmpty()) {
+                        val prompt = wakePrompt()
+                        island { it.speaking(prompt) { speaker.level() } }
+                        speaker.speak(prompt) { island { if (it.isShowing) it.speakingDone() } }
+                    }
+                }, 700)
+            }
+            SpeechRecognitionRoute.ANDROID_ON_DEVICE -> {
+                // Android 12+ can expose a true on-device recognizer. Never fall back to a network recognizer in Offline mode.
+                voice.stop()
+                google.listenOnDevice(googleLanguage()) { text ->
+                    if (text == null) {
+                        state = State.IDLE
+                        resumeListening()
+                        update(getString(R.string.offline_hindi_asr_missing))
+                    } else {
+                        onHeard(text, followUp, interrupted)
+                    }
                 }
-            }, 700)
-        } else if (settings.aiMode == AiMode.OFFLINE && settings.speechLanguage == "hi" && !locked) {
-            // Android 12+ can expose a true on-device recognizer. Never fall back to Google's
-            // network recognizer in Offline mode; if the Hindi pack is missing, explain clearly.
-            voice.stop()
-            google.listenOnDevice(googleLanguage()) { text ->
-                if (text == null) {
-                    state = State.IDLE
-                    resumeListening()
-                    update(getString(R.string.offline_hindi_asr_missing))
-                } else {
-                    onHeard(text, followUp, interrupted)
+            }
+            SpeechRecognitionRoute.UNAVAILABLE -> {
+                state = State.IDLE
+                resumeListening()
+                val message = when {
+                    locked -> "Unlock Jarvis to use voice commands."
+                    settings.speechLanguage == "hi" ->
+                        "Hindi/Hinglish offline speech recognition is not available from Android on this phone. Install an offline Hindi speech pack or switch to Auto/Online mode."
+                    else ->
+                        "Offline English speech recognition is not installed. Download it in Settings, switch to Online/Auto, or type your command."
                 }
+                update(message)
             }
-        } else if (settings.aiMode == AiMode.OFFLINE || locked) {
-            state = State.IDLE
-            resumeListening()
-            val message = when {
-                locked -> "Unlock Jarvis to use voice commands."
-                settings.speechLanguage == "hi" ->
-                    "Hindi/Hinglish offline speech recognition is not available from Android on this phone. Install an offline Hindi speech pack or switch to Auto/Online mode."
-                else ->
-                    "Offline English speech recognition is not installed. Download it in Settings, switch to Online/Auto, or type your command."
+            SpeechRecognitionRoute.GENERAL_ANDROID -> {
+                voice.stop() // Android's general recognizer needs the microphone
+                val heard: (String?) -> Unit = { text -> onHeard(text, followUp) }
+                val listenOnline = {
+                    if (!locked && settings.aiMode != AiMode.OFFLINE) google.listen(googleLanguage(), heard) else heard(null)
+                }
+                if (followUp) listenOnline() else say(wakePrompt(), then = listenOnline)
             }
-            update(message)
-        } else {
-            voice.stop() // Google's recognizer needs the microphone
-            val heard: (String?) -> Unit = { text -> onHeard(text, followUp) }
-            val listenOnline = {
-                if (!locked && settings.aiMode != AiMode.OFFLINE) google.listen(googleLanguage(), heard) else heard(null)
-            }
-            if (followUp) listenOnline() else say(wakePrompt(), then = listenOnline)
         }
     }
 
