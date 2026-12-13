@@ -37,7 +37,7 @@ class GeminiModelsTest {
     }
 
     @Test
-    fun autoDoesNotSelectRetiredOrPaidOnlyModelsWhenNoFreeModelIsListed() {
+    fun autoDoesNotSelectPremiumOrUnsupportedModelsWhenNoFreeModelIsListed() {
         assertNull(
             GeminiModels.pick(listOf("models/gemini-4-argon", "models/gemini-4-carbon", "models/gemini-4-neon", "models/gemini-4-hydrogen")),
         )
