@@ -970,16 +970,20 @@ class JarvisService : Service() {
 
         worker.execute {
             val result = try {
-                if (phoneAction) {
-                    withUi(true, AgentResult(false, "I'm still finishing the previous task. Please try again in a moment.")) {
-                        if (!waitForUnlock(id)) return@withUi AgentResult(false, UNLOCK_PROMPT)
-                        // Tapping through apps doesn't count as using the phone, so without this the screen timed out
-                        // and locked part way through a longer task, which stopped it after the first steps.
-                        keepScreenOn { PhoneAgent(settings, hostFor(id), aiRouter).run(task, earlier) }
-                    }
-                } else {
-                    if (waitForUnlock(id)) runChatTask(task, earlier, id) else AgentResult(false, UNLOCK_PROMPT)
-                }
+                ModelTaskDispatch.run(
+                    type = type,
+                    phone = {
+                        withUi(true, AgentResult(false, "I'm still finishing the previous task. Please try again in a moment.")) {
+                            if (!waitForUnlock(id)) return@withUi AgentResult(false, UNLOCK_PROMPT)
+                            // Tapping through apps doesn't count as using the phone, so without this the screen timed out
+                            // and locked part way through a longer task, which stopped it after the first steps.
+                            keepScreenOn { PhoneAgent(settings, hostFor(id), aiRouter).run(task, earlier) }
+                        }
+                    },
+                    chat = {
+                        if (waitForUnlock(id)) runChatTask(task, earlier, id) else AgentResult(false, UNLOCK_PROMPT)
+                    },
+                )
             } catch (e: Throwable) {
                 Log.e(TAG, "task failed", e)
                 AgentResult(false, "Something went wrong: ${e.message}")
