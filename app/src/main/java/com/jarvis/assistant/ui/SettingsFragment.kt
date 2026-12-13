@@ -142,7 +142,6 @@ class SettingsFragment : Fragment() {
 
     override fun onResume() {
         super.onResume()
-        Kokoro.warmUp(requireContext()) // so Preview responds quickly
         Downloads.listen(onDownload)
         refreshers.forEach { it() }
     }
