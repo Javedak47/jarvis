@@ -378,6 +378,11 @@ class Settings(context: Context, preferencesName: String = "jarvis") {
         get() = prefs.getBoolean("phone_internet_search_enabled", false)
         set(v) = prefs.edit().putBoolean("phone_internet_search_enabled", v).apply()
 
+    /** Send retrieved snippets to the selected AI model for analysis only after separate consent. */
+    var analyzeSearchWithAi: Boolean
+        get() = prefs.getBoolean("analyze_search_with_ai", false)
+        set(v) = prefs.edit().putBoolean("analyze_search_with_ai", v).apply()
+
     /** "en" = offline English recognizer; "hi" = Google recognizer in Hindi (also understands Hinglish). */
     var speechLanguage: String
         get() = prefs.getString("speech_lang", "hi") ?: "hi"
