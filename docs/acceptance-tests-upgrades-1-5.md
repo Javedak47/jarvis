@@ -108,3 +108,21 @@ Confirmed boundary: transcript isolation is present; durable-memory isolation is
 
 ### Current implementation decision
 No production code is changed by this audit-document update. The service call chain is now traced, but a safe production fix still needs coordinated changes across the request context, ModelGate, AiRouter, MemoryStore, MemoryManager, migrations, and tests. Do not apply a schema-only patch or claim privacy is fixed until all prompt reads are scope-filtered and tests prove it.
+
+
+### Additional phone-agent prompt path trace (master audit)
+
+A second prompt-construction path was inspected after the chat-only trace:
+- `JarvisService.runModelTask` captures the selected `chatId` and pins it in `chatForTask[id]`.
+- For `TaskType.PHONE`, the worker constructs `PhoneAgent(settings, hostFor(id), aiRouter)` and calls `PhoneAgent.run(task, earlier)`. The transcript list is passed, but the immutable conversation ID is not.
+- `PhoneAgent.contextNotes(task, profile)` calls `gate.memoryContext(task, profile)` without a conversation ID, just like the chat path.
+- Therefore both CHAT and PHONE model prompts currently reach the same unscoped durable-memory API. A fix limited to `runChatTask` would leave the phone-agent prompt path exposed.
+
+### Implementation boundary checklist (before production patch)
+- [ ] Carry a typed request context (including immutable conversation ID) into both CHAT and PHONE model paths.
+- [ ] Pass the same request context into every `ModelGate.memoryContext` call; prohibit re-reading active conversation during an in-flight request.
+- [ ] Enumerate all durable-memory writers: `MemoryIntent` handling / `FastActionExecutor`, `MemoryManager.savePreference/saveFact`, and task-history recording. Decide which records are intentionally global and which are conversation-private.
+- [ ] Keep global app aliases/command vocabulary separate from private facts; do not accidentally scope core command-learning data to a chat.
+- [ ] Add tests for both chat and phone prompt paths, plus memory write/edit/forget/export paths.
+
+This additional trace confirms that the privacy fix must cover both model entry paths. No production implementation or privacy pass is claimed by this audit update.
