@@ -209,3 +209,15 @@ A release candidate requires:
 - The passing emulator instrumentation currently covers the four Keystore/credential tests. VoiceInput lifecycle coverage is JVM/Robolectric, not Android instrumentation.
 - PR #3 now has 99 commits and 30 changed files. PR #5 remains a separate open Draft follow-up and must not be merged as-is. Do not merge PR #3 without explicit owner approval.
 - Remaining acceptance gaps: physical MT2111 Android 14 microphone/wake-word behavior, Hindi/English speech and TTS, local-model performance, Accessibility/WhatsApp confirmation, offline no-cloud routing, and background/process-death recovery. No release-readiness claim is made.
+
+
+## CI verification addendum — 2026-12-13 (PR #3 head 9237e07)
+
+- Exact PR #3 source head: `9237e07b573e4b8d30bffba2dfe1c8c7a3fef8ad`.
+- Pull-request CI Run #373 (ID `49010981833`) completed successfully on this exact head. The build job passed Debug APK assembly, JVM unit tests, lint, verified APK artifact upload and test/lint report upload.
+- Android instrumentation job also passed on the API 34 x86_64 emulator. This run therefore verifies both CI jobs on the same current PR head; earlier emulator-offline and shell-script failures are not present in this run.
+- Push CI Run #372 (ID `49010980232`) also completed successfully.
+- PR #3 remains open and unmerged. GitHub reports mergeable=true; it is 118 commits ahead of master and 0 commits behind, with 44 changed files. No formal PR reviews or inline review threads were recorded at this checkpoint.
+- Source review of SecretStore, Settings credential migration, ActionConfirmation, SensitiveActions, AiRouter, Accessibility action gates and GGUF resume/install handling found the intended fail-closed confirmation and credential-integrity protections in the inspected paths. This is a focused source review, not proof that every app flow is defect-free.
+- Remaining release blockers: MT2111 Android 14 physical-device acceptance (microphone/wake-word, Hindi/English speech and TTS, Accessibility/WhatsApp, offline no-cloud routing, local model and process recovery); trusted model checksum verification; and the product gaps listed above. Emulator success does not satisfy device acceptance.
+- Do not merge PR #3 without explicit owner approval.
