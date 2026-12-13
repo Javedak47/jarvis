@@ -57,8 +57,9 @@ class HomeFragment : Fragment() {
         ui.modelPill.setOnClickListener { (activity as? MainActivity)?.goTo(R.id.nav_models) }
         ui.setupBanner.setOnClickListener {
             val needsModel = settings.primary() == null && !(settings.embeddedRuntimeEnabled && EmbeddedRuntime.get(requireContext()).isSupported())
-            val needsPermissions = Setup.remaining(requireContext()).any { it.required }
-            (activity as? MainActivity)?.goTo(if (needsModel && !needsPermissions) R.id.nav_models else R.id.nav_settings)
+            // Configure a chat model first. Accessibility is optional for ordinary chat,
+            // so a pending phone-control permission must never hide the Models setup path.
+            (activity as? MainActivity)?.goTo(if (needsModel) R.id.nav_models else R.id.nav_settings)
         }
         return ui.root
     }
