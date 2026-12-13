@@ -117,6 +117,16 @@ class Settings(context: Context, preferencesName: String = "jarvis") {
     private val secrets = SecretStore()
 
     init {
+        // One-time migration to the single Ultron-inspired voice profile.
+        // Keep local engines as language/device fallbacks, but expose no alternate choices.
+        if (!prefs.getBoolean("ultron_voice_migrated", false)) {
+            prefs.edit()
+                .putString("voice_engine", "kokoro")
+                .putInt("kokoro_sid", 9) // George: bundled British male voice
+                .putFloat("voice_speed", 0.90f)
+                .putBoolean("ultron_voice_migrated", true)
+                .apply()
+        }
         // Older releases enabled screenshots by default. Reset that legacy default once so every upgrade
         // requires a fresh, explicit opt-in before screen content can be sent to an AI provider.
         if (!prefs.getBoolean("screenshots_privacy_migrated", false)) {
