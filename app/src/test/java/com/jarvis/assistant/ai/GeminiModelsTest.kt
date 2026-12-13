@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.jarvis.assistant.ModelProfile
 
 class GeminiModelsTest {
 
@@ -36,5 +37,17 @@ class GeminiModelsTest {
     fun emptyOrAutoMeansPickForMe() {
         assertTrue(GeminiModels.isAuto(""))
         assertTrue(GeminiModels.isAuto("Auto"))
+    }
+
+    @Test
+    fun retiredGeminiFourArgonIsMigratedToAuto() {
+        assertEquals("auto", ModelProfile.migrateModelId("gemini", "gemini-4-argon"))
+        assertEquals("auto", ModelProfile.migrateModelId("gemini", "models/gemini-4-argon"))
+    }
+
+    @Test
+    fun migrationDoesNotChangeOtherGeminiModelsOrProviders() {
+        assertEquals("gemini-2.5-flash", ModelProfile.migrateModelId("gemini", "gemini-2.5-flash"))
+        assertEquals("gemini-4-argon", ModelProfile.migrateModelId("custom", "gemini-4-argon"))
     }
 }
