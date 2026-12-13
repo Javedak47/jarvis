@@ -10,6 +10,8 @@ internal object ProviderHttpErrorHints {
         val lower = raw.lowercase()
         val status = Regex("""HTTP\s+(\d{3})""").find(raw)?.groupValues?.getOrNull(1)?.toIntOrNull()
         return when {
+            status == 404 && lower.contains("deprecated") ->
+                "The configured $provider model '$model' is deprecated. Select a currently supported model ID that is available to your API project, then test the connection again. Jarvis did not switch models or change your settings automatically."
             status == 404 && (lower.contains("model_not_found") || lower.contains("model not found")) ->
                 "Model '$model' is not available to this $provider API key/project, or the model ID is incorrect. Check the exact model ID and its access in the provider dashboard, then test again. Jarvis did not change your model automatically."
             status == 404 ->
