@@ -9,7 +9,6 @@ import android.speech.tts.TextToSpeech
 import androidx.core.content.ContextCompat
 import com.jarvis.assistant.Settings
 import com.jarvis.assistant.accessibility.JarvisAccessibilityService
-import com.jarvis.assistant.voice.VoiceInput
 import com.jarvis.assistant.voice.WakeModel
 
 /**
@@ -31,7 +30,6 @@ data class DeviceCapabilities(
         fun detect(
             context: Context,
             settings: Settings,
-            voice: VoiceInput,
             runtime: EmbeddedRuntime,
         ): DeviceCapabilities {
             val app = context.applicationContext
@@ -58,7 +56,7 @@ data class DeviceCapabilities(
             // The keyword model must actually be installed and loaded. Merely having a mic
             // or a compatible CPU is not enough to promise hands-free activation.
             val wakeWordAvailable = microphoneGranted && settings.wakeWordEnabled &&
-                WakeModel.isInstalled(app) && voice.hasWakeWord
+                WakeModel.isInstalled(app)
 
             // Check the connected service instance, not the saved accessibility toggle:
             // Android/OEM restrictions can prevent the service from becoming active.
