@@ -92,6 +92,12 @@ class SystemVoice(context: Context) : VoiceEngine {
                 }
                 appliedLocale = wanted
             }
+            // Android TTS is the Hindi/device fallback for the single Ultron-inspired profile.
+            // A lower pitch and slightly slower cadence give it a restrained, heavier delivery.
+            runCatching {
+                tts.setPitch(0.82f)
+                tts.setSpeechRate(0.92f)
+            }.onFailure { android.util.Log.w("SystemVoice", "Could not apply Ultron TTS styling", it) }
             val id = UUID.randomUUID().toString()
             pending[id] = onDone
             if (tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, id) == TextToSpeech.ERROR) finish(id, failed = true)
