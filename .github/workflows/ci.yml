@@ -103,10 +103,6 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    # Make the emulator's software-translation opt-in available to the entire job,
-    # including the runner action and any emulator child processes it starts.
-    env:
-      ANDROID_I_WANT_MY_TCG: "yes"
     steps:
       - uses: actions/checkout@v4
 
@@ -129,6 +125,18 @@ jobs:
           path: app/src/main/jniLibs/*/libllama_server.so
           key: llama-server-three-abis-${{ env.LLAMA_CPP_REF }}-${{ hashFiles('scripts/build-llama-android.sh') }}
 
+      # The hosted runner exposes /dev/kvm but may not grant the runner user access.
+      # Fix device-node permissions so the emulator can use KVM instead of very slow TCG.
+      - name: Enable KVM access for Android emulator
+        run: |
+          if [ -e /dev/kvm ]; then
+            sudo chmod 666 /dev/kvm
+            ls -l /dev/kvm
+          else
+            echo "::error::KVM device /dev/kvm is not available on this runner."
+            exit 1
+          fi
+
       - name: Run Android instrumentation tests on API 34 emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -137,8 +145,8 @@ jobs:
           arch: x86_64
           profile: pixel_2
           force-avd-creation: true
-          # GitHub-hosted Ubuntu runners provide KVM. Keep hardware acceleration enabled;
-          # forcing software CPU emulation made API 34 boot extremely slow and ADB stayed offline.
+          # Use KVM hardware acceleration; software TCG caused prolonged ADB-offline boots.
+          disable-linux-hw-accel: false
           emulator-options: -memory 4096 -cores 4 -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back none -camera-front none -no-metrics
           emulator-boot-timeout: 900
           disable-animations: true
