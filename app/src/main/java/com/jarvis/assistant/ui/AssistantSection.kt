@@ -41,9 +41,11 @@ object AssistantSection {
 
         val phoneSearchSwitch = view.findViewById<MaterialSwitch>(R.id.phoneInternetSearchSwitch)
         val searchAnalysisSwitch = view.findViewById<MaterialSwitch>(R.id.searchAnalysisSwitch)
-        phoneSearchSwitch.isChecked = settings.phoneInternetSearchEnabled
+        val phoneSearchEnabled = settings.phoneInternetSearchEnabled
+        if (!phoneSearchEnabled) settings.analyzeSearchWithAi = false
+        phoneSearchSwitch.isChecked = phoneSearchEnabled
         searchAnalysisSwitch.isChecked = settings.analyzeSearchWithAi
-        searchAnalysisSwitch.isEnabled = settings.phoneInternetSearchEnabled
+        searchAnalysisSwitch.isEnabled = phoneSearchEnabled
         phoneSearchSwitch.setOnCheckedChangeListener { _, checked ->
             settings.phoneInternetSearchEnabled = checked
             searchAnalysisSwitch.isEnabled = checked
