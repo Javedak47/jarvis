@@ -17,7 +17,7 @@ class GeminiModelsTest {
                     "models/gemini-4-carbon",
                     "models/gemini-4-neon",
                     "models/gemini-3.8-flash",
-                    "models/gemini-3.8-flash",
+                    "models/gemini-3.6-flash",
                 ),
             ),
         )
