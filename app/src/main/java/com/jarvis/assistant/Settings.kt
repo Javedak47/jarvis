@@ -182,7 +182,7 @@ class Settings(context: Context, preferencesName: String = "jarvis") {
         // Persist safe model-ID migrations and older plaintext-key encryption on first read.
         val modelIdsMigrated = (0 until arr.length()).any { i ->
             val stored = arr.getJSONObject(i)
-            migrateModelId(stored.optString("provider", "custom"), stored.optString("model")) != stored.optString("model")
+            ModelProfile.migrateModelId(stored.optString("provider", "custom"), stored.optString("model")) != stored.optString("model")
         }
         val plaintextKeys = (0 until arr.length()).any { i ->
             val key = arr.getJSONObject(i).optString("key")
