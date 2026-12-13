@@ -966,7 +966,6 @@ class JarvisService : Service() {
     private fun runModelTask(task: String, id: Int, type: TaskType) {
         scheduleAck(id)
         val earlier = if (settings.aiMode == AiMode.OFFLINE || locked) emptyList() else recentConversation()
-        val phoneAction = type == TaskType.PHONE
 
         worker.execute {
             val result = try {
