@@ -53,3 +53,16 @@ Status: audit/test specification only. This document does not claim that the fiv
 
 ## Release gate
 All five sections need automated tests passing. Device-required items must be either PASS with evidence or explicitly BLOCKED with reason; no blanket “complete” status while any critical item is blocked. Keep master unchanged until review and acceptance evidence are complete.
+
+
+## Existing test coverage found on master (audit update)
+
+These tests already exist and should be retained/extended rather than duplicated:
+- Self-learning: `MemoryStoreTest` covers phrase corrections, taught app aliases, replacement, and forgetting. Missing proof: process-recreation persistence for corrections and end-to-end correction-to-command execution.
+- Self-recovery: `RuntimeConfigTest` covers supervisor decision policy, backoff, and give-up threshold. Missing proof: actual child process crash/hang/restart/cleanup; current policy tests alone do not exercise `EmbeddedRuntime` supervision.
+- Smart memory: `ChatStoreInstrumentedTest` verifies two conversation histories stay separate. `MemoryStoreTest` covers task history and excludes task steps from prompt context. Missing proof: memory facts/preferences scoped to conversation/contact identity; current `MemoryStore` facts appear globally stored rather than keyed by conversation.
+- Phone agent: `ActionConfirmationTest`, `SensitiveActionsTest`, and `SensitiveActionsInstrumentedTest` cover action-bound, expiring, one-shot consent policy. Missing proof: real external-app actions, accessibility disconnects, and end-to-end cancellation on device.
+- Voice: `CleanTranscriptTest` covers wake-word cleanup and stop phrases; `SpeechRecognitionPolicyTest` covers Hindi route selection. Missing proof: Hindi/Hinglish transcript corpus accuracy and real microphone/ASR execution. Route selection is not proof of recognition quality.
+
+## Audit verdict
+Existing unit/instrumentation tests provide useful foundations, but no source reviewed so far proves all five acceptance gates pass. Highest-priority gap is conversation/contact-scoped memory: chat histories are separated, but durable memory facts/preferences are not demonstrated as scoped to those conversations. Treat this as a blocker for the strict no-cross-contact-leakage requirement until implemented and tested.
