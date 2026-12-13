@@ -4,7 +4,33 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class ActionConfirmationTest {\n    @Test fun approvalExpiresAfterThirtySecondsAndCannotBeReused() {\n        var now = 1_000L\n        val gate = ActionConfirmation { now }\n        gate.grant("May I send this message to Alex?", "yes", "screen-a", "send-button-a")\n        now += ActionConfirmation.MAX_AGE_MILLIS + 1\n        assertFalse(gate.consume(SensitiveActions.ActionKind.SEND, "screen-a", "send-button-a"))\n        assertFalse(gate.hasPending())\n        assertFalse(gate.consume(SensitiveActions.ActionKind.SEND, "screen-a", "send-button-a"))\n    }\n\n    @Test fun approvalCanBeUsedAtExpiryBoundary() {\n        var now = 1_000L\n        val gate = ActionConfirmation { now }\n        gate.grant("May I send this message to Alex?", "yes", "screen-a", "send-button-a")\n        now += ActionConfirmation.MAX_AGE_MILLIS\n        assertTrue(gate.consume(SensitiveActions.ActionKind.SEND, "screen-a", "send-button-a"))\n    }\n\n    @Test fun approvalRejectsClockMovingBackwards() {\n        var now = 2_000L\n        val gate = ActionConfirmation { now }\n        gate.grant("May I send this message to Alex?", "yes", "screen-a", "send-button-a")\n        now = 1_999L\n        assertFalse(gate.consume(SensitiveActions.ActionKind.SEND, "screen-a", "send-button-a"))\n    }
+class ActionConfirmationTest {
+    @Test fun approvalExpiresAfterThirtySecondsAndCannotBeReused() {
+        var now = 1_000L
+        val gate = ActionConfirmation { now }
+        gate.grant("May I send this message to Alex?", "yes", "screen-a", "send-button-a")
+        now += ActionConfirmation.MAX_AGE_MILLIS + 1
+        assertFalse(gate.consume(SensitiveActions.ActionKind.SEND, "screen-a", "send-button-a"))
+        assertFalse(gate.hasPending())
+        assertFalse(gate.consume(SensitiveActions.ActionKind.SEND, "screen-a", "send-button-a"))
+    }
+
+    @Test fun approvalCanBeUsedAtExpiryBoundary() {
+        var now = 1_000L
+        val gate = ActionConfirmation { now }
+        gate.grant("May I send this message to Alex?", "yes", "screen-a", "send-button-a")
+        now += ActionConfirmation.MAX_AGE_MILLIS
+        assertTrue(gate.consume(SensitiveActions.ActionKind.SEND, "screen-a", "send-button-a"))
+    }
+
+    @Test fun approvalRejectsClockMovingBackwards() {
+        var now = 2_000L
+        val gate = ActionConfirmation { now }
+        gate.grant("May I send this message to Alex?", "yes", "screen-a", "send-button-a")
+        now = 1_999L
+        assertFalse(gate.consume(SensitiveActions.ActionKind.SEND, "screen-a", "send-button-a"))
+    }
+
     @Test fun approvalIsOneShotAndBoundToActionAndScreen() {
         val gate = ActionConfirmation()
         gate.grant("May I send this message to Alex?", "yes", "screen-a", "send-button-a")
