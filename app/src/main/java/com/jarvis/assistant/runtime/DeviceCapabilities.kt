@@ -39,7 +39,11 @@ data class DeviceCapabilities(
 
             val chatConfigured = settings.modelsInOrder().any { profile ->
                 val config = profile.toConfig()
-                profile.model.isNotBlank() && (!profile.preset.needsKey || config.apiKey.isNotBlank())
+                val endpointCanBeUsed = com.jarvis.assistant.ai.Endpoints.secure(config.baseUrl) ||
+                    com.jarvis.assistant.ai.Endpoints.isLoopback(config.baseUrl)
+                profile.model.isNotBlank() &&
+                    endpointCanBeUsed &&
+                    (!profile.preset.needsKey || config.apiKey.isNotBlank())
             }
 
             val ttsAvailable = runCatching {
