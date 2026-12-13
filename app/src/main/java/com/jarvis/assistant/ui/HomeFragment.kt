@@ -38,6 +38,9 @@ class HomeFragment : Fragment() {
         ui.historyButton.setOnClickListener {
             startActivity(Intent(requireContext(), MemoryActivity::class.java).putExtra(MemoryActivity.EXTRA_HISTORY, true))
         }
+        ui.chatsButton.setOnClickListener {
+            startActivity(Intent(requireContext(), ChatsActivity::class.java))
+        }
         ui.sendButton.setOnClickListener { runTypedCommand() }
         ui.commandInput.setOnEditorActionListener { _, id, _ ->
             if (id == EditorInfo.IME_ACTION_SEND) { runTypedCommand(); true } else false
