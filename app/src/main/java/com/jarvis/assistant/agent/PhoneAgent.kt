@@ -222,7 +222,7 @@ class PhoneAgent(
                         a11y.tap(id, { !host.isCancelled }, confirmed = confirmed,
                             approvedKind = if (confirmed) kind else null,
                             expectedScreenFingerprint = approvalFingerprint.takeIf { settings.confirmSensitive && confirmed }).also {
-                            if (settings.confirmSensitive && kind != null && it.startsWith("Tapped [")) host.onIrreversible()
+                            if ((settings.confirmSensitive && kind != null || SensitiveActions.isOrdinarySendLabel(label)) && it.startsWith("Tapped [")) host.onIrreversible()
                         }
                     }
                 }
@@ -255,7 +255,7 @@ class PhoneAgent(
                     } else a11y.tapPoint(x, y, confirmed = confirmed,
                         approvedKind = if (confirmed) kind else null,
                         expectedScreenFingerprint = approvalFingerprint.takeIf { settings.confirmSensitive && confirmed }).also {
-                        if (settings.confirmSensitive && kind != null && it == "Tapped point.") host.onIrreversible()
+                        if ((settings.confirmSensitive && kind != null || SensitiveActions.isOrdinarySendLabel(label)) && it == "Tapped point.") host.onIrreversible()
                     }
                 }
                 "swipe" -> {
@@ -386,7 +386,8 @@ class PhoneAgent(
          */
         fun staticPrompt(onPhone: Boolean, confirmSensitive: Boolean = true): String {
             val confirm = if (confirmSensitive) {
-                "- Prepare the exact recipient and content first. Immediately before sending, calling, paying, deleting, sharing or publishing, use ask_user to confirm the exact action and target. After yes, do not change the screen, recipient or content; perform that matching action immediately. Consent is one-time and screen-bound.\n"
+                "- Ask with ask_user before calls, payments, purchases, transfers, deleting data, sharing/publishing externally, or security/account changes. Confirm the exact action and target; approval is one-time and screen-bound.\\n" +
+                "- An explicit spoken command to send an ordinary message/email or reply is sufficient authorization: do NOT ask for a second confirmation just because a Send/Reply button is present. First verify the intended recipient and exact content on screen. If the recipient or content is ambiguous, ask a clarifying question.\\n"
             } else ""
             if (onPhone) {
                 return """
