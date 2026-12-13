@@ -43,9 +43,7 @@ object AssistantSection {
         val langHint = view.findViewById<TextView>(R.id.speechLangHint)
         // Jarvis understands Hindi and English input, but always replies in the user's requested Hinglish.
         settings.speechLanguage = "hi"
-        langChips.addChoice("Hinglish · Hindi + English mix", "hi")
-        langChips.select("hi")
-        langChips.isEnabled = false
+        langChips.visibility = View.GONE
         langHint.text = "Jarvis Hindi aur English dono samjhega, aur Hinglish mein reply karega."
 
         view.findViewById<MaterialSwitch>(R.id.confirmSwitch).apply {
