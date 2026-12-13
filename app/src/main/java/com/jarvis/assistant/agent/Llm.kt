@@ -46,6 +46,9 @@ interface ChatSession {
     /** Send the initial user message, or tool outputs for the previous turn's tool calls. */
     fun send(userText: String?, toolOutputs: List<ToolOutput>): AssistantTurn
 
+    /** The actual model ID used for the most recent request, when the provider exposes it. */
+    fun resolvedModelId(): String? = null
+
     /**
      * Like [send], but also reports the reply text piece by piece as it arrives, for providers that can stream it. Others
      * report the whole reply once at the end, so callers need no special case.
@@ -58,8 +61,15 @@ object Llm {
     /** Sends a tiny request to check the address, key and model. Returns the reply text; throws on failure. */
     fun test(config: ProviderConfig): String {
         val ping = ToolSpec("ping", "Reply received.", obj("ok" to bool("Always true."), required = listOf("ok")))
-        val turn = newSession(config, "You are being tested. Reply with the single word OK.", listOf(ping)).send("Say OK.", emptyList())
-        return turn.text.ifBlank { if (turn.toolCalls.isNotEmpty()) "OK (tool call)" else turn.stopNote ?: "OK" }
+        val session = newSession(config, "You are being tested. Reply with the single word OK.", listOf(ping))
+        val turn = session.send("Say OK.", emptyList())
+        val reply = when {
+            turn.text.isNotBlank() -> turn.text
+            turn.toolCalls.isNotEmpty() -> "OK (tool call)"
+            else -> throw java.io.IOException("The model returned an empty response.")
+        }
+        val model = session.resolvedModelId()
+        return if (model.isNullOrBlank()) reply else "$reply · model: $model"
     }
 
     fun newSession(config: ProviderConfig, system: String, tools: List<ToolSpec>): ChatSession {
