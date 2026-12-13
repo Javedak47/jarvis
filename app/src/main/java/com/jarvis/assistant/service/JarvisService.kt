@@ -60,6 +60,7 @@ import com.jarvis.assistant.router.AppMatcher
 import com.jarvis.assistant.router.FastActionExecutor
 import com.jarvis.assistant.router.FastCommand
 import com.jarvis.assistant.router.FastCommandRouter
+import com.jarvis.assistant.router.SearchAnalysisPrompt
 import com.jarvis.assistant.router.MemoryIntent
 import com.jarvis.assistant.router.MemoryIntentParser
 import com.jarvis.assistant.router.PhraseCorrector
