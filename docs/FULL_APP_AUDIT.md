@@ -233,3 +233,15 @@ A release candidate requires:
 - Remaining release blockers are unchanged: MT2111 Android 14 physical-device acceptance (microphone/wake-word, Hindi/English speech and TTS, Accessibility/WhatsApp, offline no-cloud routing, local-model performance and process recovery), independently trusted model checksum sources, and the product gaps listed above.
 - Recheck and reconcile historical audit summaries before using them as current status: earlier sections refer to older heads and run numbers by design and are retained for traceability.
 - Do not merge PR #3 without explicit owner approval.
+
+
+## CI verification addendum — 2026-12-13 (PR #3 head b21902e)
+
+- Exact PR #3 source head: `b21902e14ecbacc1df22403e8121c37e50ba45b4`.
+- Pull-request CI Run #417 (ID `49093650447`) completed with conclusion **success** on this exact head.
+- Build job passed: Debug APK assembly, JVM unit tests, lint, verified debug APK artifact upload and test/lint report upload.
+- Android instrumentation job passed on the API 34 x86_64 emulator. The API 34 instrumentation report artifact was uploaded.
+- The run produced a `jarvis-debug-apk` artifact (ID `16668025900`) and instrumentation reports (ID `16668972021`); both were unexpired at the audit checkpoint.
+- This verifies the current PR head in CI only. It does not prove operation on the physical OnePlus MT2111, other OEM devices, microphone/audio hardware, wake word, Accessibility, WhatsApp, Hindi offline recognition or local-model performance.
+- PR #3 remains open, unmerged and reported mergeable=true. No merge was performed. Owner approval is still required before merge.
+- The latest compatibility note must be read with this addendum: API 34 emulator CI is green, while the multi-API/OEM matrix and physical-device acceptance remain outstanding.
