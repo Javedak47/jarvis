@@ -215,7 +215,11 @@
     <string name="item_speech_sub">English commands only · 57 MB. Hindi uses Android speech recognition; offline use depends on an installed Android Hindi pack.</string>
     <string name="item_voice_title">Kokoro voice</string>
     <string name="item_voice_sub">Natural on-device voice · 100 MB</string>
-    <string name="toast_a11y">Tap \"Installed apps\" (or \"Downloaded apps\"), then \"Jarvis phone control\", and switch it on.</string>
+    <string name="a11y_setup_title">Enable Jarvis phone control</string>
+    <string name="a11y_setup_message">Choose Accessibility settings to enable Jarvis phone control. If Jarvis is missing or blocked, open App info and, on Android 13 or later, use the ⋮ menu to allow restricted settings, then return to Accessibility settings.</string>
+    <string name="a11y_open_settings">Accessibility settings</string>
+    <string name="a11y_open_app_info">App info</string>
+    <string name="toast_a11y">Find Installed apps or Downloaded apps, then Jarvis phone control. If Jarvis is missing or blocked, open App info and allow restricted settings from the ⋮ menu.</string>
     <string name="toast_battery">Find Jarvis in the list and set it to \"Don\'t optimise\" or \"Unrestricted\".</string>
     <string name="unpacking">Unpacking…</string>
     <string name="downloading_percent">Downloading… %1$d%%</string>
