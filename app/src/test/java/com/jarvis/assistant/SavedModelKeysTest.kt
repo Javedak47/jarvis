@@ -30,4 +30,17 @@ class SavedModelKeysTest {
     fun newGeminiModelsPickTheirModelThemselves() {
         assertEquals("auto", PROVIDERS.first { it.id == "gemini" }.defaultModel)
     }
+
+    @Test
+    fun openAiUsesTheCurrentSupportedChatCompletionsDefault() {
+        assertEquals("gpt-6.2-sol", PROVIDERS.first { it.id == "openai" }.defaultModel)
+    }
+
+    @Test
+    fun retiredBuiltInOpenAiDefaultMigratesButCustomModelIdsDoNotChange() {
+        assertEquals("gpt-6.2-sol", ModelProfile.migrateModelId("openai", "gpt-5"))
+        assertEquals("gpt-6.2-sol", ModelProfile.migrateModelId("openai", "gpt-5-2025-08-07"))
+        assertEquals("gpt-5.5", ModelProfile.migrateModelId("openai", "gpt-5.5"))
+        assertEquals("gpt-5", ModelProfile.migrateModelId("custom", "gpt-5"))
+    }
 }

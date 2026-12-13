@@ -24,7 +24,7 @@ data class ProviderPreset(
 
 val PROVIDERS = listOf(
     ProviderPreset("anthropic", "Claude (Anthropic)", ApiKind.ANTHROPIC, "https://api.anthropic.com", "claude-opus-5-5", true),
-    ProviderPreset("openai", "OpenAI", ApiKind.OPENAI_COMPATIBLE, "https://api.openai.com/v1", "gpt-5", true),
+    ProviderPreset("openai", "OpenAI", ApiKind.OPENAI_COMPATIBLE, "https://api.openai.com/v1", "gpt-6.2-sol", true),
     ProviderPreset("lmstudio", "LM Studio (local)", ApiKind.OPENAI_COMPATIBLE, "https://192.168.1.100:1234/v1", "local-model", false),
     ProviderPreset("ollama", "Ollama (local)", ApiKind.OPENAI_COMPATIBLE, "https://192.168.1.100:11434/v1", "qwen2.5:14b", false),
     ProviderPreset("openrouter", "OpenRouter", ApiKind.OPENAI_COMPATIBLE, "https://openrouter.ai/api/v1", "anthropic/claude-opus-5-5", true),
@@ -63,6 +63,10 @@ data class ModelProfile(
         .put("model", model).put("effort", effort)
 
     companion object {
+        /** Upgrade only the retired built-in OpenAI default; never rewrite a user-selected model. */
+        internal fun migrateModelId(providerId: String, model: String): String =
+            if (providerId == "openai" && model in setOf("gpt-5", "gpt-5-2025-08-07")) "gpt-6.2-sol" else model
+
         fun fromJson(o: JSONObject) = ModelProfile(
             o.getString("id"), o.optString("name"), o.optString("provider", "custom"), o.optString("base"),
             o.optString("key").takeIf {
@@ -71,7 +75,7 @@ data class ModelProfile(
                 // Gemini model report "no API key" after updating).
                 !o.has("keyProvider") || (o.optString("keyProvider") == o.optString("provider") &&
                     o.optString("keyOrigin") == Endpoints.credentialOrigin(o.optString("base")))
-            }.orEmpty(), o.optString("model"), o.optString("effort", "medium"),
+            }.orEmpty(), migrateModelId(o.optString("provider", "custom"), o.optString("model")), o.optString("effort", "medium"),
         )
     }
 }
@@ -175,11 +179,16 @@ class Settings(context: Context, preferencesName: String = "jarvis") {
             val decoded = JSONObject(stored.toString()).put("key", decryptSecret(stored.optString("key"), "model profile"))
             ModelProfile.fromJson(decoded)
         }
-        // Transparently upgrade older plaintext profile keys the first time settings are read.
-        if ((0 until arr.length()).any { i ->
-                val key = arr.getJSONObject(i).optString("key")
-                key.isNotEmpty() && !key.startsWith("enc:v1:")
-            }) writeProfiles(profiles)
+        // Persist safe model-ID migrations and older plaintext-key encryption on first read.
+        val modelIdsMigrated = (0 until arr.length()).any { i ->
+            val stored = arr.getJSONObject(i)
+            ModelProfile.migrateModelId(stored.optString("provider", "custom"), stored.optString("model")) != stored.optString("model")
+        }
+        val plaintextKeys = (0 until arr.length()).any { i ->
+            val key = arr.getJSONObject(i).optString("key")
+            key.isNotEmpty() && !key.startsWith("enc:v1:")
+        }
+        if (modelIdsMigrated || plaintextKeys) writeProfiles(profiles)
         return profiles
     }
 
