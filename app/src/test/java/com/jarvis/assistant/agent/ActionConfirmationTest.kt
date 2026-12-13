@@ -41,7 +41,7 @@ class ActionConfirmationTest {
     @Test fun mismatchedActionOrChangedScreenConsumesApproval() {
         val wrongAction = ActionConfirmation { 1_000L }
         wrongAction.grant("May I delete this item?", "yes", "screen-a", "delete-button-a")
-        assertFalse(wrongAction.consume(SensitiveActions.ActionKind.DELETE, "screen-a", "delete-button-a"))
+        assertFalse(wrongAction.consume(SensitiveActions.ActionKind.CALL, "screen-a", "delete-button-a"))
         assertFalse(wrongAction.consume(SensitiveActions.ActionKind.DELETE, "screen-a", "delete-button-a"))
 
         val changedScreen = ActionConfirmation { 1_000L }
