@@ -5,6 +5,7 @@ import android.util.Log
 import com.jarvis.assistant.ModelProfile
 import com.jarvis.assistant.ProviderConfig
 import com.jarvis.assistant.Settings
+import com.jarvis.assistant.service.AccessibilitySessionGuard
 import com.jarvis.assistant.accessibility.JarvisAccessibilityService
 import com.jarvis.assistant.ai.Endpoints
 import com.jarvis.assistant.ai.ModelGate
@@ -118,6 +119,17 @@ class PhoneAgent(
         data class ModelFailed(val message: String, val limited: Boolean = false) : Outcome
     }
 
+
+    private fun hasCurrentAccessibilitySession(a11y: JarvisAccessibilityService): Boolean =
+        AccessibilitySessionGuard.isCurrent(a11y, JarvisAccessibilityService.instance)
+
+    private fun disconnectedAccessibilityResult() = Outcome.Done(
+        AgentResult(
+            false,
+            "Jarvis Phone Control disconnected during this task. No further phone actions were attempted. Re-enable Jarvis Phone Control in Android Accessibility settings, then start the command again.",
+        )
+    )
+
     private fun runWith(a11y: JarvisAccessibilityService, task: String, profile: ModelProfile, config: ProviderConfig, takingOver: Boolean): Outcome {
         val name = profile.name
         compact = Endpoints.isLoopback(config.baseUrl)
@@ -136,11 +148,13 @@ class PhoneAgent(
             "\n\nAnother assistant started this task and was interrupted. It already did these actions, in order:\n" +
                 actionLog.joinToString("\n") { "- $it" } + "\nCheck the current screen and continue from there; don't repeat anything already done (for example, don't send a message twice)."
         } else ""
+        if (!hasCurrentAccessibilitySession(a11y)) return disconnectedAccessibilityResult()
         var userText: String? = "${earlier}${contextNotes(task, profile)}Task: $task$handover\n\n${observe(a11y)}"
         var outputs = emptyList<ToolOutput>()
         var nudges = 0
 
         for (step in 1..settings.maxSteps) {
+            if (!hasCurrentAccessibilitySession(a11y)) return disconnectedAccessibilityResult()
             if (host.isCancelled) return Outcome.Done(AgentResult(false, "Okay, I stopped."))
             host.status("Thinking with $name (step $step)…")
             if (settings.aiMode == com.jarvis.assistant.ai.AiMode.OFFLINE && profile.runtimeClient == null) return Outcome.Done(AgentResult(false, "Offline mode is active."))
@@ -157,6 +171,7 @@ class PhoneAgent(
                 else Outcome.ModelFailed("$name: ${e.message?.take(200)}")
             }
             Log.i(TAG, "step=$step model=${android.os.SystemClock.elapsedRealtime() - modelStartedAt}ms tool_calls=${turn.toolCalls.size}")
+            if (!hasCurrentAccessibilitySession(a11y)) return disconnectedAccessibilityResult()
             userText = null
             if (turn.stopNote != null && turn.toolCalls.isEmpty()) return Outcome.Done(AgentResult(false, turn.stopNote))
 
@@ -181,7 +196,9 @@ class PhoneAgent(
                     return Outcome.Done(AgentResult(call.arguments.optBoolean("success", true), call.arguments.optString("summary", "Done.")))
                 }
                 if (host.isCancelled) return Outcome.Done(AgentResult(false, "Okay, I stopped."))
+                if (!hasCurrentAccessibilitySession(a11y)) return disconnectedAccessibilityResult()
                 val output = execute(a11y, call)
+                if (!hasCurrentAccessibilitySession(a11y)) return disconnectedAccessibilityResult()
                 if (output.text == SensitiveActions.MANUAL) return Outcome.Done(AgentResult(false, SensitiveActions.MANUAL))
                 results += output
                 actionLog += call.name
@@ -192,6 +209,9 @@ class PhoneAgent(
     }
 
     private fun execute(a11y: JarvisAccessibilityService, call: ToolCall): ToolOutput {
+        if (!hasCurrentAccessibilitySession(a11y)) {
+            return ToolOutput(call.id, "Jarvis Phone Control disconnected. No phone action was executed.", isError = true)
+        }
         val a = call.arguments
         host.status(describe(call))
         return try {
@@ -333,9 +353,13 @@ class PhoneAgent(
             Log.i(TAG, "tool=${call.name} action=${actionMs}ms wait=${waitMs}ms total=${android.os.SystemClock.elapsedRealtime() - toolStartedAt}ms")
             ToolOutput(call.id, "$message\n\n$screen", imageJpeg = image)
         } catch (e: Exception) {
-            host.recordStep("Could not finish the ${call.name.replace('_', ' ')} step.")
-            Log.w(TAG, "tool ${call.name} failed", e)
-            ToolOutput(call.id, "Failed: ${e.message}\n\n${observe(a11y)}", isError = true)
+            if (!hasCurrentAccessibilitySession(a11y)) {
+                ToolOutput(call.id, "Jarvis Phone Control disconnected. No further phone actions were attempted.", isError = true)
+            } else {
+                host.recordStep("Could not finish the ${call.name.replace('_', ' ')} step.")
+                Log.w(TAG, "tool ${call.name} failed", e)
+                ToolOutput(call.id, "Failed: ${e.message}\n\n${observe(a11y)}", isError = true)
+            }
         }
     }
 
