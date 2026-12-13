@@ -39,6 +39,25 @@ object AssistantSection {
             modeHint.setText(modeText(mode))
         }
 
+        val phoneSearchSwitch = view.findViewById<MaterialSwitch>(R.id.phoneInternetSearchSwitch)
+        val searchAnalysisSwitch = view.findViewById<MaterialSwitch>(R.id.searchAnalysisSwitch)
+        val phoneSearchEnabled = settings.phoneInternetSearchEnabled
+        if (!phoneSearchEnabled) settings.analyzeSearchWithAi = false
+        phoneSearchSwitch.isChecked = phoneSearchEnabled
+        searchAnalysisSwitch.isChecked = settings.analyzeSearchWithAi
+        searchAnalysisSwitch.isEnabled = phoneSearchEnabled
+        phoneSearchSwitch.setOnCheckedChangeListener { _, checked ->
+            settings.phoneInternetSearchEnabled = checked
+            searchAnalysisSwitch.isEnabled = checked
+            if (!checked) {
+                searchAnalysisSwitch.isChecked = false
+                settings.analyzeSearchWithAi = false
+            }
+        }
+        searchAnalysisSwitch.setOnCheckedChangeListener { _, checked ->
+            settings.analyzeSearchWithAi = checked
+        }
+
         val langChips = view.findViewById<ChipGroup>(R.id.speechLangChips)
         val langHint = view.findViewById<TextView>(R.id.speechLangHint)
         // Jarvis understands Hindi and English input, but always replies in the user's requested Hinglish.

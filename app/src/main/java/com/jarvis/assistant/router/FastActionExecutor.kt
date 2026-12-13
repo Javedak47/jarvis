@@ -64,6 +64,8 @@ class FastActionExecutor(
         val how: String = "",
         /** True when the action cannot be taken back (a call was placed). */
         val irreversible: Boolean = false,
+        /** Retrieved source context for an explicitly enabled search-then-AI analysis flow. */
+        val analysisContext: String? = null,
     )
 
     private val app = context.applicationContext
@@ -80,6 +82,7 @@ class FastActionExecutor(
     }
 
     private val resolver by lazy { ContactResolver(app) }
+    private val phoneInternetSearch by lazy { PhoneInternetSearch() }
 
     /**
      * [asker] speaks a question and returns what the user answers (null if nothing). It is used for "which one?" and
@@ -326,15 +329,54 @@ class FastActionExecutor(
     // ---- Search, settings, clock ----
 
     private fun webSearch(cmd: FastCommand.WebSearch): Result {
-        if (settings.aiMode == AiMode.OFFLINE) return Result(true, false, "Web search requires an online mode.")
         val q = URLEncoder.encode(cmd.query, "UTF-8")
         val youtube = cmd.site == "youtube"
-        val url = if (youtube) "https://www.youtube.com/results?search_query=$q" else "https://www.google.com/search?q=$q"
-        val ok = startIntent(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-        val where = if (youtube) "YouTube" else "Google"
-        return Result(true, ok, if (ok) "Searching $where for ${cmd.query}." else "I couldn't start the search.")
-    }
+        if (youtube) {
+            val url = "https://www.youtube.com/results?search_query=$q"
+            val ok = startIntent(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+            return Result(true, ok, if (ok) "Searching YouTube for ${cmd.query}." else "I couldn't start YouTube search.")
+        }
 
+        // Direct in-app retrieval is a separate, explicit opt-in. AI Offline mode never silently
+        // enables network search; the user must turn on Phone Internet Search in Settings.
+        if (!settings.phoneInternetSearchEnabled) {
+            val url = "https://www.google.com/search?q=$q"
+            val ok = startIntent(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+            return Result(true, ok, if (ok) "Opening Google search for ${cmd.query} in your browser." else "I couldn't open browser search.")
+        }
+        val results = runCatching { phoneInternetSearch.search(cmd.query, limit = 3) }.getOrElse {
+            Log.w(TAG, "Phone internet search failed", it)
+            emptyList()
+        }
+        if (results.isEmpty()) {
+            val url = "https://www.google.com/search?q=$q"
+            val ok = startIntent(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+            return Result(
+                true,
+                ok,
+                if (ok) "Search results couldn't be loaded inside Jarvis, so I opened Google for ${cmd.query}."
+                else "Internet search is unavailable right now."
+            )
+        }
+
+        val limited = results.take(3)
+        val summary = limited.mapIndexed { index, item ->
+            val host = runCatching { java.net.URI(item.url).host }.getOrNull().orEmpty()
+            val snippet = item.snippet.take(180)
+            "${index + 1}. ${item.title.take(110)}" +
+                (if (snippet.isNotBlank()) " — $snippet" else "") +
+                (if (host.isNotBlank()) " (Source: $host)" else "")
+        }.joinToString("\n")
+        val analysisContext = limited.joinToString("\n\n") { item ->
+            "Title: ${item.title.take(110)}\nSnippet: ${item.snippet.take(180)}\nSource: ${item.url}"
+        }.take(10_000)
+        return Result(
+            true,
+            true,
+            "Phone internet search results for ${cmd.query}:\n$summary",
+            analysisContext = analysisContext,
+        )
+    }
     private fun openSettings(cmd: FastCommand.OpenSettings): Result {
         val action = when (cmd.page) {
             "wifi" -> AndroidSettings.ACTION_WIFI_SETTINGS

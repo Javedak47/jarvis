@@ -60,6 +60,7 @@ import com.jarvis.assistant.router.AppMatcher
 import com.jarvis.assistant.router.FastActionExecutor
 import com.jarvis.assistant.router.FastCommand
 import com.jarvis.assistant.router.FastCommandRouter
+import com.jarvis.assistant.router.SearchAnalysisPrompt
 import com.jarvis.assistant.router.MemoryIntent
 import com.jarvis.assistant.router.MemoryIntentParser
 import com.jarvis.assistant.router.PhraseCorrector
@@ -543,7 +544,8 @@ class JarvisService : Service() {
     private fun runChatTask(
         task: String,
         earlier: List<Pair<String, String>>,
-        id: Int
+        id: Int,
+        searchContext: String? = null,
     ): AgentResult {
         // Which models, in which order, depends on the mode (auto / online / offline) and on what is reachable right now.
         val models = aiRouter.plan(task, TaskKind.CHAT)
@@ -587,7 +589,11 @@ class JarvisService : Service() {
                 // Notes the user asked Jarvis to keep go in the message, not the system prompt, so the system prompt stays cacheable.
                 if (locked || isStale(id)) return AgentResult(false, UNLOCK_PROMPT)
                 val memory = aiRouter.memoryContext(task, profile)
-                val message = if (memory.isEmpty()) task else "$memory\n\n$task"
+                val userMessage = if (searchContext.isNullOrBlank()) task else SearchAnalysisPrompt.build(task, searchContext)
+                val message = when {
+                    memory.isEmpty() -> userMessage
+                    else -> "$memory\n\n$userMessage"
+                }
 
                 val session = Llm.newSession(config, chatPrompt(settings.speechLanguage), emptyList())
                 session.onStatus { text -> main.post { if (!isStale(id) && !destroyed) update(text) } }
@@ -916,6 +922,14 @@ class JarvisService : Service() {
                     return@execute
                 }
                 history.step(id, outcome.message)
+                if (fast is FastCommand.WebSearch && settings.analyzeSearchWithAi && !outcome.analysisContext.isNullOrBlank()) {
+                    history.step(id, "Search sources retrieved; asking the selected AI model to analyze them.")
+                    val searchContext = outcome.analysisContext
+                    main.post {
+                        if (!isStale(id) && !destroyed) runModelTask(task, id, TaskType.CHAT, searchContext)
+                    }
+                    return@execute
+                }
                 val message = learnFromRetry(outcome)
                 main.post { deliver(task, id, AgentResult(outcome.success, message), keepInHistory = keep, via = "instant") }
             }
@@ -974,7 +988,7 @@ class JarvisService : Service() {
     }
 
     /** The model path: acknowledge, then let the phone agent or the chat model answer on the worker thread. */
-    private fun runModelTask(task: String, id: Int, type: TaskType) {
+    private fun runModelTask(task: String, id: Int, type: TaskType, searchContext: String? = null) {
         scheduleAck(id)
         // Pin the request to the chat selected when it started. Switching chats while a slow
         // model request is running must never move that reply into a different conversation.
@@ -984,7 +998,11 @@ class JarvisService : Service() {
             else chatStore.recentExchanges(chatId, MAX_EXCHANGES)
 
         worker.execute {
-            val result = try {
+            val result = if (!searchContext.isNullOrBlank() &&
+                (!settings.phoneInternetSearchEnabled || !settings.analyzeSearchWithAi)
+            ) {
+                AgentResult(true, "Search completed. AI analysis was turned off; here are the retrieved sources:\\n$searchContext")
+            } else try {
                 ModelTaskDispatch.run(
                     type = type,
                     // Chat must not depend on Accessibility. Phone work is rejected before taking
@@ -1005,7 +1023,7 @@ class JarvisService : Service() {
                         }
                     },
                     chat = {
-                        if (waitForUnlock(id)) runChatTask(task, earlier, id) else AgentResult(false, UNLOCK_PROMPT)
+                        if (waitForUnlock(id)) runChatTask(task, earlier, id, searchContext) else AgentResult(false, UNLOCK_PROMPT)
                     },
                 )
             } catch (e: Throwable) {
@@ -1013,7 +1031,13 @@ class JarvisService : Service() {
                 AgentResult(false, "Something went wrong: ${e.message}")
             }
             trace.mark("model")
-            main.post { deliver(task, id, result, keepInHistory = true, via = "model") }
+            val delivered = if (!result.success && !searchContext.isNullOrBlank()) {
+                AgentResult(
+                    false,
+                    "Search completed, but AI analysis could not run. Here are the retrieved sources:\n$searchContext",
+                )
+            } else result
+            main.post { deliver(task, id, delivered, keepInHistory = true, via = "model") }
         }
     }
 
