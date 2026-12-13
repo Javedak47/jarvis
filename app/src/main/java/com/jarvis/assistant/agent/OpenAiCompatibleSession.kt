@@ -232,7 +232,8 @@ class OpenAiCompatibleSession(
             if (response.code == 404 && gemini && !retried) {
                 val retired = model
                 GeminiModels.forget(config)
-                val replacement = runCatching { GeminiModels.resolve(http, config) }.getOrNull()
+                val replacementResult = runCatching { GeminiModels.resolve(http, config) }
+                val replacement = replacementResult.getOrNull()
                 if (replacement != null && replacement != retired) {
                     response.close()
                     Log.w("JarvisAPI", "Gemini model $retired is unavailable; using $replacement")
@@ -240,6 +241,21 @@ class OpenAiCompatibleSession(
                     retried = true
                     continue
                 }
+                if (replacementResult.isFailure) {
+                    val reason = replacementResult.exceptionOrNull()?.message.orEmpty()
+                    response.close()
+                    throw IOException(
+                        "Gemini model '$retired' is unavailable (HTTP 404), and Jarvis couldn't discover a replacement model. " +
+                            "Check that this API key can list Gemini models and that internet access is available. " +
+                            reason,
+                        replacementResult.exceptionOrNull(),
+                    )
+                }
+                response.close()
+                throw IOException(
+                    "Gemini model '$retired' is unavailable (HTTP 404), and this API key has no supported chat model. " +
+                        "Open Models, select Google Gemini, and use Auto model selection.",
+                )
             }
             if (response.code == 429) {
                 val body = runCatching { response.peekBody(64 * 1024).string() }.getOrDefault("")
