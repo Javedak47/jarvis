@@ -49,7 +49,7 @@ All PRs are Draft/open/unmerged at this snapshot. PR #11 and #12 are siblings ba
 - [x] PR #12 adds direct phone-network search retrieval without an AI provider key.
 - [x] Direct in-app retrieval now requires a separate explicit Phone Internet Search setting, off by default. Browser handoff remains the fallback when the setting is off.
 - [ ] Finish PR #12 exact-head emulator instrumentation and test Wi-Fi/mobile data behavior on MT2111.
-- [ ] Add the optional combined flow: search first, then send retrieved snippets to the selected Gemini/OpenAI/local model for analysis only when the user has configured and enabled that model. This is not implemented by the current search-only PR.
+- [x] PR #12 adds optional search-then-AI analysis behind a second explicit opt-in. AI Offline mode uses only the on-phone model; Auto/Online may send snippets to the selected cloud provider after the Settings disclosure. MT2111 routing tests remain pending.
 - [ ] Implement scheduled/time-triggered routines with duplicate-run prevention, cancellation and execution history. Existing saved routines are not a scheduler.
 - [ ] Complete searchable multi-chat history and prove context isolation, retention, export and deletion. Existing memory/task history is not automatically a complete chat archive.
 - [ ] Improve multi-step agent recovery and progress reporting after app/process interruption.
