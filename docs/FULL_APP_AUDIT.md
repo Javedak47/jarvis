@@ -221,3 +221,15 @@ A release candidate requires:
 - Source review of SecretStore, Settings credential migration, ActionConfirmation, SensitiveActions, AiRouter, Accessibility action gates and GGUF resume/install handling found the intended fail-closed confirmation and credential-integrity protections in the inspected paths. This is a focused source review, not proof that every app flow is defect-free.
 - Remaining release blockers: MT2111 Android 14 physical-device acceptance (microphone/wake-word, Hindi/English speech and TTS, Accessibility/WhatsApp, offline no-cloud routing, local model and process recovery); trusted model checksum verification; and the product gaps listed above. Emulator success does not satisfy device acceptance.
 - Do not merge PR #3 without explicit owner approval.
+
+
+## CI verification addendum — 2026-12-13 (PR #3 head 8bc8257)
+
+- Exact PR #3 source head: `8bc825723250475b17e03ad79eb68d21e7c1568c`.
+- Pull-request CI Run #377 (ID `49071842656`) completed successfully on this exact head. Build job passed Debug APK assembly, JVM unit tests, lint, verified APK artifact upload and test/lint report upload.
+- Android instrumentation job passed on the API 34 x86_64 emulator; the Settings content-provider readiness check did not reproduce the prior package-install failure.
+- The successful run verifies CI on the exact current PR #3 head. It does not constitute physical-device acceptance.
+- PR #3 remains open and unmerged; GitHub reports mergeable=true. It has 120 commits and 44 changed files at this checkpoint. No merge was performed.
+- Remaining release blockers are unchanged: MT2111 Android 14 physical-device acceptance (microphone/wake-word, Hindi/English speech and TTS, Accessibility/WhatsApp, offline no-cloud routing, local-model performance and process recovery), independently trusted model checksum sources, and the product gaps listed above.
+- Recheck and reconcile historical audit summaries before using them as current status: earlier sections refer to older heads and run numbers by design and are retained for traceability.
+- Do not merge PR #3 without explicit owner approval.
