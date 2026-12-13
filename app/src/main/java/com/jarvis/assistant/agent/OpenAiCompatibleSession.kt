@@ -60,6 +60,8 @@ class OpenAiCompatibleSession(
 
     private val tools = toolsJson(toolSpecs)
 
+    override fun resolvedModelId(): String? = model.takeUnless { GeminiModels.isAuto(it) }
+
     private val messages = mutableListOf(JSONObject().put("role", "system").put("content", system))
 
     override fun seedHistory(exchanges: List<Pair<String, String>>) {
