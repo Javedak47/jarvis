@@ -1,7 +1,6 @@
 package com.jarvis.assistant.persona
 
 import com.jarvis.assistant.service.JarvisService
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -11,32 +10,39 @@ class ReplyLanguageTest {
 
     @Test
     fun englishIsAskedForByNameWhateverThePhoneLanguage() {
-        assertEquals("en-IN", ReplyLanguage.recognizerTag("en", Locale("hi", "IN")))
-        assertEquals("en-GB", ReplyLanguage.recognizerTag("en", Locale.UK))
-        assertEquals("en-US", ReplyLanguage.recognizerTag("en", Locale("de", "DE")))
-        assertEquals("en-US", ReplyLanguage.recognizerTag("en", Locale("en")))
+        assertTrue(ReplyLanguage.recognizerTag("en", Locale("hi", "IN")) == "en-IN")
+        assertTrue(ReplyLanguage.recognizerTag("en", Locale.UK) == "en-GB")
+        assertTrue(ReplyLanguage.recognizerTag("en", Locale("de", "DE")) == "en-US")
+        assertTrue(ReplyLanguage.recognizerTag("en", Locale("en")) == "en-US")
     }
 
     @Test
     fun systemVoiceUsesTheSelectedReplyLanguage() {
-        assertEquals(Locale.forLanguageTag("hi-IN"), ReplyLanguage.voiceLocale("hi", Locale.US))
-        assertEquals(Locale.forLanguageTag("en-IN"), ReplyLanguage.voiceLocale("en", Locale("hi", "IN")))
-        assertEquals(Locale.forLanguageTag("en-GB"), ReplyLanguage.voiceLocale("en", Locale.UK))
+        assertTrue(ReplyLanguage.voiceLocale("hi", Locale.US) == Locale.forLanguageTag("hi-IN"))
+        assertTrue(ReplyLanguage.voiceLocale("en", Locale("hi", "IN")) == Locale.forLanguageTag("en-IN"))
+        assertTrue(ReplyLanguage.voiceLocale("en", Locale.UK) == Locale.forLanguageTag("en-GB"))
     }
 
     @Test
     fun hindiModeListensInHindi() {
-        assertEquals("hi-IN", ReplyLanguage.recognizerTag("hi", Locale.US))
+        assertTrue(ReplyLanguage.recognizerTag("hi", Locale.US) == "hi-IN")
     }
 
     @Test
-    fun hindiModeRequestsHindiOrNaturalHinglishReplies() {
-        val en = JarvisService.chatPrompt("en")
-        val hi = JarvisService.chatPrompt("hi")
-        assertTrue(en.contains("Always answer in English"))
-        assertTrue(hi.contains("natural Hindi"))
-        assertTrue(hi.contains("natural Hinglish"))
-        assertTrue(hi.contains("Devanagari"))
-        assertFalse(hi.contains("always answer in English"))
+    fun everyReplyModeRequestsNaturalHinglishNotEnglishOnlyOrFormalHindiOnly() {
+        val englishModePrompt = JarvisService.chatPrompt("en")
+        val hindiModePrompt = JarvisService.chatPrompt("hi")
+
+        listOf(englishModePrompt, hindiModePrompt).forEach { prompt ->
+            assertTrue(prompt.contains("natural Hinglish"))
+            assertTrue(prompt.contains("Roman script"))
+            assertTrue(prompt.contains("never English-only"))
+            assertFalse(prompt.contains("Always answer in English"))
+        }
+
+        assertTrue(hindiModePrompt.contains("Hinglish only"))
+        assertTrue(hindiModePrompt.contains("Do not reply in English-only"))
+        assertTrue(hindiModePrompt.contains("formal Hindi-only"))
+        assertFalse(hindiModePrompt.contains("Devanagari"))
     }
 }
