@@ -25,8 +25,9 @@ This document is the release gate for real Android-device behavior. A green GitH
 | D-08 | Offline privacy | With network disabled, verify supported commands work and unsupported tasks fail clearly without silently using cloud/network recognition | NOT RUN |
 | D-09 | App launch | Open common installed apps with Accessibility disabled; verify the target app actually reaches foreground | NOT RUN |
 | D-10 | Accessibility actions | With explicit user enablement, test read-screen, navigation, tap and type; revoke permission and verify graceful failure | NOT RUN |
-| D-11 | Sensitive actions | Verify send/call/delete/payment flows require fresh target-bound confirmation; test stale, mismatched and repeated approvals | NOT RUN |
-| D-12 | WhatsApp | With a test contact/account, verify open chat, compose, explicit confirmation, send and visible sent-message confirmation; never use a real recipient without consent | NOT RUN |
+| D-11 | Sensitive actions | Verify calls, payments, purchases, transfers, deletion, external sharing/publishing and security/account changes require fresh target-bound confirmation; test stale, mismatched and repeated approvals | NOT RUN |
+| D-12 | WhatsApp ordinary messaging | With a test contact/account, verify voice-open chat, compose and send after the user's explicit spoken command without a second confirmation; ambiguous recipient/content must trigger clarification; verify the sent message is visible | NOT RUN |
+| D-17 | Universal app interaction | On representative installed apps, verify voice-open, screen reading, search, scroll, navigation, text entry and completion reporting; record app-specific unsupported controls and failures | NOT RUN |
 | D-13 | Audio/TTS | Verify Hindi and English speech output, interruption/stop, audio focus, Bluetooth/headset and volume behavior | NOT RUN |
 | D-14 | Battery / OEM policy | Test screen-off listening, battery saver, reboot, app standby and OEM battery optimization behavior; document required user-visible setup | NOT RUN |
 | D-15 | Recovery | Force-stop/process death, reboot, permission revocation, network loss and low-memory recovery; confirm no duplicate action | NOT RUN |
