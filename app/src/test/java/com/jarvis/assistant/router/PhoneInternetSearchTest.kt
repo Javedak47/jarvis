@@ -1,6 +1,8 @@
 package com.jarvis.assistant.router
 
+import java.io.ByteArrayInputStream
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -39,6 +41,12 @@ class PhoneInternetSearchTest {
 
         assertEquals(1, results.size)
         assertEquals("https://example.com/ok", results.single().url)
+    }
+
+    @Test
+    fun responseReaderAcceptsWithinLimitAndRejectsOversizeBody() {
+        assertEquals("hello", PhoneInternetSearch.readUtf8Bounded(ByteArrayInputStream("hello".toByteArray()), 5))
+        assertNull(PhoneInternetSearch.readUtf8Bounded(ByteArrayInputStream("hello".toByteArray()), 4))
     }
 
     @Test
