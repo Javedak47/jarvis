@@ -11,9 +11,15 @@ class SensitiveActionsTest {
             assertFalse(label, SensitiveActions.needsConfirmation(label))
             assertTrue(label, SensitiveActions.isOrdinarySendLabel(label))
         }
-        for (label in listOf("Call", "Dial", "Post", "Pay now", "Place order", "Delete", "Button: Call", "Instagram: Share",
+        for (label in listOf("Call", "Dial", "Post", "Pay now", "Place order", "Delete", "Send money", "Send password", "Button: Call", "Instagram: Share",
             "Continue", "Confirm", "Done", "Proceed", "Allow", "OK", "Button", "Subscribe", "Checkout", "Recharge",
             "Connect account", "Grant access", "कॉल करें", "भुगतान करें", "पैसे भेजें", "हटाएँ", "मिटाएं", "पोस्ट करें", "जारी रखें")) {
+            assertTrue(label, SensitiveActions.needsConfirmation(label))
+        }
+    }
+
+    @Test fun sensitivePayloadAndMoneyTransfersStillNeedConfirmation() {
+        for (label in listOf("Send money", "Send password", "Send OTP", "Send bank details", "Send card details", "Send confidential data")) {
             assertTrue(label, SensitiveActions.needsConfirmation(label))
         }
     }
@@ -73,7 +79,7 @@ class SensitiveActionsTest {
         assertTrue(prompt.contains("ask_user"))
         assertTrue(prompt.contains("ordinary message/email"))
         assertTrue(prompt.contains("do NOT ask for a second confirmation"))
-        assertTrue(prompt.contains("tap the Send button once"))
+        assertTrue(prompt.contains("tap the app's Send button once"))
         assertTrue(prompt.contains("screen-bound"))
         assertFalse(PhoneAgent.staticPrompt(onPhone = true, confirmSensitive = false).contains("screen-bound"))
     }
