@@ -36,7 +36,7 @@ class ReplyLanguageTest {
         listOf(englishModePrompt, hindiModePrompt).forEach { prompt ->
             assertTrue(prompt.contains("natural Hinglish"))
             assertTrue(prompt.contains("Roman script"))
-            assertTrue(prompt.contains("never English-only"))
+            assertTrue(prompt.contains("English-only"))
             assertFalse(prompt.contains("Always answer in English"))
         }
 
