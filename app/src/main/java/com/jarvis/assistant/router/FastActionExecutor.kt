@@ -64,6 +64,8 @@ class FastActionExecutor(
         val how: String = "",
         /** True when the action cannot be taken back (a call was placed). */
         val irreversible: Boolean = false,
+        /** Retrieved source context for an explicitly enabled search-then-AI analysis flow. */
+        val analysisContext: String? = null,
     )
 
     private val app = context.applicationContext
