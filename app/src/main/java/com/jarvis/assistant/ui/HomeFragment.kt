@@ -56,9 +56,12 @@ class HomeFragment : Fragment() {
         ui.crashDismiss.setOnClickListener { CrashReporter.dismiss(requireContext()); refresh() }
         ui.modelPill.setOnClickListener { (activity as? MainActivity)?.goTo(R.id.nav_models) }
         ui.setupBanner.setOnClickListener {
-            val needsModel = settings.primary() == null && !(settings.embeddedRuntimeEnabled && EmbeddedRuntime.get(requireContext()).isSupported())
-            // Configure a chat model first. Accessibility is optional for ordinary chat,
-            // so a pending phone-control permission must never hide the Models setup path.
+            val capabilities = DeviceCapabilities.detect(
+                requireContext(), settings, EmbeddedRuntime.get(requireContext())
+            )
+            val needsModel = !capabilities.chatConfigured && !capabilities.localModelReady
+            // Configure a usable chat model first. A saved but incomplete provider profile
+            // is not enough, and Accessibility is optional for ordinary chat.
             (activity as? MainActivity)?.goTo(if (needsModel) R.id.nav_models else R.id.nav_settings)
         }
         return ui.root
@@ -129,7 +132,9 @@ class HomeFragment : Fragment() {
         ui.modelPill.text = primary?.name ?: if (hasOnDevice) getString(R.string.on_device_ai) else getString(R.string.add_a_model)
 
         val missing = Setup.remaining(ctx).filter { it.required }.map { getString(it.title).lowercase() } +
-            (if (primary == null && !hasOnDevice) listOf(getString(R.string.setup_needs_model)) else emptyList())
+            (if (!capabilities.chatConfigured && !capabilities.localModelReady) {
+                listOf(getString(R.string.setup_needs_model))
+            } else emptyList())
         ui.setupBanner.visibility = if (missing.isEmpty()) View.GONE else View.VISIBLE
         ui.setupBannerText.text = getString(R.string.setup_banner, missing.joinToString(", "))
     }
