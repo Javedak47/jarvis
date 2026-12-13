@@ -35,13 +35,15 @@ object SensitiveActions {
         if (value.isEmpty()) return ActionKind.UNKNOWN
         if (value in navigationLabels || value in safeLabels || looksLikeSearch(value)) return null
         return when {
-            send.containsMatchIn(value) -> ActionKind.SEND
             call.containsMatchIn(value) -> ActionKind.CALL
             payment.containsMatchIn(value) -> ActionKind.PAYMENT
             delete.containsMatchIn(value) -> ActionKind.DELETE
             share.containsMatchIn(value) -> ActionKind.SHARE
             post.containsMatchIn(value) -> ActionKind.POST
             gesture.containsMatchIn(value) -> ActionKind.GESTURE
+            // A direct spoken instruction to send an ordinary message/reply is authorization.
+            // Do not add a second confirmation merely because the app's button says Send or Reply.
+            send.containsMatchIn(value) -> null
             genericRisk.containsMatchIn(value) -> ActionKind.UNKNOWN
             else -> null
         }
@@ -54,7 +56,10 @@ object SensitiveActions {
         return kindForLabel(question)
     }
 
-    /** Unlabeled and known commit/action controls fail closed; known navigation and search controls remain usable. */
+    /** True for an ordinary message/reply button; callers still verify the recipient and visible send result. */
+    fun isOrdinarySendLabel(label: String): Boolean = send.containsMatchIn(label.trim())
+
+    /** Unlabeled and high-impact commit/action controls fail closed; ordinary message sending is user-authorized. */
     fun needsConfirmation(label: String): Boolean = kindForLabel(label) != null
 
     /** Consent only authorizes the same freshly observed action kind; stale or changed labels fail closed. */
