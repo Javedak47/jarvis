@@ -53,8 +53,8 @@ data class DeviceCapabilities(
                 SpeechRecognizer.isRecognitionAvailable(app)
             }.getOrDefault(false)
 
-            // The keyword model must actually be installed and loaded. Merely having a mic
-            // or a compatible CPU is not enough to promise hands-free activation.
+            // Report the installed keyword-model capability only. Actual listening still depends
+            // on the foreground voice service being started and remaining active.
             val wakeWordAvailable = microphoneGranted && settings.wakeWordEnabled &&
                 WakeModel.isInstalled(app)
 
