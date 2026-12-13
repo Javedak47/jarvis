@@ -14,12 +14,21 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class SensitiveActionsInstrumentedTest {
     @Test
-    fun sendCallPaymentDeleteAndPostLabelsAreClassifiedAsSensitive() {
-        assertEquals(SensitiveActions.ActionKind.SEND, SensitiveActions.kindForLabel("Send"))
+    fun ordinarySendIsNotSensitiveButHighImpactActionsAreClassified() {
+        // Ordinary message sending is authorized by the user's explicit voice instruction;
+        // do not introduce a second confirmation merely because the UI button says Send/Reply.
+        for (label in listOf("Send", "Reply", "Send message", "WhatsApp: Send message", "संदेश भेजें")) {
+            assertEquals(label, null, SensitiveActions.kindForLabel(label))
+            assertFalse(label, SensitiveActions.needsConfirmation(label))
+            assertTrue(label, SensitiveActions.isOrdinarySendLabel(label))
+        }
+
         assertEquals(SensitiveActions.ActionKind.CALL, SensitiveActions.kindForLabel("Call"))
         assertEquals(SensitiveActions.ActionKind.PAYMENT, SensitiveActions.kindForLabel("Pay now"))
+        assertEquals(SensitiveActions.ActionKind.PAYMENT, SensitiveActions.kindForLabel("Send money"))
         assertEquals(SensitiveActions.ActionKind.DELETE, SensitiveActions.kindForLabel("Delete"))
         assertEquals(SensitiveActions.ActionKind.POST, SensitiveActions.kindForLabel("Publish post"))
+        assertEquals(SensitiveActions.ActionKind.UNKNOWN, SensitiveActions.kindForLabel("Send password"))
     }
 
     @Test
