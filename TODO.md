@@ -2,12 +2,14 @@
 
 This backlog follows `docs/IMPLEMENTATION_ROADMAP.md`. The product voice decision is fixed: keep only the Ultron-inspired profile; do not spend priority effort on alternate Kokoro/cloud voices.
 
-## 1. Final aggregate verification
+## 1. Integration and verification
 
-- [ ] Run final exact-head CI on PR #6 aggregate branch after PR #12 integration: Debug APK, unit tests, lint and Android API 34 instrumentation.
-- [ ] Review the test reports and actionable lint/security warnings from that exact head.
-- [x] PRs #7–#12 integrated into PR #6 aggregate branch; PR #5 closed as superseded.
-- [ ] Merge PR #6 to master only after the aggregate CI is green.
+- [x] PRs #7–#12 integrated into the PR #6 aggregate branch; PR #5 closed as superseded.
+- [x] PR #6 aggregate merged to master at `03b53bb9e092090b58c8eb3dacd31fa7cbe480fc`.
+- [x] Exact-head aggregate CI Run #580 passed after PR #12 integration.
+- [x] Post-merge master CI Run #581 passed: Debug APK, unit tests, lint and Android API 34 instrumentation.
+- [ ] Review test/lint reports for remaining actionable warnings and record accepted platform/tooling warnings.
+- [ ] Upgrade GitHub Actions to Node 24-compatible major versions; current CI logs warn that setup-java@v4 is deprecated and several actions still target Node 20.
 
 ## 2. P0 — OnePlus 9RT / Android 14 acceptance
 
@@ -26,7 +28,6 @@ This backlog follows `docs/IMPLEMENTATION_ROADMAP.md`. The product voice decisio
 - [ ] Confirm screenshots and cloud memory sharing stay off unless explicitly enabled.
 - [ ] Lock-screen privacy, notification exposure, permission revocation and Accessibility disconnect recovery.
 - [ ] Wake-word false positives/false negatives and battery use on MT2111.
-- [ ] Review actionable lint/security findings and record accepted platform-policy warnings.
 - [ ] Validate the single Ultron-inspired Hindi voice on the actual device; exact movie timbre is not guaranteed by Android TTS styling.
 
 ## 4. P2 — advanced features
@@ -39,7 +40,6 @@ This backlog follows `docs/IMPLEMENTATION_ROADMAP.md`. The product voice decisio
 
 ## 5. Release
 
-- [ ] Green CI on exact aggregate release SHA: build, unit tests, lint and Android instrumentation.
 - [ ] Verify release signing, APK contents/ABI and SHA-256.
 - [ ] Record the MT2111 physical-device matrix; do not infer hardware PASS from emulator CI.
 - [ ] Owner reviews the final artifact and evidence before production release.
