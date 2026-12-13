@@ -13,7 +13,7 @@ object ReplyLanguage {
     fun instruction(speechLanguage: String): String =
         if (speechLanguage == "hi") {
             "The user prefers Hinglish only: naturally mix everyday Hindi and English in the same sentence, " +
-                "using conversational Roman-script Hinglish by default. Do not reply in English-only or formal Hindi-only. " +
+                "using conversational Hinglish in Roman script by default. Do not reply in English-only or formal Hindi-only. " +
                 "Keep app names, commands, URLs and technical identifiers unchanged. Understand Hindi, English and Hinglish input, " +
                 "but respond in natural Hinglish unless the user explicitly requests another language."
         } else {
