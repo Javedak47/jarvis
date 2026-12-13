@@ -29,10 +29,13 @@ object Endpoints {
 
     fun host(url: String): String? = parse(url)?.host?.lowercase()
 
-    /** True for a server running on this phone, e.g. llama-server in Termux. */
+    /**
+     * Cleartext HTTP is permitted by Android's Network Security Config only for
+     * localhost and 127.0.0.1. Keep this allow-list identical to that platform policy.
+     */
     fun isLoopback(url: String): Boolean {
         val h = host(url) ?: return false
-        return h == "localhost" || h == "::1" || h == "[::1]" || (h.startsWith("127.") && ipv4(h) != null)
+        return h == "localhost" || h == "127.0.0.1"
     }
 
     private fun ipv4(host: String): List<Int>? {

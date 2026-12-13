@@ -24,13 +24,13 @@ data class ProviderPreset(
 
 val PROVIDERS = listOf(
     ProviderPreset("anthropic", "Claude (Anthropic)", ApiKind.ANTHROPIC, "https://api.anthropic.com", "claude-opus-5-5", true),
-    ProviderPreset("openai", "OpenAI", ApiKind.OPENAI_COMPATIBLE, "https://api.openai.com/v1", "gpt-5", true),
+    ProviderPreset("openai", "OpenAI", ApiKind.OPENAI_COMPATIBLE, "https://api.openai.com/v1", "gpt-6.2-sol", true),
     ProviderPreset("lmstudio", "LM Studio (local)", ApiKind.OPENAI_COMPATIBLE, "https://192.168.1.100:1234/v1", "local-model", false),
     ProviderPreset("ollama", "Ollama (local)", ApiKind.OPENAI_COMPATIBLE, "https://192.168.1.100:11434/v1", "qwen2.5:14b", false),
     ProviderPreset("openrouter", "OpenRouter", ApiKind.OPENAI_COMPATIBLE, "https://openrouter.ai/api/v1", "anthropic/claude-opus-5-5", true),
     // "auto": Jarvis picks the newest supported Gemini model for the key (see GeminiModels); a model ID can still be typed.
     ProviderPreset("gemini", "Google Gemini", ApiKind.OPENAI_COMPATIBLE, "https://generativelanguage.googleapis.com/v1beta/openai", "auto", true),
-    ProviderPreset("groq", "Groq", ApiKind.OPENAI_COMPATIBLE, "https://api.groq.com/openai/v1", "llama-3.3-70b-versatile", true),
+    ProviderPreset("groq", "Groq", ApiKind.OPENAI_COMPATIBLE, "https://api.groq.com/openai/v1", "openai/gpt-oss-120b", true),
     ProviderPreset("custom", "Custom (OpenAI-compatible)", ApiKind.OPENAI_COMPATIBLE, "https://localhost:8080/v1", "", false),
 )
 
@@ -63,6 +63,34 @@ data class ModelProfile(
         .put("model", model).put("effort", effort)
 
     companion object {
+        /**
+         * Migrate only provider model IDs that their vendors have retired. User-defined models and
+         * unrelated providers are left untouched. Gemini uses "auto" so each API key resolves a
+         * model from its own currently available model catalog.
+         */
+        internal fun migrateModelId(providerId: String, model: String): String {
+            val id = model.removePrefix("models/")
+            return when (providerId) {
+                "gemini" -> if (id == "gemini-4-argon") "auto" else model
+                "openai" -> when (id) {
+                    "gpt-5", "gpt-5-2025-08-07" -> "gpt-6.2-sol"
+                    "gpt-5-mini", "gpt-5-mini-2025-08-07" -> "gpt-6.1-terra"
+                    "gpt-5-nano", "gpt-5-nano-2025-08-07" -> "gpt-6-luna"
+                    "gpt-5-pro", "gpt-5-pro-2025-10-06" -> "gpt-6.2-sol"
+                    else -> model
+                }
+                "groq" -> when (id) {
+                    "llama-3.3-70b-versatile" -> "openai/gpt-oss-120b"
+                    "llama-3.1-8b-instant" -> "openai/gpt-oss-20b"
+                    // Groq lists no direct replacement for Compound; preserve the user's selection
+                    // so Jarvis does not silently substitute a model with different capabilities.
+                    "qwen/qwen3.6-27b" -> "qwen/qwen3.8-27b"
+                    else -> model
+                }
+                else -> model
+            }
+        }
+
         fun fromJson(o: JSONObject) = ModelProfile(
             o.getString("id"), o.optString("name"), o.optString("provider", "custom"), o.optString("base"),
             o.optString("key").takeIf {
@@ -71,7 +99,7 @@ data class ModelProfile(
                 // Gemini model report "no API key" after updating).
                 !o.has("keyProvider") || (o.optString("keyProvider") == o.optString("provider") &&
                     o.optString("keyOrigin") == Endpoints.credentialOrigin(o.optString("base")))
-            }.orEmpty(), o.optString("model"), o.optString("effort", "medium"),
+            }.orEmpty(), migrateModelId(o.optString("provider", "custom"), o.optString("model")), o.optString("effort", "medium"),
         )
     }
 }
@@ -92,6 +120,16 @@ class Settings(context: Context, preferencesName: String = "jarvis") {
     private val secrets = SecretStore()
 
     init {
+        // One-time migration to the single Ultron-inspired voice profile.
+        // Keep local engines as language/device fallbacks, but expose no alternate choices.
+        if (!prefs.getBoolean("ultron_voice_migrated", false)) {
+            prefs.edit()
+                .putString("voice_engine", "system")
+                .putString("speech_lang", "hi")
+                .putFloat("voice_speed", 0.92f)
+                .putBoolean("ultron_voice_migrated", true)
+                .apply()
+        }
         // Older releases enabled screenshots by default. Reset that legacy default once so every upgrade
         // requires a fresh, explicit opt-in before screen content can be sent to an AI provider.
         if (!prefs.getBoolean("screenshots_privacy_migrated", false)) {
@@ -175,11 +213,16 @@ class Settings(context: Context, preferencesName: String = "jarvis") {
             val decoded = JSONObject(stored.toString()).put("key", decryptSecret(stored.optString("key"), "model profile"))
             ModelProfile.fromJson(decoded)
         }
-        // Transparently upgrade older plaintext profile keys the first time settings are read.
-        if ((0 until arr.length()).any { i ->
-                val key = arr.getJSONObject(i).optString("key")
-                key.isNotEmpty() && !key.startsWith("enc:v1:")
-            }) writeProfiles(profiles)
+        // Persist safe model-ID migrations and older plaintext-key encryption on first read.
+        val modelIdsMigrated = (0 until arr.length()).any { i ->
+            val stored = arr.getJSONObject(i)
+            ModelProfile.migrateModelId(stored.optString("provider", "custom"), stored.optString("model")) != stored.optString("model")
+        }
+        val plaintextKeys = (0 until arr.length()).any { i ->
+            val key = arr.getJSONObject(i).optString("key")
+            key.isNotEmpty() && !key.startsWith("enc:v1:")
+        }
+        if (modelIdsMigrated || plaintextKeys) writeProfiles(profiles)
         return profiles
     }
 
@@ -210,8 +253,26 @@ class Settings(context: Context, preferencesName: String = "jarvis") {
     }
 
     private fun writeProfiles(list: List<ModelProfile>) {
+        val previousProfiles = runCatching {
+            JSONArray(prefs.getString("profiles", "[]"))
+        }.getOrDefault(JSONArray())
+        val previousById = buildMap<String, JSONObject> {
+            for (index in 0 until previousProfiles.length()) {
+                val previous = previousProfiles.optJSONObject(index) ?: continue
+                val id = previous.optString("id")
+                if (id.isNotBlank()) put(id, previous)
+            }
+        }
         val stored = JSONArray(list.map { profile ->
-            profile.toJson().put("key", secrets.encrypt(profile.apiKey))
+            val previousKey = previousById[profile.id]?.optString("key").orEmpty()
+            // A failed decrypt is represented in memory as an empty string so the app can
+            // continue safely. Preserve only ciphertext that is actually unreadable; this
+            // protects it during unrelated edits without blocking an intentional key clear.
+            val unreadablePreviousKey = profile.apiKey.isEmpty() &&
+                previousKey.startsWith(SecretStore.PREFIX) &&
+                runCatching { secrets.decrypt(previousKey) }.isFailure
+            val keyToStore = if (unreadablePreviousKey) previousKey else secrets.encrypt(profile.apiKey)
+            profile.toJson().put("key", keyToStore)
         })
         prefs.edit().putString("profiles", stored.toString()).apply()
     }
@@ -321,6 +382,19 @@ class Settings(context: Context, preferencesName: String = "jarvis") {
     var aiMode: AiMode
         get() = AiMode.parse(prefs.getString("ai_mode", null))
         set(v) = prefs.edit().putString("ai_mode", v.name).apply()
+
+    /** Explicit opt-in for direct in-app web retrieval over the phone's Wi-Fi/mobile data. Off by default. */
+    var phoneInternetSearchEnabled: Boolean
+        get() = prefs.getBoolean("phone_internet_search_enabled", false)
+        set(v) {
+            prefs.edit().putBoolean("phone_internet_search_enabled", v).apply()
+            if (!v) analyzeSearchWithAi = false
+        }
+
+    /** Send retrieved snippets to the selected AI model for analysis only after separate consent. */
+    var analyzeSearchWithAi: Boolean
+        get() = prefs.getBoolean("analyze_search_with_ai", false)
+        set(v) = prefs.edit().putBoolean("analyze_search_with_ai", v).apply()
 
     /** "en" = offline English recognizer; "hi" = Google recognizer in Hindi (also understands Hinglish). */
     var speechLanguage: String

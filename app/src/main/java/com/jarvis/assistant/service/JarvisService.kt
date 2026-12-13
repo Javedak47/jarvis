@@ -41,6 +41,7 @@ import com.jarvis.assistant.ai.LocalServerManager
 import com.jarvis.assistant.ai.LocalWarmup
 import com.jarvis.assistant.ai.TaskKind
 import com.jarvis.assistant.memory.MemoryStore
+import com.jarvis.assistant.memory.ChatStore
 import com.jarvis.assistant.persona.DailyGreeting
 import com.jarvis.assistant.persona.GreetingStore
 import com.jarvis.assistant.persona.Persona
@@ -59,6 +60,7 @@ import com.jarvis.assistant.router.AppMatcher
 import com.jarvis.assistant.router.FastActionExecutor
 import com.jarvis.assistant.router.FastCommand
 import com.jarvis.assistant.router.FastCommandRouter
+import com.jarvis.assistant.router.SearchAnalysisPrompt
 import com.jarvis.assistant.router.MemoryIntent
 import com.jarvis.assistant.router.MemoryIntentParser
 import com.jarvis.assistant.router.PhraseCorrector
@@ -68,9 +70,12 @@ import com.jarvis.assistant.voice.ReplyStreamer
 import com.jarvis.assistant.voice.Kokoro
 import com.jarvis.assistant.ui.MainActivity
 import com.jarvis.assistant.voice.CommandListener
+import com.jarvis.assistant.voice.SpeechRecognitionPolicy
+import com.jarvis.assistant.voice.SpeechRecognitionRoute
 import com.jarvis.assistant.voice.Speaker
 import com.jarvis.assistant.voice.VoiceInput
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.locks.ReentrantLock
@@ -342,6 +347,9 @@ class JarvisService : Service() {
     @Volatile private var activeSession: ChatSession? = null
     /** Recent requests and replies, so follow-ups like "and tell her I'll be late" make sense. */
     private val conversation = ArrayDeque<Pair<String, String>>()
+    private val chatStore by lazy { ChatStore.get(this) }
+    private val chatForTask = ConcurrentHashMap<Int, Long>()
+    private var cachedConversationId = -1L
     private var lastExchangeAt = 0L
 
     /**
@@ -440,49 +448,53 @@ class JarvisService : Service() {
         update("Listening…")
         speaker.warmUp() // load the voice now, so the reply has no delay
         island { it.listening(if (useOfflineAsr) ({ voice.partialText }) else null, { voice.level }) }
-        if (useOfflineAsr) {
-            voice.start()
-            // Keeps transcribing from the wake word on, so "Hey Jarvis, call mum" works in one breath.
-            voice.listenForCommand(if (followUp) FOLLOW_UP_MS else 7000) { text -> onHeard(text, followUp, interrupted) }
-            if (promptIfQuiet) main.postDelayed({
-                // Not muted: if the user starts talking over it, nothing is lost (a stray "yes" is stripped).
-                if (state == State.LISTENING_COMMAND && !voice.speechSinceWake && voice.partialText.isEmpty()) {
-                    val prompt = wakePrompt()
-                    island { it.speaking(prompt) { speaker.level() } }
-                    speaker.speak(prompt) { island { if (it.isShowing) it.speakingDone() } }
+        when (SpeechRecognitionPolicy.select(settings.aiMode, settings.speechLanguage, locked, useOfflineAsr)) {
+            SpeechRecognitionRoute.BUNDLED_OFFLINE -> {
+                voice.start()
+                // Keeps transcribing from the wake word on, so "Hey Jarvis, call mum" works in one breath.
+                voice.listenForCommand(if (followUp) FOLLOW_UP_MS else 7000) { text -> onHeard(text, followUp, interrupted) }
+                if (promptIfQuiet) main.postDelayed({
+                    // Not muted: if the user starts talking over it, nothing is lost (a stray "yes" is stripped).
+                    if (state == State.LISTENING_COMMAND && !voice.speechSinceWake && voice.partialText.isEmpty()) {
+                        val prompt = wakePrompt()
+                        island { it.speaking(prompt) { speaker.level() } }
+                        speaker.speak(prompt) { island { if (it.isShowing) it.speakingDone() } }
+                    }
+                }, 700)
+            }
+            SpeechRecognitionRoute.ANDROID_ON_DEVICE -> {
+                // Android 12+ can expose a true on-device recognizer. Never fall back to a network recognizer in Offline mode.
+                voice.stop()
+                google.listenOnDevice(googleLanguage()) { text ->
+                    if (text == null) {
+                        state = State.IDLE
+                        resumeListening()
+                        update(getString(R.string.offline_hindi_asr_missing))
+                    } else {
+                        onHeard(text, followUp, interrupted)
+                    }
                 }
-            }, 700)
-        } else if (settings.aiMode == AiMode.OFFLINE && settings.speechLanguage == "hi" && !locked) {
-            // Android 12+ can expose a true on-device recognizer. Never fall back to Google's
-            // network recognizer in Offline mode; if the Hindi pack is missing, explain clearly.
-            voice.stop()
-            google.listenOnDevice(googleLanguage()) { text ->
-                if (text == null) {
-                    state = State.IDLE
-                    resumeListening()
-                    update(getString(R.string.offline_hindi_asr_missing))
-                } else {
-                    onHeard(text, followUp, interrupted)
+            }
+            SpeechRecognitionRoute.UNAVAILABLE -> {
+                state = State.IDLE
+                resumeListening()
+                val message = when {
+                    locked -> "Unlock Jarvis to use voice commands."
+                    settings.speechLanguage == "hi" ->
+                        "Hindi/Hinglish offline speech recognition is not available from Android on this phone. Install an offline Hindi speech pack or switch to Auto/Online mode."
+                    else ->
+                        "Offline English speech recognition is not installed. Download it in Settings, switch to Online/Auto, or type your command."
                 }
+                update(message)
             }
-        } else if (settings.aiMode == AiMode.OFFLINE || locked) {
-            state = State.IDLE
-            resumeListening()
-            val message = when {
-                locked -> "Unlock Jarvis to use voice commands."
-                settings.speechLanguage == "hi" ->
-                    "Hindi/Hinglish offline speech recognition is not available from Android on this phone. Install an offline Hindi speech pack or switch to Auto/Online mode."
-                else ->
-                    "Offline English speech recognition is not installed. Download it in Settings, switch to Online/Auto, or type your command."
+            SpeechRecognitionRoute.GENERAL_ANDROID -> {
+                voice.stop() // Android's general recognizer needs the microphone
+                val heard: (String?) -> Unit = { text -> onHeard(text, followUp) }
+                val listenOnline = {
+                    if (!locked && settings.aiMode != AiMode.OFFLINE) google.listen(googleLanguage(), heard) else heard(null)
+                }
+                if (followUp) listenOnline() else say(wakePrompt(), then = listenOnline)
             }
-            update(message)
-        } else {
-            voice.stop() // Google's recognizer needs the microphone
-            val heard: (String?) -> Unit = { text -> onHeard(text, followUp) }
-            val listenOnline = {
-                if (!locked && settings.aiMode != AiMode.OFFLINE) google.listen(googleLanguage(), heard) else heard(null)
-            }
-            if (followUp) listenOnline() else say(wakePrompt(), then = listenOnline)
         }
     }
 
@@ -532,7 +544,8 @@ class JarvisService : Service() {
     private fun runChatTask(
         task: String,
         earlier: List<Pair<String, String>>,
-        id: Int
+        id: Int,
+        searchContext: String? = null,
     ): AgentResult {
         // Which models, in which order, depends on the mode (auto / online / offline) and on what is reachable right now.
         val models = aiRouter.plan(task, TaskKind.CHAT)
@@ -576,7 +589,11 @@ class JarvisService : Service() {
                 // Notes the user asked Jarvis to keep go in the message, not the system prompt, so the system prompt stays cacheable.
                 if (locked || isStale(id)) return AgentResult(false, UNLOCK_PROMPT)
                 val memory = aiRouter.memoryContext(task, profile)
-                val message = if (memory.isEmpty()) task else "$memory\n\n$task"
+                val userMessage = if (searchContext.isNullOrBlank()) task else SearchAnalysisPrompt.build(task, searchContext)
+                val message = when {
+                    memory.isEmpty() -> userMessage
+                    else -> "$memory\n\n$userMessage"
+                }
 
                 val session = Llm.newSession(config, chatPrompt(settings.speechLanguage), emptyList())
                 session.onStatus { text -> main.post { if (!isStale(id) && !destroyed) update(text) } }
@@ -905,6 +922,14 @@ class JarvisService : Service() {
                     return@execute
                 }
                 history.step(id, outcome.message)
+                if (fast is FastCommand.WebSearch && settings.analyzeSearchWithAi && !outcome.analysisContext.isNullOrBlank()) {
+                    history.step(id, "Search sources retrieved; asking the selected AI model to analyze them.")
+                    val searchContext = outcome.analysisContext
+                    main.post {
+                        if (!isStale(id) && !destroyed) runModelTask(task, id, TaskType.CHAT, searchContext)
+                    }
+                    return@execute
+                }
                 val message = learnFromRetry(outcome)
                 main.post { deliver(task, id, AgentResult(outcome.success, message), keepInHistory = keep, via = "instant") }
             }
@@ -963,14 +988,32 @@ class JarvisService : Service() {
     }
 
     /** The model path: acknowledge, then let the phone agent or the chat model answer on the worker thread. */
-    private fun runModelTask(task: String, id: Int, type: TaskType) {
+    private fun runModelTask(task: String, id: Int, type: TaskType, searchContext: String? = null) {
         scheduleAck(id)
-        val earlier = if (settings.aiMode == AiMode.OFFLINE || locked) emptyList() else recentConversation()
+        // Pin the request to the chat selected when it started. Switching chats while a slow
+        // model request is running must never move that reply into a different conversation.
+        val chatId = chatStore.activeConversationId()
+        chatForTask[id] = chatId
+        val earlier = if (settings.aiMode == AiMode.OFFLINE || locked) emptyList()
+            else chatStore.recentExchanges(chatId, MAX_EXCHANGES)
 
         worker.execute {
-            val result = try {
+            val result = if (!searchContext.isNullOrBlank() &&
+                (!settings.phoneInternetSearchEnabled || !settings.analyzeSearchWithAi)
+            ) {
+                AgentResult(true, "Search completed. AI analysis was turned off; here are the retrieved sources:\\n$searchContext")
+            } else try {
                 ModelTaskDispatch.run(
                     type = type,
+                    // Chat must not depend on Accessibility. Phone work is rejected before taking
+                    // the UI lock when Android has not enabled the user's Accessibility service.
+                    phoneAvailable = { JarvisAccessibilityService.instance != null },
+                    phoneUnavailable = {
+                        AgentResult(
+                            false,
+                            "Phone control is unavailable because Android has not enabled Jarvis accessibility. You can still use normal Jarvis chat without changing phone settings.",
+                        )
+                    },
                     phone = {
                         withUi(true, AgentResult(false, "I'm still finishing the previous task. Please try again in a moment.")) {
                             if (!waitForUnlock(id)) return@withUi AgentResult(false, UNLOCK_PROMPT)
@@ -980,7 +1023,7 @@ class JarvisService : Service() {
                         }
                     },
                     chat = {
-                        if (waitForUnlock(id)) runChatTask(task, earlier, id) else AgentResult(false, UNLOCK_PROMPT)
+                        if (waitForUnlock(id)) runChatTask(task, earlier, id, searchContext) else AgentResult(false, UNLOCK_PROMPT)
                     },
                 )
             } catch (e: Throwable) {
@@ -988,7 +1031,13 @@ class JarvisService : Service() {
                 AgentResult(false, "Something went wrong: ${e.message}")
             }
             trace.mark("model")
-            main.post { deliver(task, id, result, keepInHistory = true, via = "model") }
+            val delivered = if (!result.success && !searchContext.isNullOrBlank()) {
+                AgentResult(
+                    false,
+                    "Search completed, but AI analysis could not run. Here are the retrieved sources:\n$searchContext",
+                )
+            } else result
+            main.post { deliver(task, id, delivered, keepInHistory = true, via = "model") }
         }
     }
 
@@ -1047,7 +1096,7 @@ class JarvisService : Service() {
         val note = if (streamed) null else pendingNote.also { pendingNote = null }
         val result = AgentResult(result0.success, listOfNotNull(prefix, note, result0.summary).joinToString(" "))
         lastResult = result.summary.takeUnless { locked }
-        if (keepInHistory && !locked && settings.aiMode != AiMode.OFFLINE) remember(task, result.summary)
+        if (keepInHistory && !locked && settings.aiMode != AiMode.OFFLINE) remember(task, result.summary, chatForTask.remove(id))
         if (streamed) {
             // Each sentence is shown as it is spoken; the final text appears when the last one is done.
             streamer.whenDone {
@@ -1082,15 +1131,33 @@ class JarvisService : Service() {
         else resumeListening()
     }
 
-    private fun remember(task: String, reply: String) {
+    private fun remember(task: String, reply: String, conversationId: Long? = null) {
+        val chatId = conversationId ?: chatStore.activeConversationId()
+        if (cachedConversationId != chatId) {
+            conversation.clear()
+            cachedConversationId = chatId
+        }
         conversation.addLast(task to reply)
         while (conversation.size > MAX_EXCHANGES) conversation.removeFirst()
+        // Persist complete user/assistant exchanges locally; the provider receives only the selected chat's context.
+        chatStore.addExchange(chatId, task, reply)
         lastExchangeAt = System.currentTimeMillis()
     }
 
-    /** The last few exchanges, if the conversation is still going (within 10 minutes). */
+    /** Restores context from the currently selected chat, including after process death or app restart. */
     private fun recentConversation(): List<Pair<String, String>> {
-        if (System.currentTimeMillis() - lastExchangeAt > 10 * 60_000) conversation.clear()
+        val chatId = chatStore.activeConversationId()
+        if (cachedConversationId != chatId) {
+            conversation.clear()
+            cachedConversationId = chatId
+        }
+        val saved = chatStore.recentExchanges(chatId, MAX_EXCHANGES)
+        if (saved.isNotEmpty()) {
+            conversation.clear()
+            conversation.addAll(saved)
+            lastExchangeAt = System.currentTimeMillis()
+            return saved
+        }
         return conversation.toList()
     }
 

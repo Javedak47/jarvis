@@ -16,7 +16,8 @@ object SensitiveActions {
 
     private val send = Regex("""\b(send|reply)\b|भेज|जवाब|उत्तर भेज""", RegexOption.IGNORE_CASE)
     private val call = Regex("""\b(call|dial)\b|कॉल|फोन करें""", RegexOption.IGNORE_CASE)
-    private val payment = Regex("""\b(pay|payment|transfer|purchase|buy|order|subscribe|subscription|checkout|upgrade|renew|recharge)\b|भुगतान|पैसे भेज|ट्रांसफर|स्थानांतरण|ऑर्डर|आदेश दें|खरीद|रिचार्ज""", RegexOption.IGNORE_CASE)
+    private val payment = Regex("""\b(pay|payment|transfer|purchase|buy|order|subscribe|subscription|checkout|upgrade|renew|recharge|send money|send funds)\b|भुगतान|पैसे भेज|ट्रांसफर|स्थानांतरण|ऑर्डर|आदेश दें|खरीद|रिचार्ज""", RegexOption.IGNORE_CASE)
+    private val sensitivePayload = Regex("""\b(password|passcode|otp|one[- ]time code|bank details|card details|account number|private key|secret|confidential|personal data|aadhaar|aadhar|pan number)\b|पासवर्ड|ओटीपी|गुप्त जानकारी|बैंक विवरण|कार्ड विवरण|आधार नंबर|पैन नंबर""", RegexOption.IGNORE_CASE)
     private val delete = Regex("""\b(delete|remove|erase|trash)\b|हटाएं|हटाएँ|मिटाएं|मिटाएँ""", RegexOption.IGNORE_CASE)
     private val share = Regex("""\bshare\b|साझा|शेयर""", RegexOption.IGNORE_CASE)
     private val post = Regex("""\b(post|publish|tweet)\b|प्रकाशित|पोस्ट""", RegexOption.IGNORE_CASE)
@@ -35,13 +36,16 @@ object SensitiveActions {
         if (value.isEmpty()) return ActionKind.UNKNOWN
         if (value in navigationLabels || value in safeLabels || looksLikeSearch(value)) return null
         return when {
-            send.containsMatchIn(value) -> ActionKind.SEND
             call.containsMatchIn(value) -> ActionKind.CALL
             payment.containsMatchIn(value) -> ActionKind.PAYMENT
+            sensitivePayload.containsMatchIn(value) -> ActionKind.UNKNOWN
             delete.containsMatchIn(value) -> ActionKind.DELETE
             share.containsMatchIn(value) -> ActionKind.SHARE
             post.containsMatchIn(value) -> ActionKind.POST
             gesture.containsMatchIn(value) -> ActionKind.GESTURE
+            // A direct spoken instruction to send an ordinary message/reply is authorization.
+            // Do not add a second confirmation merely because the app's button says Send or Reply.
+            send.containsMatchIn(value) -> null
             genericRisk.containsMatchIn(value) -> ActionKind.UNKNOWN
             else -> null
         }
@@ -54,7 +58,10 @@ object SensitiveActions {
         return kindForLabel(question)
     }
 
-    /** Unlabeled and known commit/action controls fail closed; known navigation and search controls remain usable. */
+    /** True for an ordinary message/reply button; callers still verify the recipient and visible send result. */
+    fun isOrdinarySendLabel(label: String): Boolean = send.containsMatchIn(label.trim())
+
+    /** Unlabeled and high-impact commit/action controls fail closed; ordinary message sending is user-authorized. */
     fun needsConfirmation(label: String): Boolean = kindForLabel(label) != null
 
     /** Consent only authorizes the same freshly observed action kind; stale or changed labels fail closed. */

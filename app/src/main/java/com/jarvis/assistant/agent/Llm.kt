@@ -63,7 +63,7 @@ object Llm {
     }
 
     fun newSession(config: ProviderConfig, system: String, tools: List<ToolSpec>): ChatSession {
-        require(config.runtimeClient != null || Endpoints.secure(config.baseUrl)) { "Update this model to use HTTPS before connecting." }
+        require(config.runtimeClient != null || Endpoints.secure(config.baseUrl) || Endpoints.isLoopback(config.baseUrl)) { "Use HTTPS for remote models; plain HTTP is allowed only for a server running on this phone." }
         return when (config.preset.kind) {
             ApiKind.ANTHROPIC -> AnthropicSession(config, system, tools)
             ApiKind.OPENAI_COMPATIBLE -> OpenAiCompatibleSession(config, system, tools)

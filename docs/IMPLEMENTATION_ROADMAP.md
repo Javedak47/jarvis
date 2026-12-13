@@ -1,67 +1,56 @@
 # Jarvis implementation roadmap
 
-Target: Android 14 / MT2111.  
-Baseline source: `master` at `cf0dcb89bd776eff3ca344903e692bfc42911c47`.  
-Latest verified CI: Build #150 — success, including native runtime build, Debug APK, unit tests, lint and verified APK upload.
+Status snapshot: 2026-12-14  
+Target acceptance device: OnePlus 9RT (MT2111), Android 14.  
+This file is the execution index. Detailed scope and evidence live in:
+- [v0.2.0 implementation roadmap](JARVIS_V0.2.0_ROADMAP.md)
+- [feature audit](FEATURE_AUDIT_V0.2.0.md)
+- [device acceptance matrix](DEVICE_ACCEPTANCE_MATRIX.md)
+- [full application audit](FULL_APP_AUDIT.md)
 
-A code change is not marked complete until its relevant tests pass. Hardware and Android-service behavior additionally requires recorded MT2111 evidence.
+## Current integration state
 
-## P0 — first usable, no-key Hindi build
+- PR #6 (`jarvis/v0.2.0`) is the single aggregate PR against `master`.
+- PRs #7–#12 have been merged into the PR #6 aggregate branch in dependency order. They are integrated into the aggregate branch, not yet into `master`.
+- PR #5, the old divergent voice-stability draft, is closed as superseded. Its safe recognizer/voice lifecycle, KVM, Maven mirror, microphone-permission and GGUF integrity improvements are already present in the aggregate branch. Its test that cleared the shared production preferences namespace was intentionally not copied; the current instrumentation tests use isolated UUID-named preferences.
+- Final exact-head CI for the aggregate branch after PR #12 integration is required before PR #6 can merge to `master`.
+- CI/emulator success does not prove behavior on the physical MT2111 device.
 
-| Work | Code status | Remaining proof |
-|---|---|---|
-| Hindi reply and speech-language defaults | Implemented | MT2111 conversation test |
-| Android System TTS default; no cloud voice key required | Implemented | Hindi voice-data and spoken-output test |
-| Cloud voice fields shown only for selected cloud voice | Implemented in Settings | Device walkthrough |
-| On-device AI without OpenAI/Claude/Gemini credentials on supported ABI | Implemented | Download, start and inference on MT2111 |
-| Offline mode excludes cloud endpoints | Implemented | Airplane-mode/network-transition test; inspect requests |
-| Hindi/Hinglish online recognition | Android speech recognition path | Device test |
-| Hindi/Hinglish offline recognition | Android on-device recognizer path; requires Hindi offline pack | Airplane-mode test; no bundled sherpa Hindi model |
-| Phone actions and sensitive-action confirmation | Safeguards implemented | Accessibility/WhatsApp/call confirmation test matrix |
-| Memory JSON export | Implemented in current master | Export file inspection and privacy walkthrough on device |
+## P0 — first usable, safe Jarvis
 
-## P1 — reliability and privacy
+- [x] Android app foundation, voice command routing, phone action framework and on-device/cloud model selection.
+- [x] Hindi/Hinglish recognition routing and Android System TTS path. Offline Hindi recognition still depends on Android's installed Hindi speech pack.
+- [x] Accessibility disconnect/session recovery and sensitive-action confirmation safeguards.
+- [x] Provider diagnostics, retired-model migration, encrypted-credential preservation and documented Groq model replacements.
+- [ ] Complete OnePlus MT2111 acceptance for clean install, voice, Hindi/Hinglish, local AI, permissions, Accessibility and WhatsApp.
+- [ ] Verify AI Offline never silently calls a cloud AI endpoint.
 
-- [x] Separate learning and conversation memory database files; regression test added.
-- [x] Add consent-based local memory JSON export covering both memory stores and task steps.
-- [x] Harden voice model downloads with Range resume, response validation, optional SHA-256, staged replacement and rollback.
-- [x] Add Android Keystore-backed encryption for saved AI and voice credentials.
-- [x] Default screen sharing to off and require explicit opt-in.
-- [x] Avoid starting microphone foreground service silently from boot/background callbacks.
-- [ ] Verify credential encryption across app restart, backup/restore and key invalidation.
-- [ ] Verify memory and screenshot sharing remain opt-in on a clean install and upgraded install.
-- [ ] Verify lock-screen privacy, notification permission denial, microphone revocation and Android 14 foreground-service restrictions.
-- [ ] Verify cancellation, retries, app switching and recovery after Accessibility disconnect.
-- [ ] Review high-risk lint warnings and record intentional platform-policy warnings.
-- [ ] Verify low-storage handling, trusted checksum configuration and Wi-Fi/mobile-data policy on MT2111.
-- [ ] Test thermal, battery, memory pressure and long-running microphone sessions on MT2111.
-- [ ] Add instrumentation tests for the highest-risk Android service and permission flows where practical.
+## P1 — reliability, privacy and one chosen voice
+
+- [x] Android Keystore-backed credential encryption; unreadable encrypted credentials survive unrelated profile migrations.
+- [x] Screenshots and cloud-memory sharing default to opt-in; sensitive actions require confirmation safeguards.
+- [x] PR #11 single Ultron-inspired voice profile and natural Roman-script Hinglish replies; alternate voice choices removed.
+- [x] Voice recognizer/model load and release lifecycle hardening is integrated.
+- [ ] Verify credential restart/upgrade/key invalidation, backup exclusion, lock-screen privacy, notification denial and permission revocation on MT2111.
+- [ ] Verify microphone foreground-service lifecycle, wake-word false positives, background/OxygenOS battery behavior and recovery after process death.
+- [ ] Validate actual Hindi voice output. Android System TTS pitch/rate can style delivery but cannot guarantee an exact movie voice timbre.
 
 ## P2 — advanced capabilities
 
-- [ ] First-party in-app web retrieval/search with source citations; current search launches Android `ACTION_WEB_SEARCH`.
-- [ ] Scheduled/time-triggered routines; current routines support create/edit/delete/preview/immediate execution, not scheduling.
-- [ ] Evaluate and, if justified by device benchmarks, integrate a bundled Hindi offline ASR model.
-- [ ] Expand multi-step agent recovery, provider tool-call compatibility and task progress visibility.
-- [ ] Improve mixed Hindi/English entity matching and accessibility labels.
-- [ ] Define whole-conversation persistence/search as a separate product decision; current memory is not a complete chat archive.
-- [ ] Add a regression test for each reproduced device issue before closing it.
+- [x] Phone Internet Search uses the phone's Wi-Fi/mobile data without an AI provider key; its direct in-app setting is OFF by default.
+- [x] Optional search-then-AI analysis has a second explicit opt-in, OFF by default. AI Offline uses the local model; Auto/Online may send snippets to configured cloud models and enabled fallbacks, as disclosed in Settings. If analysis fails, retrieved sources remain visible.
+- [ ] Complete MT2111 Wi-Fi/mobile-data and local/cloud analysis routing tests for D-18/D-19.
+- [ ] Implement scheduled/time-triggered routines with time-zone handling, reboot recovery, cancellation, duplicate-run prevention and execution history. Current routines support create/edit/delete/preview/immediate execution, not scheduling.
+- [ ] Improve multi-step agent recovery and progress reporting after app/process interruption.
+- [ ] Complete searchable multi-chat history/context isolation and verify retention, export and deletion.
 
-## Current verified CI
+## Release gate — all required
 
-Build #150: https://github.com/Javedak47/jarvis/actions/runs/48884295375  
-Head SHA: `cf0dcb89bd776eff3ca344903e692bfc42911c47`  
-Result: native runtime build, Debug APK, unit tests, lint and verified APK upload all succeeded.
+1. Exact aggregate release commit has green Debug APK build, unit tests, lint and Android emulator instrumentation.
+2. Actionable lint/security findings are reviewed and recorded.
+3. Release signing and upgrade path are verified; a debug APK is not a production release.
+4. OnePlus 9RT / MT2111 Android 14 release-blocking device tests are recorded as PASS. BLOCKED and NOT RUN are not PASS.
+5. No unresolved critical privacy or sensitive-action defect remains.
+6. APK artifact identity and SHA-256 are recorded; the owner reviews the artifact and evidence before production release.
 
-CI success is not device acceptance.
-
-## Release gate
-
-A release candidate requires:
-1. Android debug build succeeds.
-2. All unit tests pass.
-3. Lint passes; remaining warnings are reviewed and recorded.
-4. Verified APK artifact is uploaded only by the verified CI job.
-5. Target MT2111 passes the relevant checklist in `DEVICE_VALIDATION.md`.
-6. No unresolved critical privacy or sensitive-action defect.
-7. The owner reviews the verified APK and results before release.
+A CI/emulator pass is not physical-device acceptance. No universal 100% compatibility claim is made for all Android OEMs.

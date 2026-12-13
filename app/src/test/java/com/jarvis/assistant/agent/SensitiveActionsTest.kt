@@ -6,11 +6,20 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SensitiveActionsTest {
-    @Test fun sendingCallingPayingAndGenericCommitControlsNeedConfirmation() {
-        for (label in listOf("Send", "send message", "Call", "Dial", "Post", "Reply", "Pay now", "Place order", "Delete",
-            "WhatsApp: Send message", "Button: Call", "Instagram: Share", "Continue", "Confirm", "Done", "Proceed",
-            "Allow", "OK", "Button", "Subscribe", "Checkout", "Recharge", "Connect account", "Grant access", "  Send  ", "संदेश भेजें", "भेजें", "कॉल करें", "भुगतान करें",
-            "पैसे भेजें", "हटाएँ", "मिटाएं", "पोस्ट करें", "जारी रखें")) {
+    @Test fun ordinaryMessagesDoNotNeedExtraConfirmationButHighImpactActionsDo() {
+        for (label in listOf("Send", "send message", "Reply", "WhatsApp: Send message", "Button: Send", "  Send  ", "संदेश भेजें", "भेजें", "जवाब")) {
+            assertFalse(label, SensitiveActions.needsConfirmation(label))
+            assertTrue(label, SensitiveActions.isOrdinarySendLabel(label))
+        }
+        for (label in listOf("Call", "Dial", "Post", "Pay now", "Place order", "Delete", "Send money", "Send password", "Button: Call", "Instagram: Share",
+            "Continue", "Confirm", "Done", "Proceed", "Allow", "OK", "Button", "Subscribe", "Checkout", "Recharge",
+            "Connect account", "Grant access", "कॉल करें", "भुगतान करें", "पैसे भेजें", "हटाएँ", "मिटाएं", "पोस्ट करें", "जारी रखें")) {
+            assertTrue(label, SensitiveActions.needsConfirmation(label))
+        }
+    }
+
+    @Test fun sensitivePayloadAndMoneyTransfersStillNeedConfirmation() {
+        for (label in listOf("Send money", "Send password", "Send OTP", "Send bank details", "Send card details", "Send confidential data")) {
             assertTrue(label, SensitiveActions.needsConfirmation(label))
         }
     }
@@ -29,7 +38,7 @@ class SensitiveActionsTest {
     }
 
     @Test fun questionMustNameTheActionAndMustNotBeNegative() {
-        assertEquals(SensitiveActions.ActionKind.SEND, SensitiveActions.kindForQuestion("Can I send this message to Alex?"))
+        assertEquals(null, SensitiveActions.kindForQuestion("Can I send this ordinary message to Alex?"))
         assertEquals(SensitiveActions.ActionKind.PAYMENT, SensitiveActions.kindForQuestion("Confirm this payment?"))
         assertEquals(SensitiveActions.ActionKind.PAYMENT, SensitiveActions.kindForQuestion("May I subscribe to this plan?"))
         assertEquals(SensitiveActions.ActionKind.GESTURE, SensitiveActions.kindForQuestion("May I swipe this item?"))
@@ -68,7 +77,9 @@ class SensitiveActionsTest {
     @Test fun phoneControlPromptRequiresActionSpecificApprovalAndVisibleSendButton() {
         val prompt = PhoneAgent.staticPrompt(onPhone = false, confirmSensitive = true)
         assertTrue(prompt.contains("ask_user"))
-        assertTrue(prompt.contains("tap the app's send button"))
+        assertTrue(prompt.contains("ordinary message/email"))
+        assertTrue(prompt.contains("do NOT ask for a second confirmation"))
+        assertTrue(prompt.contains("tap the app's Send button once"))
         assertTrue(prompt.contains("screen-bound"))
         assertFalse(PhoneAgent.staticPrompt(onPhone = true, confirmSensitive = false).contains("screen-bound"))
     }

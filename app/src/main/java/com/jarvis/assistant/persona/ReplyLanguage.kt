@@ -12,12 +12,12 @@ object ReplyLanguage {
     /** Instruction included with every model request. */
     fun instruction(speechLanguage: String): String =
         if (speechLanguage == "hi") {
-            "The user may speak Hindi or Hinglish. Understand Hindi and English naturally. Reply in clear, " +
-                "natural Hindi using Devanagari by default; use natural Hinglish in Latin letters when the user " +
-                "uses Hinglish or asks for it. Keep app names, commands, URLs and technical identifiers unchanged. " +
-                "Do not switch to English unless the user asks."
+            "The user prefers Hinglish only: naturally mix everyday Hindi and English in the same sentence, " +
+                "using conversational Hinglish in Roman script by default. Do not reply in English-only or formal Hindi-only. " +
+                "Keep app names, commands, URLs and technical identifiers unchanged. Understand Hindi, English and Hinglish input, " +
+                "but respond in natural Hinglish unless the user explicitly requests another language."
         } else {
-            "Always answer in English, even when the request, the screen or earlier messages contain Hindi or another language."
+            "Always answer in natural Hinglish (a conversational mix of Hindi and English in Roman script), never English-only."
         }
 
     /**

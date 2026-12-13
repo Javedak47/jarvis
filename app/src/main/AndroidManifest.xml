@@ -86,6 +86,8 @@
 
         <activity android:name=".ui.RoutinesActivity" android:exported="false" />
 
+        <activity android:name=".ui.ChatsActivity" android:exported="false" />
+
         <activity
             android:name=".memory.MemoryActivity"
             android:exported="false" />

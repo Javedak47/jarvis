@@ -1,3 +1,11 @@
+# CURRENT IMPLEMENTATION STATUS — 2026-12-13
+
+PR #3 has been merged into `master` (merge SHA `86c3ea997247be69cedb30ecd516e00bd3ecba3b`). Its exact PR head passed CI Run #420, including build, unit tests, lint and API 34 x86_64 instrumentation. Post-merge master CI Run #421 was still running at the time of this update.
+
+This document remains a compatibility target matrix, not proof that all listed devices passed. OnePlus MT2111 / Android 14 and other physical OEM devices still require hands-on acceptance. Android Restricted Settings, Accessibility and microphone restrictions must never be bypassed; core chat must remain usable without Accessibility.
+
+---
+
 # Universal Android compatibility plan
 
 Date: 2026-12-13  

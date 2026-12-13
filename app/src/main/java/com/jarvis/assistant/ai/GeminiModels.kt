@@ -64,7 +64,12 @@ object GeminiModels {
     fun forgetSpeech(apiKey: String) { cache.remove("tts:" + apiKey.hashCode()) }
 
     /** Forgets the model picked for [config]'s key (it stopped working), so the next [resolve] asks Google again. */
-    fun forget(config: ProviderConfig) { cache.remove(config.apiKey.hashCode().toString()) }
+    fun forget(config: ProviderConfig) {
+        val key = config.apiKey.hashCode().toString()
+        cache.remove(key)
+        // A 404 may mean the provider catalog changed. Force the next resolve() to fetch it again.
+        lists.remove(key)
+    }
 
     /** The model to use for [config]: the best one the key can use that hasn't hit its limit. Throws when there is none. */
     fun resolve(http: OkHttpClient, config: ProviderConfig): String {

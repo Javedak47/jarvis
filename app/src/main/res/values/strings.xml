@@ -126,7 +126,11 @@
     <string name="local_down">On-phone model (%1$s): not running. Jarvis starts it through Termux when needed.</string>
     <string name="mode_auto_hint">Short, simple questions use the model on your phone. Hard, current-events or Hindi questions use your cloud models when the internet works.</string>
     <string name="mode_online_hint">Cloud models first, the on-phone model if the internet is down.</string>
-    <string name="mode_offline_hint">Only the on-phone model answers. Nothing leaves your phone.</string>
+    <string name="mode_offline_hint">Jarvis AI uses only the on-phone model. A web search you explicitly request opens your browser; direct in-app retrieval needs the separate opt-in below.</string>
+    <string name="phone_internet_search">Phone Internet Search (Wi-Fi / mobile data)</string>
+    <string name="phone_internet_search_hint">Off by default. When enabled, Jarvis sends your search query to a public search provider and shows source snippets without an AI API key. This uses internet even in AI Offline mode. Turn it off to keep searches in the browser handoff only.</string>
+    <string name="analyze_search_with_ai">Analyze search results with selected AI</string>
+    <string name="analyze_search_with_ai_hint">Optional and off by default. Sends retrieved titles, snippets and source links to the AI model route selected in Settings. If backup models are enabled, a fallback model may also receive them. Offline mode uses only your on-phone model; Auto/Online may send results to configured cloud providers.</string>
     <string name="lang_hi_hint">Uses Android speech recognition; it may use the internet in Auto/Online mode. Offline mode requires an installed Android Hindi speech pack. Replies use your selected voice; Android System voice can speak Hindi without a voice API key.</string>
     <string name="lang_en_hint">Offline recognition on your phone. English only.</string>
     <string name="models_title">Models</string>
@@ -215,7 +219,11 @@
     <string name="item_speech_sub">English commands only · 57 MB. Hindi uses Android speech recognition; offline use depends on an installed Android Hindi pack.</string>
     <string name="item_voice_title">Kokoro voice</string>
     <string name="item_voice_sub">Natural on-device voice · 100 MB</string>
-    <string name="toast_a11y">Tap \"Installed apps\" (or \"Downloaded apps\"), then \"Jarvis phone control\", and switch it on.</string>
+    <string name="a11y_setup_title">Enable Jarvis phone control</string>
+    <string name="a11y_setup_message">Choose Accessibility settings to enable Jarvis phone control. If Jarvis is missing or blocked, open App info and, on Android 13 or later, use the ⋮ menu to allow restricted settings, then return to Accessibility settings.</string>
+    <string name="a11y_open_settings">Accessibility settings</string>
+    <string name="a11y_open_app_info">App info</string>
+    <string name="toast_a11y">Find Installed apps or Downloaded apps, then Jarvis phone control. If Jarvis is missing or blocked, open App info and allow restricted settings from the ⋮ menu.</string>
     <string name="toast_battery">Find Jarvis in the list and set it to \"Don\'t optimise\" or \"Unrestricted\".</string>
     <string name="unpacking">Unpacking…</string>
     <string name="downloading_percent">Downloading… %1$d%%</string>
