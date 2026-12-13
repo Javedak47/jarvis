@@ -75,6 +75,15 @@ A device is accepted only after:
 - battery/background behavior and process recovery are checked;
 - sensitive actions remain confirmation-gated.
 
+## Automated capability test coverage
+
+`DeviceCapabilitiesTest` runs under Robolectric on API 34 and currently checks:
+- fresh install reports no configured chat, speech recognition, wake-word, phone-control or local-model readiness;
+- a valid cloud model profile enables chat even when microphone permission and Accessibility are unavailable;
+- a cloud profile missing its required API key is not reported as chat-ready.
+
+These tests validate capability reporting, not successful provider/network calls or physical-device behavior. A dedicated end-to-end regression proving the service's CHAT route never invokes `PhoneAgent` remains pending, as do physical-device checks.
+
 ## Current baseline and honest status
 
 The current PR #3 source already has separate CHAT and PHONE task paths in `JarvisService.kt`. Ordinary conversation is routed to `runChatTask()`; phone tasks use `PhoneAgent`. This is a useful foundation, but it still needs a dedicated regression test and physical-device verification.
