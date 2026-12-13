@@ -137,7 +137,8 @@ jobs:
           arch: x86_64
           profile: pixel_2
           force-avd-creation: true
-          disable-linux-hw-accel: true
+          # GitHub-hosted Ubuntu runners provide KVM. Keep hardware acceleration enabled;
+          # forcing software CPU emulation made API 34 boot extremely slow and ADB stayed offline.
           emulator-options: -memory 4096 -cores 4 -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back none -camera-front none -no-metrics
           emulator-boot-timeout: 900
           disable-animations: true
