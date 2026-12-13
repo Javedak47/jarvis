@@ -287,6 +287,15 @@
             android:text="@string/routines" />
 
         <Button
+            android:id="@+id/chatsButton"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Your chats"
+            tools:ignore="HardcodedText" />
+
+        <Button
             android:id="@+id/historyButton"
             style="@style/Widget.Material3.Button.TextButton"
             android:layout_width="wrap_content"
