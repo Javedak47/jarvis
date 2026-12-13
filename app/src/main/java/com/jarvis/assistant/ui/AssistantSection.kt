@@ -39,11 +39,21 @@ object AssistantSection {
             modeHint.setText(modeText(mode))
         }
 
-        view.findViewById<MaterialSwitch>(R.id.phoneInternetSearchSwitch).apply {
-            isChecked = settings.phoneInternetSearchEnabled
-            setOnCheckedChangeListener { _, checked ->
-                settings.phoneInternetSearchEnabled = checked
+        val phoneSearchSwitch = view.findViewById<MaterialSwitch>(R.id.phoneInternetSearchSwitch)
+        val searchAnalysisSwitch = view.findViewById<MaterialSwitch>(R.id.searchAnalysisSwitch)
+        phoneSearchSwitch.isChecked = settings.phoneInternetSearchEnabled
+        searchAnalysisSwitch.isChecked = settings.analyzeSearchWithAi
+        searchAnalysisSwitch.isEnabled = settings.phoneInternetSearchEnabled
+        phoneSearchSwitch.setOnCheckedChangeListener { _, checked ->
+            settings.phoneInternetSearchEnabled = checked
+            searchAnalysisSwitch.isEnabled = checked
+            if (!checked) {
+                searchAnalysisSwitch.isChecked = false
+                settings.analyzeSearchWithAi = false
             }
+        }
+        searchAnalysisSwitch.setOnCheckedChangeListener { _, checked ->
+            settings.analyzeSearchWithAi = checked
         }
 
         val langChips = view.findViewById<ChipGroup>(R.id.speechLangChips)
