@@ -335,8 +335,13 @@ class FastActionExecutor(
             return Result(true, ok, if (ok) "Searching YouTube for ${cmd.query}." else "I couldn't start YouTube search.")
         }
 
-        // Google-style web search is fetched directly over the phone's internet connection.
-        // It does not require an AI provider key and still works when AI mode is Offline.
+        // Direct in-app retrieval is a separate, explicit opt-in. AI Offline mode never silently
+        // enables network search; the user must turn on Phone Internet Search in Settings.
+        if (!settings.phoneInternetSearchEnabled) {
+            val url = "https://www.google.com/search?q=$q"
+            val ok = startIntent(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+            return Result(true, ok, if (ok) "Opening Google search for ${cmd.query} in your browser." else "I couldn't open browser search.")
+        }
         val results = runCatching { phoneInternetSearch.search(cmd.query, limit = 3) }.getOrElse {
             Log.w(TAG, "Phone internet search failed", it)
             emptyList()
