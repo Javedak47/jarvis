@@ -1,9 +1,7 @@
 package com.jarvis.assistant.runtime
 
-import android.Manifest
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import androidx.test.core.app.grantPermission
 import com.jarvis.assistant.ModelProfile
 import com.jarvis.assistant.SecretStore
 import com.jarvis.assistant.Settings
