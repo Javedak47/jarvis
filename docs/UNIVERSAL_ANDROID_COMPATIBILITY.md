@@ -90,13 +90,13 @@ These tests validate capability reporting, not successful provider/network calls
 
 ## Current baseline and honest status
 
-The current PR #3 source has separate CHAT and PHONE task paths in `JarvisService.kt`, with a separately tested dispatch boundary. Ordinary conversation is routed to `runChatTask()`; phone tasks use `PhoneAgent`. Build/CI verification for the latest head and physical-device verification are still required.
+The current PR #3 source has separate CHAT and PHONE task paths in `JarvisService.kt`, with a separately tested dispatch boundary. Ordinary conversation is routed to `runChatTask()`; phone tasks use `PhoneAgent`. Exact head `b21902e14ecbacc1df22403e8121c37e50ba45b4` passed PR CI Run #417, including build, unit tests, lint and API 34 x86_64 instrumentation. Physical-device and broader API/OEM verification remain required.
 
 The app currently targets Android API 35 with minSdk 26 (Android 8.0). That does not mean all Android 8+ devices are already validated. API/OEM support must be established through the matrix above.
 
 ## Immediate implementation sequence
 
-- P0: add regression coverage proving chat works without Accessibility and phone-control requests fail gracefully.
+- P0: extend regression coverage to prove chat works without Accessibility and phone-control requests fail gracefully at the Android service boundary.
 - P0: add runtime capability diagnostics and make the UI distinguish unavailable phone control from a broken app.
 - P1: exercise API 26/28, 30, 33, 34 and current API emulator images in CI where feasible.
 - P1: conduct physical tests across at least Pixel/Motorola, Samsung, OnePlus and one Xiaomi/Redmi device family.
