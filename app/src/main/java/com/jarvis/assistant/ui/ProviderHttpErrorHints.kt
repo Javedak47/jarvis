@@ -20,6 +20,12 @@ internal object ProviderHttpErrorHints {
                 "The $provider rejected the API key (HTTP 401). Check that the key is valid, active, and belongs to the selected provider."
             status == 403 ->
                 "The $provider denied this request (HTTP 403). Check project permissions, model access, and billing/quota settings."
+            status == 429 ->
+                "The $provider rate-limited this request (HTTP 429). Check your usage limits and quota, wait briefly, then test again."
+            status != null && status in 500..599 ->
+                "The $provider service returned HTTP $status. This is usually a provider-side outage; wait briefly and retry. Jarvis did not change your settings."
+            lower.contains("timeout") || lower.contains("timed out") ->
+                "The connection to $provider timed out. Check your internet connection and provider availability, then retry."
             else -> raw.take(300).ifBlank { "Connection test failed: ${message ?: "unknown error"}" }
         }
     }
