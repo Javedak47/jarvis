@@ -32,7 +32,7 @@ object GeminiModels {
      */
     fun pick(ids: List<String>): String? = ids
         .map { it.removePrefix("models/").trim() }
-        .filter { id -> id.startsWith("gemini-") && NOT_FOR_CHAT.none { it in id } }
+        .filter { id -> id.startsWith("gemini-") && id != "gemini-4-argon" && NOT_FOR_CHAT.none { it in id } }
         .distinct()
         .sortedWith(
             compareBy<String> { if ("preview" in it || "latest" in it) 1 else 0 }
