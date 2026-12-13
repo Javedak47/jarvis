@@ -142,7 +142,7 @@ object GeminiModels {
     fun isModelUnavailableError(body: String): Boolean {
         val lower = body.lowercase()
         return lower.contains("model_not_found") || lower.contains("model not found") ||
-            lower.contains("model is not found") || lower.contains("is not supported for this method") ||
+            lower.contains("is not found") || lower.contains("is not supported for this method") ||
             lower.contains("not supported for generatecontent")
     }
 
