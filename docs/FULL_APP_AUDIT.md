@@ -1,13 +1,15 @@
-# CURRENT STATUS — supersedes historical checkpoints below (2026-12-13)
+# CURRENT STATUS — refreshed after GitHub Run #518 artifact audit (2026-12-13)
 
-- Current working branch: `jarvis/v0.2.0`, created from the merged `master` commit `86c3ea997247be69cedb30ecd516e00bd3ecba3b` (PR #3).
-- PR #3 is **merged** into `master` (squash merge SHA `86c3ea997247be69cedb30ecd516e00bd3ecba3b`). Its exact source head `94336b84f111eebb66a85c4ae4a012395bd480df` passed CI Run #420: Debug APK build, unit tests, lint, API 34 x86_64 Android instrumentation and artifact uploads.
-- Post-merge master CI Run #421 (ID `49099741931`) was **in progress** when this status was written. Do not infer its result from PR CI.
-- App version on this work branch is being advanced from `0.1.0` (versionCode 1) to `0.2.0` (versionCode 2). This is a development branch, not a released or signed production APK.
-- No physical-device acceptance is claimed. OnePlus MT2111 / Android 14 testing remains open, as does the wider Android/OEM matrix.
-- Confirmed product gaps still open: first-party in-app web retrieval with citations; scheduled/time-triggered routines; bundled offline Hindi ASR (Hindi recognition currently depends on Android's on-device recognizer and installed Hindi pack); physical validation of microphone, wake word, Accessibility, WhatsApp, local-model performance, battery and process recovery.
-- Security follow-ups include testing exact-action confirmation and custom gesture consent on a physical device, plus checking remaining lint warnings and release-signing workflow behavior.
-- Evidence rule: a feature is not complete merely because source code exists. Record source/test/CI evidence, and require device evidence for hardware/OEM-dependent behavior.
+- Current working branch: `jarvis/v0.2.0`; PR #6 remains **open, Draft and unmerged**. Latest source commit audited for Run #518: `0b438b1a1739f9e67cbbe5b4d3309c7bcf2eb6ac`.
+- Run #518 (ID `49131723643`) on that exact commit passed Debug APK build, unit tests, lint, API 34 x86_64 emulator instrumentation and artifact uploads.
+- APK artifact `jarvis-debug-apk` (ID `16683124910`) contains arm64-v8a, armeabi-v7a, x86_64 and universal debug APKs. Inspection found the expected native runtime libraries in each ABI package. The OnePlus 9RT / MT2111 candidate is `app-arm64-v8a-debug.apk`; its SHA-256 and all artifact details are recorded in [ARTIFACT_AUDIT_RUN_518.md](ARTIFACT_AUDIT_RUN_518.md).
+- The reported "Library not found" issue is **not root-caused**. APK archive inspection did not find missing ABI libraries, but does not prove successful installation or runtime loading on the physical phone.
+- Source review confirms simple app launch can use Android launch intents without Accessibility; without Accessibility Jarvis cannot verify foreground state. Model-driven in-app screen interaction remains gated on the user-enabled Accessibility service.
+- OnePlus 9RT / Android 14 physical-device acceptance remains NOT RUN. Hindi speech, wake word, Accessibility actions, WhatsApp, local-model performance, battery and recovery still require hands-on tests.
+- This branch's APK is a **debug build**, not a production release. Do not call Jarvis phone-ready or publish a release until the physical acceptance matrix and signed-release checks pass.
+- Master remains at base SHA `86c3ea997247be69cedb30ecd516e00bd3ecba3b`; no merge or master update was performed.
+
+Evidence report: [Run #518 APK artifact and phone-routing audit](ARTIFACT_AUDIT_RUN_518.md).
 
 ---
 
