@@ -41,6 +41,7 @@ import com.jarvis.assistant.ai.LocalServerManager
 import com.jarvis.assistant.ai.LocalWarmup
 import com.jarvis.assistant.ai.TaskKind
 import com.jarvis.assistant.memory.MemoryStore
+import com.jarvis.assistant.memory.ChatStore
 import com.jarvis.assistant.persona.DailyGreeting
 import com.jarvis.assistant.persona.GreetingStore
 import com.jarvis.assistant.persona.Persona
@@ -344,6 +345,8 @@ class JarvisService : Service() {
     @Volatile private var activeSession: ChatSession? = null
     /** Recent requests and replies, so follow-ups like "and tell her I'll be late" make sense. */
     private val conversation = ArrayDeque<Pair<String, String>>()
+    private val chatStore by lazy { ChatStore.get(this) }
+    private var cachedConversationId = -1L
     private var lastExchangeAt = 0L
 
     /**
@@ -1098,14 +1101,32 @@ class JarvisService : Service() {
     }
 
     private fun remember(task: String, reply: String) {
+        val chatId = chatStore.activeConversationId()
+        if (cachedConversationId != chatId) {
+            conversation.clear()
+            cachedConversationId = chatId
+        }
         conversation.addLast(task to reply)
         while (conversation.size > MAX_EXCHANGES) conversation.removeFirst()
+        // Persist complete user/assistant exchanges locally; the provider receives only the selected chat's context.
+        chatStore.addExchange(chatId, task, reply)
         lastExchangeAt = System.currentTimeMillis()
     }
 
-    /** The last few exchanges, if the conversation is still going (within 10 minutes). */
+    /** Restores context from the currently selected chat, including after process death or app restart. */
     private fun recentConversation(): List<Pair<String, String>> {
-        if (System.currentTimeMillis() - lastExchangeAt > 10 * 60_000) conversation.clear()
+        val chatId = chatStore.activeConversationId()
+        if (cachedConversationId != chatId) {
+            conversation.clear()
+            cachedConversationId = chatId
+        }
+        val saved = chatStore.recentExchanges(chatId, MAX_EXCHANGES)
+        if (saved.isNotEmpty()) {
+            conversation.clear()
+            conversation.addAll(saved)
+            lastExchangeAt = System.currentTimeMillis()
+            return saved
+        }
         return conversation.toList()
     }
 
