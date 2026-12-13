@@ -126,7 +126,9 @@
     <string name="local_down">On-phone model (%1$s): not running. Jarvis starts it through Termux when needed.</string>
     <string name="mode_auto_hint">Short, simple questions use the model on your phone. Hard, current-events or Hindi questions use your cloud models when the internet works.</string>
     <string name="mode_online_hint">Cloud models first, the on-phone model if the internet is down.</string>
-    <string name="mode_offline_hint">Only the on-phone model answers. Nothing leaves your phone.</string>
+    <string name="mode_offline_hint">Only the on-phone model answers. Nothing leaves your phone, unless you separately enable Phone Internet Search below.</string>
+    <string name="phone_internet_search">Phone Internet Search (Wi-Fi / mobile data)</string>
+    <string name="phone_internet_search_hint">Off by default. When enabled, Jarvis sends your search query to a public search provider and shows source snippets without an AI API key. This uses internet even in AI Offline mode. Turn it off to keep searches in the browser handoff only.</string>
     <string name="lang_hi_hint">Uses Android speech recognition; it may use the internet in Auto/Online mode. Offline mode requires an installed Android Hindi speech pack. Replies use your selected voice; Android System voice can speak Hindi without a voice API key.</string>
     <string name="lang_en_hint">Offline recognition on your phone. English only.</string>
     <string name="models_title">Models</string>
