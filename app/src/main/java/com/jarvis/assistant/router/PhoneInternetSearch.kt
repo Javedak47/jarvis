@@ -1,6 +1,8 @@
 package com.jarvis.assistant.router
 
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.net.URLDecoder
@@ -33,14 +35,31 @@ internal class PhoneInternetSearch(
             if (!response.isSuccessful) return emptyList()
             val body = response.body ?: return emptyList()
             if ((body.contentLength() ?: 0L) > MAX_RESPONSE_BYTES) return emptyList()
-            val html = body.string()
-            if (html.length > MAX_RESPONSE_BYTES) return emptyList()
+            val html = body.byteStream().use { input ->
+                readUtf8Bounded(input, MAX_RESPONSE_BYTES) ?: return emptyList()
+            }
             return parseResults(html, limit)
         }
     }
 
     companion object {
         private const val MAX_RESPONSE_BYTES = 1_000_000
+
+        /** Reads at most [maxBytes] plus one overflow byte; null means the response exceeded the cap. */
+        internal fun readUtf8Bounded(input: InputStream, maxBytes: Int): String? {
+            if (maxBytes < 0) return null
+            val output = ByteArrayOutputStream(minOf(maxBytes, 8192))
+            val buffer = ByteArray(8192)
+            var total = 0
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                if (total + count > maxBytes) return null
+                output.write(buffer, 0, count)
+                total += count
+            }
+            return output.toString(StandardCharsets.UTF_8.name())
+        }
 
         /** Parses text and HTTP(S) links only; returned HTML is never rendered or executed. */
         internal fun parseResults(html: String, limit: Int = 3): List<Result> {
