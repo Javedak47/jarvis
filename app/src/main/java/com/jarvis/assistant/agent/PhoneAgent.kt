@@ -386,8 +386,8 @@ class PhoneAgent(
          */
         fun staticPrompt(onPhone: Boolean, confirmSensitive: Boolean = true): String {
             val confirm = if (confirmSensitive) {
-                "- Ask with ask_user before calls, payments, purchases, transfers, deleting data, sharing/publishing externally, sending passwords/OTPs/bank or card details/private data, or security/account changes. Confirm the exact action and target; approval is one-time and screen-bound.\\n" +
-                "- An explicit spoken command to send an ordinary message/email or reply is sufficient authorization: do NOT ask for a second confirmation just because a Send/Reply button is present. First verify the intended recipient and exact content on screen. If the recipient or content is ambiguous, ask a clarifying question.\\n"
+                "- Ask with ask_user before calls, payments, purchases, transfers, deleting data, sharing/publishing externally, sending passwords/OTPs/bank or card details/private data, or security/account changes. Confirm the exact action and target; approval is one-time and screen-bound.\n" +
+                "- An explicit spoken command to send an ordinary message/email or reply is sufficient authorization: do NOT ask for a second confirmation just because a Send/Reply button is present. First verify the intended recipient and exact content on screen. If the recipient or content is ambiguous, ask a clarifying question.\n"
             } else ""
             if (onPhone) {
                 return """
