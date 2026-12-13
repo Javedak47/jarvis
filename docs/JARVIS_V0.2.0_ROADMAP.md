@@ -44,12 +44,20 @@ Ship a reliable, permission-respecting assistant across supported Android device
 ## Release gate
 
 A release candidate requires green CI on the exact source commit, reviewed lint/security findings, a verified APK, release-signing validation, no critical privacy/sensitive-action defect, and recorded physical-device acceptance. Passing an emulator is not physical-device certification.
+
 ## Source inspection findings (verified on v0.2.0 branch)
 
 - `VoiceInput.kt` defines the bundled sherpa-onnx command ASR model as English (`streaming-zipformer-en-kroko`). Do not describe that bundled ASR model as Hindi-capable.
 - `CommandListener.kt` supports BCP-47 language tags such as `hi-IN`, and exposes both the general Android recognizer path and an explicit `listenOnDevice(language)` path. The latter requires Android 12+ and an installed on-device recognition service/language pack.
-- The next voice task is to trace the actual runtime caller and settings selection for `CommandListener`; verify whether Hindi uses the on-device-only method, the general recognizer, or neither. Add caller-level tests before claiming offline Hindi recognition.
+- `JarvisService.kt` routes Hindi/offline selections to the on-device recognizer path. This is a source-level routing check; it does not prove a Hindi pack is installed.
 - `SystemVoice.kt` checks requested TTS locale availability and reports an explicit error if voice data is missing; physical Hindi TTS availability still varies by device.
-- `Voice.kt` explicitly notes Kokoro's bundled voices are not Hindi voices and selects Android system TTS for Hindi.
+- `Voice.kt` notes Kokoro's bundled voices are not Hindi voices and selects Android system TTS for Hindi.
 
-These are source-level findings only; they do not establish that a Hindi speech pack or TTS voice is installed on a given phone.
+## Microphone lifecycle source review (verified on v0.2.0 branch)
+
+- `VoiceInputLifecycleTest.kt` already tests that a timed-out stop cannot start a second worker while the old worker remains alive, release prevents restart, and a normally stopped worker can restart. These are deterministic worker-seam tests, not physical microphone tests.
+- `VoiceInput.kt` checks `RECORD_AUDIO` before opening `AudioRecord`; if permission is absent it reports `no_permission` and exits the mic loop. It reports blocked/failed microphone states and attempts bounded reconnects for transient failures.
+- `JarvisService.kt` maps missing permission and Android-blocked microphone states to user-visible status messages. Its `onDestroy` path releases VoiceInput, cancels Android speech recognition, and shuts down the speaker through guarded cleanup.
+- Not verified: runtime permission revocation on a real device, Android process death/restart, OEM battery restrictions, foreground-service behavior while screen-locked, or notification-permission edge cases. Keep the related P1 checklist open until those tests are performed.
+
+These findings are code inspection and automated-test inventory only; they do not establish device-level acceptance.
