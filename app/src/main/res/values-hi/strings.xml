@@ -261,4 +261,8 @@
     <string name="continue_export">फ़ाइल की जगह चुनें</string>
     <string name="export_success">Jarvis का डेटा सफलतापूर्वक एक्सपोर्ट हुआ।</string>
     <string name="export_failed">Jarvis का डेटा एक्सपोर्ट नहीं हो सका।</string>
+    <string name="a11y_setup_title">Jarvis फ़ोन नियंत्रण चालू करें</string>
+    <string name="a11y_setup_message">Jarvis को आपके लिए ऐप खोलने, स्क्रीन पढ़ने, टैप करने, टाइप करने और स्क्रॉल करने के लिए Android Accessibility सेवा की अनुमति चाहिए। सेटिंग में सेवा चालू करें। यदि Android सुरक्षा के कारण अनुमति रोकी गई है, तो पहले ऐप जानकारी खोलें, ऊपर ⋮ दबाएं और "Allow restricted settings" चुनें; फिर वापस आकर Accessibility सेवा चालू करें।</string>
+    <string name="a11y_open_settings">Accessibility सेटिंग खोलें</string>
+    <string name="a11y_open_app_info">ऐप जानकारी खोलें</string>
 </resources>
