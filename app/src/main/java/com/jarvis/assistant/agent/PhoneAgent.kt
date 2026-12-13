@@ -208,6 +208,9 @@ class PhoneAgent(
     }
 
     private fun execute(a11y: JarvisAccessibilityService, call: ToolCall): ToolOutput {
+        if (!hasCurrentAccessibilitySession(a11y)) {
+            return ToolOutput(call.id, "Jarvis Phone Control disconnected. No phone action was executed.", isError = true)
+        }
         val a = call.arguments
         host.status(describe(call))
         return try {
@@ -349,9 +352,13 @@ class PhoneAgent(
             Log.i(TAG, "tool=${call.name} action=${actionMs}ms wait=${waitMs}ms total=${android.os.SystemClock.elapsedRealtime() - toolStartedAt}ms")
             ToolOutput(call.id, "$message\n\n$screen", imageJpeg = image)
         } catch (e: Exception) {
-            host.recordStep("Could not finish the ${call.name.replace('_', ' ')} step.")
-            Log.w(TAG, "tool ${call.name} failed", e)
-            ToolOutput(call.id, "Failed: ${e.message}\n\n${observe(a11y)}", isError = true)
+            if (!hasCurrentAccessibilitySession(a11y)) {
+                ToolOutput(call.id, "Jarvis Phone Control disconnected. No further phone actions were attempted.", isError = true)
+            } else {
+                host.recordStep("Could not finish the ${call.name.replace('_', ' ')} step.")
+                Log.w(TAG, "tool ${call.name} failed", e)
+                ToolOutput(call.id, "Failed: ${e.message}\n\n${observe(a11y)}", isError = true)
+            }
         }
     }
 
