@@ -30,7 +30,7 @@ val PROVIDERS = listOf(
     ProviderPreset("openrouter", "OpenRouter", ApiKind.OPENAI_COMPATIBLE, "https://openrouter.ai/api/v1", "anthropic/claude-opus-5-5", true),
     // "auto": Jarvis picks the newest supported Gemini model for the key (see GeminiModels); a model ID can still be typed.
     ProviderPreset("gemini", "Google Gemini", ApiKind.OPENAI_COMPATIBLE, "https://generativelanguage.googleapis.com/v1beta/openai", "auto", true),
-    ProviderPreset("groq", "Groq", ApiKind.OPENAI_COMPATIBLE, "https://api.groq.com/openai/v1", "llama-3.3-70b-versatile", true),
+    ProviderPreset("groq", "Groq", ApiKind.OPENAI_COMPATIBLE, "https://api.groq.com/openai/v1", "openai/gpt-oss-120b", true),
     ProviderPreset("custom", "Custom (OpenAI-compatible)", ApiKind.OPENAI_COMPATIBLE, "https://localhost:8080/v1", "", false),
 )
 
@@ -63,9 +63,30 @@ data class ModelProfile(
         .put("model", model).put("effort", effort)
 
     companion object {
-        /** Upgrade only the retired built-in OpenAI default; never rewrite a user-selected model. */
-        internal fun migrateModelId(providerId: String, model: String): String =
-            if (providerId == "openai" && model in setOf("gpt-5", "gpt-5-2025-08-07")) "gpt-6.2-sol" else model
+        /**
+         * Migrate only provider model IDs that their vendors have retired. User-defined models and
+         * unrelated providers are left untouched. Gemini uses "auto" so each API key resolves a
+         * model from its own currently available model catalog.
+         */
+        internal fun migrateModelId(providerId: String, model: String): String {
+            val id = model.removePrefix("models/")
+            return when (providerId) {
+                "gemini" -> if (id == "gemini-4-argon") "auto" else model
+                "openai" -> when (id) {
+                    "gpt-5", "gpt-5-2025-08-07" -> "gpt-6.2-sol"
+                    "gpt-5-mini", "gpt-5-mini-2025-08-07" -> "gpt-6.1-terra"
+                    "gpt-5-nano", "gpt-5-nano-2025-08-07" -> "gpt-6-luna"
+                    "gpt-5-pro", "gpt-5-pro-2025-10-06" -> "gpt-6.2-sol"
+                    else -> model
+                }
+                "groq" -> when (id) {
+                    "llama-3.3-70b-versatile", "llama-3.1-8b-instant", "groq/compound", "groq/compound-mini" -> "openai/gpt-oss-120b"
+                    "qwen/qwen3.6-27b" -> "qwen/qwen3.8-27b"
+                    else -> model
+                }
+                else -> model
+            }
+        }
 
         fun fromJson(o: JSONObject) = ModelProfile(
             o.getString("id"), o.optString("name"), o.optString("provider", "custom"), o.optString("base"),
