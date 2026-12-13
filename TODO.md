@@ -33,7 +33,7 @@ This backlog follows `docs/IMPLEMENTATION_ROADMAP.md`. The single-voice product 
 ## 4. P2 — advanced features
 
 - [ ] Validate Phone Internet Search over Wi-Fi and mobile data; setting must remain off on fresh install.
-- [ ] Add optional search-then-AI-analysis flow; never send snippets to an AI provider without the selected model being enabled.
+- [ ] Validate the optional search-then-AI-analysis flow on MT2111: Offline must use the local model only; Auto/Online cloud transfer must match the explicit Settings opt-in and disclosure.
 - [ ] Build scheduled routines/reminders with exact triggers, cancellation and duplicate-run protection.
 - [ ] Finish searchable multi-chat transcripts and per-chat context isolation, retention, export and delete.
 - [ ] Improve task recovery/progress reporting after process death and Accessibility interruption.
