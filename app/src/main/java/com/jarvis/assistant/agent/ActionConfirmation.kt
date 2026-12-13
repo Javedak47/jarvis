@@ -1,11 +1,16 @@
 package com.jarvis.assistant.agent
 
+import android.os.SystemClock
+
 /** A single-use approval tied to the action named by the question and the unchanged visible screen. */
-internal class ActionConfirmation {
+internal class ActionConfirmation(
+    private val nowMillis: () -> Long = { SystemClock.elapsedRealtime() },
+) {
     private data class Grant(
         val kind: SensitiveActions.ActionKind,
         val screenFingerprint: String,
         val targetDescriptor: String,
+        val grantedAtMillis: Long,
     )
 
     private var pending: Grant? = null
@@ -21,16 +26,18 @@ internal class ActionConfirmation {
             SensitiveActions.isYes(answer) && screenFingerprint.isNotEmpty() &&
             !targetDescriptor.isNullOrBlank()
         ) {
-            Grant(kind, screenFingerprint, targetDescriptor)
+            Grant(kind, screenFingerprint, targetDescriptor, nowMillis())
         } else null
     }
 
-    /** Always consumes the grant, including on mismatch, so it can never authorize a second action. */
+    /** Always consumes the grant, including on mismatch or expiry, so it can never authorize a second action. */
     @Synchronized
     fun consume(kind: SensitiveActions.ActionKind, currentFingerprint: String, currentTargetDescriptor: String?): Boolean {
         val grant = pending
         pending = null
-        return grant != null && grant.kind == kind && grant.screenFingerprint == currentFingerprint &&
+        val age = grant?.let { nowMillis() - it.grantedAtMillis }
+        val fresh = age != null && age in 0..MAX_AGE_MILLIS
+        return fresh && grant!!.kind == kind && grant.screenFingerprint == currentFingerprint &&
             currentFingerprint.isNotEmpty() && grant.targetDescriptor == currentTargetDescriptor &&
             !currentTargetDescriptor.isNullOrBlank()
     }
@@ -40,4 +47,9 @@ internal class ActionConfirmation {
 
     @Synchronized
     fun hasPending(): Boolean = pending != null
+
+    companion object {
+        /** Approval must be used promptly after the exact target is confirmed. */
+        internal const val MAX_AGE_MILLIS = 30_000L
+    }
 }
