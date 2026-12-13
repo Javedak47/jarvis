@@ -66,4 +66,13 @@ class ModelTaskDispatchTest {
         assertFalse(chatCalled)
         assertFalse(unavailableCalled)
     }
+
+    @Test
+    fun disconnectedOrReplacedAccessibilitySessionCannotReuseStaleService() {
+        val originalSession = Any()
+
+        assertTrue(AccessibilitySessionGuard.isCurrent(originalSession, originalSession))
+        assertFalse(AccessibilitySessionGuard.isCurrent(originalSession, null))
+        assertFalse(AccessibilitySessionGuard.isCurrent(originalSession, Any()))
+    }
 }

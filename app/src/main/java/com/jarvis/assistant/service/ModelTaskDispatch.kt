@@ -20,3 +20,11 @@ internal object ModelTaskDispatch {
         else -> phone()
     }
 }
+
+/**
+ * A phone-control run is bound to the exact AccessibilityService instance that started it.
+ * A disconnect/reconnect creates a different instance; never reuse the stale service object.
+ */
+internal object AccessibilitySessionGuard {
+    fun <T : Any> isCurrent(expected: T, current: T?): Boolean = current === expected
+}
