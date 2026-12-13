@@ -4,9 +4,19 @@ import com.jarvis.assistant.tasks.TaskType
 
 /**
  * Keeps the model-task execution boundary explicit and independently testable:
- * CHAT must never invoke the phone runner; PHONE must never invoke the chat runner.
+ * CHAT never probes Accessibility or invokes the phone runner; PHONE checks the
+ * OS service before attempting to acquire the screen or run a phone action.
  */
 internal object ModelTaskDispatch {
-    fun <T> run(type: TaskType, phone: () -> T, chat: () -> T): T =
-        if (type == TaskType.PHONE) phone() else chat()
+    fun <T> run(
+        type: TaskType,
+        phoneAvailable: () -> Boolean,
+        phoneUnavailable: () -> T,
+        phone: () -> T,
+        chat: () -> T,
+    ): T = when {
+        type != TaskType.PHONE -> chat()
+        !phoneAvailable() -> phoneUnavailable()
+        else -> phone()
+    }
 }
