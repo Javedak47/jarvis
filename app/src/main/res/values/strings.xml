@@ -129,6 +129,8 @@
     <string name="mode_offline_hint">Jarvis AI uses only the on-phone model. A web search you explicitly request opens your browser; direct in-app retrieval needs the separate opt-in below.</string>
     <string name="phone_internet_search">Phone Internet Search (Wi-Fi / mobile data)</string>
     <string name="phone_internet_search_hint">Off by default. When enabled, Jarvis sends your search query to a public search provider and shows source snippets without an AI API key. This uses internet even in AI Offline mode. Turn it off to keep searches in the browser handoff only.</string>
+    <string name="analyze_search_with_ai">Analyze search results with selected AI</string>
+    <string name="analyze_search_with_ai_hint">Optional and off by default. Sends retrieved titles, snippets and source links to your selected AI model. In Offline mode, analysis uses only your on-phone model; in Auto/Online mode, your selected cloud provider may receive these results.</string>
     <string name="lang_hi_hint">Uses Android speech recognition; it may use the internet in Auto/Online mode. Offline mode requires an installed Android Hindi speech pack. Replies use your selected voice; Android System voice can speak Hindi without a voice API key.</string>
     <string name="lang_en_hint">Offline recognition on your phone. English only.</string>
     <string name="models_title">Models</string>
