@@ -74,6 +74,7 @@ import com.jarvis.assistant.voice.SpeechRecognitionRoute
 import com.jarvis.assistant.voice.Speaker
 import com.jarvis.assistant.voice.VoiceInput
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.locks.ReentrantLock
@@ -346,6 +347,7 @@ class JarvisService : Service() {
     /** Recent requests and replies, so follow-ups like "and tell her I'll be late" make sense. */
     private val conversation = ArrayDeque<Pair<String, String>>()
     private val chatStore by lazy { ChatStore.get(this) }
+    private val chatForTask = ConcurrentHashMap<Int, Long>()
     private var cachedConversationId = -1L
     private var lastExchangeAt = 0L
 
@@ -974,7 +976,12 @@ class JarvisService : Service() {
     /** The model path: acknowledge, then let the phone agent or the chat model answer on the worker thread. */
     private fun runModelTask(task: String, id: Int, type: TaskType) {
         scheduleAck(id)
-        val earlier = if (settings.aiMode == AiMode.OFFLINE || locked) emptyList() else recentConversation()
+        // Pin the request to the chat selected when it started. Switching chats while a slow
+        // model request is running must never move that reply into a different conversation.
+        val chatId = chatStore.activeConversationId()
+        chatForTask[id] = chatId
+        val earlier = if (settings.aiMode == AiMode.OFFLINE || locked) emptyList()
+            else chatStore.recentExchanges(chatId, MAX_EXCHANGES)
 
         worker.execute {
             val result = try {
@@ -1065,7 +1072,7 @@ class JarvisService : Service() {
         val note = if (streamed) null else pendingNote.also { pendingNote = null }
         val result = AgentResult(result0.success, listOfNotNull(prefix, note, result0.summary).joinToString(" "))
         lastResult = result.summary.takeUnless { locked }
-        if (keepInHistory && !locked && settings.aiMode != AiMode.OFFLINE) remember(task, result.summary)
+        if (keepInHistory && !locked && settings.aiMode != AiMode.OFFLINE) remember(task, result.summary, chatForTask.remove(id))
         if (streamed) {
             // Each sentence is shown as it is spoken; the final text appears when the last one is done.
             streamer.whenDone {
@@ -1100,8 +1107,8 @@ class JarvisService : Service() {
         else resumeListening()
     }
 
-    private fun remember(task: String, reply: String) {
-        val chatId = chatStore.activeConversationId()
+    private fun remember(task: String, reply: String, conversationId: Long? = null) {
+        val chatId = conversationId ?: chatStore.activeConversationId()
         if (cachedConversationId != chatId) {
             conversation.clear()
             cachedConversationId = chatId
