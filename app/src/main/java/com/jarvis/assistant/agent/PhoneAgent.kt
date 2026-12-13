@@ -5,6 +5,7 @@ import android.util.Log
 import com.jarvis.assistant.ModelProfile
 import com.jarvis.assistant.ProviderConfig
 import com.jarvis.assistant.Settings
+import com.jarvis.assistant.service.AccessibilitySessionGuard
 import com.jarvis.assistant.accessibility.JarvisAccessibilityService
 import com.jarvis.assistant.ai.Endpoints
 import com.jarvis.assistant.ai.ModelGate
