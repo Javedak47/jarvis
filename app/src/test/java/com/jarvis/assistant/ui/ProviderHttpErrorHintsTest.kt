@@ -39,4 +39,25 @@ class ProviderHttpErrorHintsTest {
         val message = ProviderHttpErrorHints.describe("HTTP 403 from OpenAI", "OpenAI", "gpt-5")
         assertTrue(message.contains("permissions"))
     }
+
+    @Test
+    fun rateLimitExplainsQuotaAndRetry() {
+        val message = ProviderHttpErrorHints.describe("HTTP 429 from OpenAI", "OpenAI", "gpt-5")
+        assertTrue(message.contains("rate-limited"))
+        assertTrue(message.contains("quota"))
+    }
+
+    @Test
+    fun providerServerErrorSuggestsRetryWithoutChangingSettings() {
+        val message = ProviderHttpErrorHints.describe("HTTP 503 from OpenAI", "OpenAI", "gpt-5")
+        assertTrue(message.contains("HTTP 503"))
+        assertTrue(message.contains("did not change your settings"))
+    }
+
+    @Test
+    fun timeoutExplainsNetworkRecovery() {
+        val message = ProviderHttpErrorHints.describe("Socket timeout", "OpenAI", "gpt-5")
+        assertTrue(message.contains("timed out"))
+        assertTrue(message.contains("internet connection"))
+    }
 }
