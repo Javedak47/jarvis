@@ -998,7 +998,11 @@ class JarvisService : Service() {
             else chatStore.recentExchanges(chatId, MAX_EXCHANGES)
 
         worker.execute {
-            val result = try {
+            val result = if (!searchContext.isNullOrBlank() &&
+                (!settings.phoneInternetSearchEnabled || !settings.analyzeSearchWithAi)
+            ) {
+                AgentResult(true, "Search completed. AI analysis was turned off; here are the retrieved sources:\\n$searchContext")
+            } else try {
                 ModelTaskDispatch.run(
                     type = type,
                     // Chat must not depend on Accessibility. Phone work is rejected before taking
