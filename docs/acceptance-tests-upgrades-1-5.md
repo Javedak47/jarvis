@@ -85,5 +85,26 @@ Inspected on `master`:
 5. Add router prompt tests proving only the selected conversation ID is passed to memory lookup. Test no active/invalid conversation ID fails closed to safe global-only context.
 6. Add migration tests from the current schema and verify old notes remain visible/manageable without leaking into any conversation by default.
 
+### Request-to-memory call-chain trace (master audit)
+
+The request path is now traced through the service:
+1. `JarvisService.runModelTask(task,id,type,...)` captures `chatStore.activeConversationId()` once and stores it in `chatForTask[id]`. It loads `earlier` exchanges using that same chat ID.
+2. `runChatTask(task, earlier, id,...)` receives the selected transcript history and calls `aiRouter.plan(...)`.
+3. Before sending the prompt, `runChatTask` calls `aiRouter.memoryContext(task, profile)` at the model-attempt boundary.
+4. `ModelGate.memoryContext(task, profile)` and `AiRouter.memoryContext(task, profile)` accept no conversation ID. The latter calls `MemoryStore.promptContext(task, toLocal, shareWithCloud)`.
+5. `MemoryStore.promptContext` reads global style facts, matching facts, and related task history. The `fact` and `task` schemas have no conversation owner. Thus the pinned transcript ID is not propagated into durable-memory lookup.
+6. The reply is associated with the originally captured chat ID through `chatForTask[id]` when persisted. This protects transcript placement but does not scope the memory block sent to the model.
+
+Confirmed boundary: transcript isolation is present; durable-memory isolation is not. The risk is that a prompt for one selected chat can include matching notes/task history created while using another chat. This is not proof that every private fact leaks on every request; it is proof that the current query path has no conversation-level filter.
+
+### Safe implementation sequence (revised)
+1. Add a request context carrying the immutable conversation ID from `runModelTask` through `runChatTask`, `ModelGate.memoryContext`, and `AiRouter.memoryContext`. Do not read the active chat again midway through a request.
+2. Make the memory prompt API require an explicit scope. A missing/invalid conversation ID must fail closed; no implicit fallback to all private facts.
+3. Add additive schema migrations for conversation ownership on facts and task history. Preserve legacy rows for management/export, but quarantine them from conversation prompts until the user explicitly assigns global or conversation scope.
+4. Audit `MemoryManager` learned memories, aliases, and corrections separately. Keep truly global command vocabulary/preferences explicitly global only when they are not private conversation facts; otherwise scope them too.
+5. Make add/update/delete/forget/export and FTS lookup obey the same scope rules. Keep intentional global style preferences in a separately named global API.
+6. Add two-conversation database and router tests for facts, style, task history, edits, forgetting, export, overlapping search terms, missing IDs, and process recreation. Add migration tests from each supported schema.
+7. Run unit tests, API 34 instrumentation, then physical-device tests. Until then, mark strict no-cross-conversation leakage BLOCKED.
+
 ### Current implementation decision
-No production code was changed in this pass. The complete request-ID/conversation-ID call chain has not yet been traced, and changing only the SQLite schema would leave the AI router reading global memory. A schema-only patch would create a false privacy fix, so implementation is held until the call chain can be changed atomically and tested.
+No production code is changed by this audit-document update. The service call chain is now traced, but a safe production fix still needs coordinated changes across the request context, ModelGate, AiRouter, MemoryStore, MemoryManager, migrations, and tests. Do not apply a schema-only patch or claim privacy is fixed until all prompt reads are scope-filtered and tests prove it.
