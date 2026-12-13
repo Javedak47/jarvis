@@ -82,11 +82,11 @@ A device is accepted only after:
 - a valid cloud model profile enables chat even when microphone permission and Accessibility are unavailable;
 - a cloud profile missing its required API key is not reported as chat-ready.
 
-These tests validate capability reporting, not successful provider/network calls or physical-device behavior. These tests validate capability reporting, not successful provider/network calls or physical-device behavior.
+These tests validate capability reporting, not successful provider/network calls or physical-device behavior.
 
 ### Chat-versus-phone routing regression tests
 
-`TaskRoutingRegressionTest` now covers ordinary Hindi/English questions and greetings as conversation requests, while app, messaging, notification, screen and media commands remain outside the conversation route. This locks down the classifier boundary. `ModelTaskDispatchTest` additionally exercises the exact dispatch helper now called by `JarvisService.runModelTask()`: CHAT invokes only the chat callback and PHONE invokes only the phone callback. This proves callback isolation at the dispatch boundary; it does not instantiate the Android service or mock `PhoneAgent` construction. Full service instrumentation and physical-device checks remain pending.
+`TaskRoutingRegressionTest` now covers ordinary Hindi/English questions, Hindi explanation requests and greetings as conversation requests, while app, messaging, notification, screen and media commands remain outside the conversation route. This locks down the classifier boundary. `ModelTaskDispatchTest` additionally exercises the exact dispatch helper now called by `JarvisService.runModelTask()`: CHAT invokes only the chat callback and PHONE invokes only the phone callback. This proves callback isolation at the dispatch boundary; it does not instantiate the Android service or mock `PhoneAgent` construction. Full service instrumentation and physical-device checks remain pending.
 
 ## Current baseline and honest status
 
