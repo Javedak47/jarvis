@@ -87,7 +87,9 @@ object GeminiModels {
         }
         val ids = chatModels(http, config)
         val model = pick(ids.filterNot { isLimited(config, it) }) ?: pick(ids)
-            ?: throw IOException("None of the Gemini models for this key can chat.")
+            ?: throw IOException(
+                "No free-tier Gemini chat model is available to this API key/project. Auto mode will not switch to a paid-only model.",
+            )
         cache[cacheKey] = model to SystemClock.elapsedRealtime()
         return model
     }
