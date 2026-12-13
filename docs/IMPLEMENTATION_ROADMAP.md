@@ -10,10 +10,10 @@ This file is the execution index. Detailed scope and evidence live in:
 
 ## Current integration state
 
-- PR #6 (`jarvis/v0.2.0`) is the single aggregate PR against `master`.
-- PRs #7–#12 have been merged into the PR #6 aggregate branch in dependency order. They are integrated into the aggregate branch, not yet into `master`.
-- PR #5, the old divergent voice-stability draft, is closed as superseded. Its safe recognizer/voice lifecycle, KVM, Maven mirror, microphone-permission and GGUF integrity improvements are already present in the aggregate branch. Its test that cleared the shared production preferences namespace was intentionally not copied; the current instrumentation tests use isolated UUID-named preferences.
-- Final exact-head CI for the aggregate branch after PR #12 integration is required before PR #6 can merge to `master`.
+- The v0.2.0 aggregate PR #6 was merged into `master` at commit `03b53bb9e092090b58c8eb3dacd31fa7cbe480fc`.
+- PRs #7–#12 were merged into the aggregate branch in dependency order and are included in that master merge.
+- PR #5, the old divergent voice-stability draft, was closed as superseded. Its safe recognizer/voice lifecycle, KVM, Maven mirror, microphone-permission and GGUF integrity improvements are present in master. Its test that cleared the shared production preferences namespace was intentionally not copied; instrumentation uses isolated UUID-named preferences.
+- Post-merge master CI Run #581 passed: Debug APK build, unit tests, lint and Android API 34 emulator instrumentation.
 - CI/emulator success does not prove behavior on the physical MT2111 device.
 
 ## P0 — first usable, safe Jarvis
@@ -29,7 +29,7 @@ This file is the execution index. Detailed scope and evidence live in:
 
 - [x] Android Keystore-backed credential encryption; unreadable encrypted credentials survive unrelated profile migrations.
 - [x] Screenshots and cloud-memory sharing default to opt-in; sensitive actions require confirmation safeguards.
-- [x] PR #11 single Ultron-inspired voice profile and natural Roman-script Hinglish replies; alternate voice choices removed.
+- [x] Single Ultron-inspired voice profile and natural Roman-script Hinglish replies; alternate voice choices removed.
 - [x] Voice recognizer/model load and release lifecycle hardening is integrated.
 - [ ] Verify credential restart/upgrade/key invalidation, backup exclusion, lock-screen privacy, notification denial and permission revocation on MT2111.
 - [ ] Verify microphone foreground-service lifecycle, wake-word false positives, background/OxygenOS battery behavior and recovery after process death.
@@ -46,7 +46,7 @@ This file is the execution index. Detailed scope and evidence live in:
 
 ## Release gate — all required
 
-1. Exact aggregate release commit has green Debug APK build, unit tests, lint and Android emulator instrumentation.
+1. Exact release commit has green Debug APK build, unit tests, lint and Android emulator instrumentation.
 2. Actionable lint/security findings are reviewed and recorded.
 3. Release signing and upgrade path are verified; a debug APK is not a production release.
 4. OnePlus 9RT / MT2111 Android 14 release-blocking device tests are recorded as PASS. BLOCKED and NOT RUN are not PASS.
