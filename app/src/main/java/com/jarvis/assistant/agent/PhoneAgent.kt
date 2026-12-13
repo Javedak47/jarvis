@@ -74,7 +74,7 @@ class PhoneAgent(
                 "continues the earlier one (for example \"search for X\" or \"open the first video\" after an app was opened), " +
                 "carry on from the current screen in that app instead of starting over.\n\n"
         val a11y = JarvisAccessibilityService.instance
-            ?: return AgentResult(false, "I can't control the phone yet. Please turn on phone control in the Jarvis app.")
+            ?: return AgentResult(false, "Phone control is unavailable because Android has not enabled Jarvis accessibility. You do not need to change phone settings to chat: ask Jarvis a question or request a normal conversation instead.")
         val models = gate.plan(task, TaskKind.AGENT)
         if (models.isEmpty()) {
             return AgentResult(
