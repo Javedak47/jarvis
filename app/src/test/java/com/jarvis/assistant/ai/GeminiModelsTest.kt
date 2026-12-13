@@ -8,36 +8,39 @@ import org.junit.Test
 class GeminiModelsTest {
 
     @Test
-    fun retiredArgonIsNeverSelectedEvenWhenCatalogListsItAsNewest() {
+    fun autoPrefersFreeTierHydrogenOverPaidAndDeprecatedGeminiFourModels() {
         assertEquals(
-            "gemini-3-flash",
-            GeminiModels.pick(listOf("models/gemini-4-argon", "models/gemini-3-flash", "models/gemini-2.5-flash")),
+            "gemini-4-hydrogen",
+            GeminiModels.pick(
+                listOf(
+                    "models/gemini-4-argon",
+                    "models/gemini-4-carbon",
+                    "models/gemini-4-neon",
+                    "models/gemini-4-hydrogen",
+                    "models/gemini-3.8-flash",
+                ),
+            ),
         )
     }
 
     @Test
-    fun retiredArgonAloneIsNotConsideredUsable() {
-        assertNull(GeminiModels.pick(listOf("models/gemini-4-argon")))
-    }
-
-    @Test
-    fun picksTheNewestStableFlashModel() {
-        val ids = listOf(
-            "models/gemini-2.0-flash", "models/gemini-2.5-flash", "models/gemini-2.5-pro", "models/gemini-2.5-flash-lite",
-            "models/gemini-2.5-flash-preview-tts", "models/text-embedding-004", "models/gemini-3-pro-preview",
-            "models/gemini-2.5-flash-image", "models/gemini-flash-latest",
+    fun autoFallsBackThroughDocumentedFreeTierFlashModels() {
+        assertEquals(
+            "gemini-3.8-flash",
+            GeminiModels.pick(listOf("gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite")),
         )
-        assertEquals("gemini-2.5-flash", GeminiModels.pick(ids))
+        assertEquals(
+            "gemini-3.6-flash",
+            GeminiModels.pick(listOf("gemini-3.6-flash", "gemini-3.5-flash-lite")),
+        )
+        assertEquals("gemini-3.5-flash-lite", GeminiModels.pick(listOf("gemini-3.5-flash-lite")))
     }
 
     @Test
-    fun aPreviewIsUsedWhenNothingStableIsLeft() {
-        assertEquals("gemini-3-flash-preview", GeminiModels.pick(listOf("gemini-3-flash-preview", "gemini-3-pro-preview", "gemini-2.5-flash-preview-tts")))
-    }
-
-    @Test
-    fun newerVersionsWin() {
-        assertEquals("gemini-3.1-flash", GeminiModels.pick(listOf("gemini-2.5-flash", "gemini-3.1-flash", "gemini-3.1-pro")))
+    fun autoDoesNotSelectRetiredOrPaidOnlyModelsWhenNoFreeModelIsListed() {
+        assertNull(
+            GeminiModels.pick(listOf("models/gemini-4-argon", "models/gemini-4-carbon", "models/gemini-4-neon")),
+        )
     }
 
     @Test
