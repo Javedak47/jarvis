@@ -3,6 +3,7 @@ package com.jarvis.assistant.ui
 import androidx.annotation.StringRes
 import android.Manifest
 import android.app.Activity
+import androidx.appcompat.app.AlertDialog
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -81,7 +82,21 @@ object Setup {
                     activity.getString(R.string.toast_a11y),
                     Toast.LENGTH_LONG,
                 ).show()
-                activity.startActivity(Intent(ACTION_ACCESSIBILITY_SETTINGS))
+                // Sideloaded builds can be blocked by Android's restricted-settings safeguard.
+                // Offer both system destinations without trying to bypass the user's choice.
+                AlertDialog.Builder(activity)
+                    .setTitle(R.string.a11y_setup_title)
+                    .setMessage(R.string.a11y_setup_message)
+                    .setPositiveButton(R.string.a11y_open_settings) { _, _ ->
+                        activity.startActivity(Intent(ACTION_ACCESSIBILITY_SETTINGS))
+                    }
+                    .setNeutralButton(R.string.a11y_open_app_info) { _, _ ->
+                        activity.startActivity(
+                            Intent(ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${activity.packageName}")),
+                        )
+                    }
+                    .setNegativeButton(R.string.cancel, null)
+                    .show()
             }
             Item.BACKGROUND -> {
                 // Some phones block the direct prompt; fall back to the battery list, then the app's own page.
