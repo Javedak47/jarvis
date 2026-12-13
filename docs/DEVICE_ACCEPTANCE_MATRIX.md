@@ -72,3 +72,15 @@ Do not mark Jarvis as device-ready, publish a production APK, or merge a release
 5. Compatibility statements are limited to device/OS combinations actually tested.
 
 Android background-execution, microphone, accessibility, and OEM power-management rules differ across devices. Therefore, no test matrix can prove a literal 100% guarantee on every Android phone. The enforceable promise is that Jarvis will not be called ready for an untested device or feature.
+
+
+## Optional advanced-feature acceptance (P2)
+
+These checks become applicable when the corresponding feature PR is merged. They must not be reported as passed before implementation and physical testing.
+
+| ID | Area | Required evidence | Current implementation status |
+|---|---|---|---|
+| D-18 | Phone Internet Search consent | Fresh install keeps direct in-app retrieval OFF; OFF uses browser handoff; ON retrieves over Wi-Fi and mobile data without an AI provider key; AI Offline mode only uses direct network retrieval after the separate explicit opt-in; user can disable it again | Implemented in PR #12; exact-head CI and MT2111 test pending |
+| D-19 | Search-then-AI analysis | With an explicitly selected model, verify the retrieved snippets are sent for analysis only when the user enables this combined flow; verify local-model path works without provider key; verify no cloud analysis occurs in AI Offline mode unless explicitly selected | NOT IMPLEMENTED |
+| D-20 | Scheduled routines | Verify exact trigger time/time zone, reboot recovery, cancellation, duplicate-run prevention, execution history and no repeated irreversible action | NOT IMPLEMENTED |
+
