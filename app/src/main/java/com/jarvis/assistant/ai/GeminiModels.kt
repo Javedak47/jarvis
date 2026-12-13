@@ -27,8 +27,9 @@ object GeminiModels {
     )
 
     /**
-     * Auto mode deliberately stays on models listed as free-tier eligible by Google's current Gemini API pricing.
-     * Gemini 4 Carbon/Neon are paid-only, and Argon is deprecated and redirects to Carbon.
+     * Auto mode deliberately stays on the supported Flash models intended for free-tier use.
+     * Newer Gemini 4 models can appear in the catalog without being usable by every API key; the reported
+     * Argon 404 is an account/model-eligibility issue, not proof that Argon is globally retired.
      * A model typed manually is still honored; this allowlist applies only to auto selection.
      */
     private val AUTO_FREE_TIER_ORDER = listOf(
