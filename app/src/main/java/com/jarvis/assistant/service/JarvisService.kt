@@ -977,6 +977,15 @@ class JarvisService : Service() {
             val result = try {
                 ModelTaskDispatch.run(
                     type = type,
+                    // Chat must not depend on Accessibility. Phone work is rejected before taking
+                    // the UI lock when Android has not enabled the user's Accessibility service.
+                    phoneAvailable = { JarvisAccessibilityService.instance != null },
+                    phoneUnavailable = {
+                        AgentResult(
+                            false,
+                            "Phone control is unavailable because Android has not enabled Jarvis accessibility. You can still use normal Jarvis chat without changing phone settings.",
+                        )
+                    },
                     phone = {
                         withUi(true, AgentResult(false, "I'm still finishing the previous task. Please try again in a moment.")) {
                             if (!waitForUnlock(id)) return@withUi AgentResult(false, UNLOCK_PROMPT)
