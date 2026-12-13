@@ -57,8 +57,9 @@ class SavedModelKeysTest {
     @Test
     fun retiredGroqModelsMigrateToCurrentProductionModels() {
         assertEquals("openai/gpt-oss-120b", ModelProfile.migrateModelId("groq", "llama-3.3-70b-versatile"))
-        assertEquals("openai/gpt-oss-120b", ModelProfile.migrateModelId("groq", "llama-3.1-8b-instant"))
-        assertEquals("openai/gpt-oss-120b", ModelProfile.migrateModelId("groq", "groq/compound"))
+        assertEquals("openai/gpt-oss-20b", ModelProfile.migrateModelId("groq", "llama-3.1-8b-instant"))
+        assertEquals("groq/compound", ModelProfile.migrateModelId("groq", "groq/compound"))
+        assertEquals("groq/compound-mini", ModelProfile.migrateModelId("groq", "groq/compound-mini"))
         assertEquals("qwen/qwen3.8-27b", ModelProfile.migrateModelId("groq", "qwen/qwen3.6-27b"))
         assertEquals("llama-3.3-70b-versatile", ModelProfile.migrateModelId("custom", "llama-3.3-70b-versatile"))
     }
