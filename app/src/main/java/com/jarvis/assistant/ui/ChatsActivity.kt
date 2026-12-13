@@ -26,7 +26,7 @@ class ChatsActivity : AppCompatActivity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(18), dp(18), dp(18))
-            setBackgroundColor(getColor(com.jarvis.assistant.R.color.background))
+            setBackgroundColor(getColor(com.jarvis.assistant.R.color.bg))
         }
         val title = TextView(this).apply {
             text = "Your chats"
