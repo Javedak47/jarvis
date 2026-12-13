@@ -219,7 +219,7 @@ class Settings(context: Context, preferencesName: String = "jarvis") {
             val key = arr.getJSONObject(i).optString("key")
             key.isNotEmpty() && !key.startsWith("enc:v1:")
         }
-        if (modelIdsMigrated || plaintextKeys) writeProfiles(profiles, arr)
+        if (modelIdsMigrated || plaintextKeys) writeProfiles(profiles)
         return profiles
     }
 
@@ -249,18 +249,23 @@ class Settings(context: Context, preferencesName: String = "jarvis") {
         if (prefs.getString("primary", null) == id) primaryId = profiles().firstOrNull()?.id
     }
 
-    private fun writeProfiles(list: List<ModelProfile>, preserveUnreadableFrom: JSONArray? = null) {
-        val stored = JSONArray(list.mapIndexed { index, profile ->
-            val previousKey = preserveUnreadableFrom
-                ?.optJSONObject(index)
-                ?.optString("key")
-                .orEmpty()
+    private fun writeProfiles(list: List<ModelProfile>) {
+        val previousProfiles = runCatching {
+            JSONArray(prefs.getString("profiles", "[]"))
+        }.getOrDefault(JSONArray())
+        val previousById = (0 until previousProfiles.length()).associateNotNull { index ->
+            previousProfiles.optJSONObject(index)?.let { it.optString("id") to it }
+                ?.takeIf { it.first.isNotBlank() }
+        }
+        val stored = JSONArray(list.map { profile ->
+            val previousKey = previousById[profile.id]?.optString("key").orEmpty()
             // A failed decrypt is represented in memory as an empty string so the app can
-            // continue safely. Do not turn that temporary fallback into data loss when an
-            // unrelated migration (for example, a model-ID update) rewrites the profile.
-            val keyToStore = if (
-                profile.apiKey.isEmpty() && previousKey.startsWith(SecretStore.PREFIX)
-            ) previousKey else secrets.encrypt(profile.apiKey)
+            // continue safely. Preserve only ciphertext that is actually unreadable; this
+            // protects it during unrelated edits without blocking an intentional key clear.
+            val unreadablePreviousKey = profile.apiKey.isEmpty() &&
+                previousKey.startsWith(SecretStore.PREFIX) &&
+                runCatching { secrets.decrypt(previousKey) }.isFailure
+            val keyToStore = if (unreadablePreviousKey) previousKey else secrets.encrypt(profile.apiKey)
             profile.toJson().put("key", keyToStore)
         })
         prefs.edit().putString("profiles", stored.toString()).apply()
