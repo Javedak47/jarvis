@@ -209,7 +209,13 @@ class FastActionExecutor(
         val started = if (svc != null) svc.openPackage(entry.packageName, entry.activity) else startLaunchIntent(entry.packageName)
         if (!started) return Result(true, false, "I couldn't open ${entry.label}.", entry, how)
         if (svc == null) {
-            return Result(true, false, "I tried to open ${entry.label}. Turn on phone control in Jarvis so I can open apps reliably.", entry, how)
+            // Ordinary app launching does not require Accessibility. Android accepted the launch request,
+            // but without Accessibility Jarvis cannot independently verify that the app reached the foreground.
+            return if (requireForeground) {
+                Result(true, false, "I asked Android to open ${entry.label}, but I can't confirm it reached the foreground without phone control.", entry, how)
+            } else {
+                Result(true, true, "I sent Android a request to open ${entry.label}. I can't verify that it came to the front without phone control.", entry, how)
+            }
         }
         val shown = svc.waitForForeground(entry.packageName, FOREGROUND_WAIT_MS)
         val msg = if (shown) "Opened ${entry.label}." else "I asked Android to open ${entry.label}, but I couldn't confirm it came to the front."
