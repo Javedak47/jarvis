@@ -84,7 +84,7 @@
             </intent-filter>
         </activity>
 
-        <activity android:name=".ui.RoutinesActivity" android:exported="false" />
+        <activity android:name=".ui.RoutinesActivity" android:exported="false" />\n\n        <activity android:name=".ui.ChatsActivity" android:exported="false" />
 
         <activity
             android:name=".memory.MemoryActivity"
