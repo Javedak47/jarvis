@@ -14,11 +14,15 @@ Status: planning baseline only. Items in this document are NOT implemented unles
 ## Existing capabilities verified by source inspection (not device-certified)
 
 - Android app with chat/task routing and separate CHAT vs PHONE dispatch boundary.
-- Optional Accessibility-backed phone control; unavailable when Android has not granted service access.
-- VoiceInput worker lifecycle guards and deterministic worker-seam tests.
+- Multiple AI provider profiles, encrypted model credentials, local embedded runtime, and Termux local-server option.
+- SQLite-backed memory, aliases, corrections, task history, export/clear functions, and task replay.
+- User-created routines with preview/save/delete/run and partial-failure continuation (not a full timed scheduler).
+- Optional Accessibility-backed phone control, sensitive-action classification, and single-use action confirmation.
+- VoiceInput worker lifecycle guards and deterministic worker-seam tests; foreground microphone service checks RECORD_AUDIO and handles Android foreground-start rejection.
 - Android speech recognition routing, including a Hindi/offline on-device recognition path where the device provides the required service and language pack.
 - Hindi text-to-speech uses Android system TTS; availability depends on installed system voice data.
-- Foreground microphone service startup checks RECORD_AUDIO and handles Android foreground-start rejection.
+- BootReceiver prompts the user to reopen Jarvis after reboot rather than bypassing Android microphone foreground-service restrictions.
+- More complete current-vs-missing feature inventory: [FEATURE_AUDIT_V0.2.0.md](FEATURE_AUDIT_V0.2.0.md).
 
 ## Consolidated feature scope
 
