@@ -19,9 +19,13 @@ class PhoneInternetSearchSettingsInstrumentedTest {
         try {
             val settings = Settings(context, preferenceName)
             assertFalse("Direct web retrieval must be off on a fresh install", settings.phoneInternetSearchEnabled)
+            assertFalse("Search-result AI analysis must be off on a fresh install", settings.analyzeSearchWithAi)
 
             settings.phoneInternetSearchEnabled = true
-            assertTrue(Settings(context, preferenceName).phoneInternetSearchEnabled)
+            settings.analyzeSearchWithAi = true
+            val enabled = Settings(context, preferenceName)
+            assertTrue(enabled.phoneInternetSearchEnabled)
+            assertTrue(enabled.analyzeSearchWithAi)
 
             settings.phoneInternetSearchEnabled = false
             assertFalse(Settings(context, preferenceName).phoneInternetSearchEnabled)
