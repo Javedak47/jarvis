@@ -2,20 +2,74 @@ package com.jarvis.assistant.agent
 
 /** Known navigation labels and explicit spoken affirmations for app-generated confirmation prompts. */
 object SensitiveActions {
+    enum class ActionKind { SEND, CALL, PAYMENT, DELETE, SHARE, POST, GESTURE, UNKNOWN }
+
     const val MANUAL = "Please review and complete that action on your phone."
     private val navigationLabels = setOf("search", "back", "home", "menu", "close", "next page", "previous page",
         "खोजें", "वापस", "मेन्यू")
+    private val safeLabels = setOf(
+        "messages", "calls", "sender name", "type a message", "view your location settings",
+        "settings", "profile", "chats", "contacts", "inbox", "notifications", "explore",
+        "open", "view", "edit", "select", "choose", "cancel", "dismiss", "photos", "camera",
+        "gallery", "files", "documents", "videos", "music", "downloads", "more",
+    )
 
-    fun canNavigate(label: String, editable: Boolean): Boolean =
-        (editable && !needsConfirmation(label)) || label.trim().lowercase() in navigationLabels
-
-    private val SENSITIVE = Regex(
-        """(?:^\s*(send|call|dial|post|tweet|publish|share|reply|pay|transfer|place order|buy now|confirm payment|delete|submit)\b|भेज|कॉल|फोन करें|पोस्ट|प्रकाशित|साझा|शेयर|जवाब|उत्तर भेज|भुगतान|पैसे भेज|ट्रांसफर|स्थानांतरण|ऑर्डर|आदेश दें|खरीद|हटाएं|हटाएँ|मिटाएं|मिटाएँ|सबमिट|पुष्टि करें)""",
+    private val send = Regex("""\b(send|reply)\b|भेज|जवाब|उत्तर भेज""", RegexOption.IGNORE_CASE)
+    private val call = Regex("""\b(call|dial)\b|कॉल|फोन करें""", RegexOption.IGNORE_CASE)
+    private val payment = Regex("""\b(pay|payment|transfer|purchase|buy|order|subscribe|subscription|checkout|upgrade|renew|recharge)\b|भुगतान|पैसे भेज|ट्रांसफर|स्थानांतरण|ऑर्डर|आदेश दें|खरीद|रिचार्ज""", RegexOption.IGNORE_CASE)
+    private val delete = Regex("""\b(delete|remove|erase|trash)\b|हटाएं|हटाएँ|मिटाएं|मिटाएँ""", RegexOption.IGNORE_CASE)
+    private val share = Regex("""\bshare\b|साझा|शेयर""", RegexOption.IGNORE_CASE)
+    private val post = Regex("""\b(post|publish|tweet)\b|प्रकाशित|पोस्ट""", RegexOption.IGNORE_CASE)
+    private val gesture = Regex("""\b(swipe|long[ -]press)\b|स्वाइप|लंबा दबाएं""", RegexOption.IGNORE_CASE)
+    private val genericRisk = Regex(
+        """\b(confirm|continue|proceed|done|finish|approve|accept|allow|enable|authorize|submit|save|okay|ok|next|complete|button|control|unknown|connect account|link account|grant access|sign in|log in|start trial|activate)\b|जारी रखें|आगे बढ़ें|पुष्टि|स्वीकार|अनुमति दें|सक्षम|सबमिट|सहेजें|हो गया|ठीक है|खाता जोड़ें""",
         RegexOption.IGNORE_CASE,
     )
+    private val negativeQuestion = Regex("""\b(not|don't|do not|never|no)\b|नहीं|मत""", RegexOption.IGNORE_CASE)
     private val affirmative = setOf("yes", "yeah", "yep", "yup", "sure", "ok", "okay", "confirm", "confirmed",
         "go ahead", "yes go ahead", "yeah go ahead", "do it", "send it", "ok send it", "haan", "han", "ha",
         "theek hai", "thik hai", "kar do", "bhej do", "हाँ", "हां", "ठीक है", "कर दो", "भेज दो", "हां कर दो")
+
+    fun kindForLabel(label: String): ActionKind? {
+        val value = label.trim().lowercase()
+        if (value.isEmpty()) return ActionKind.UNKNOWN
+        if (value in navigationLabels || value in safeLabels || looksLikeSearch(value)) return null
+        return when {
+            send.containsMatchIn(value) -> ActionKind.SEND
+            call.containsMatchIn(value) -> ActionKind.CALL
+            payment.containsMatchIn(value) -> ActionKind.PAYMENT
+            delete.containsMatchIn(value) -> ActionKind.DELETE
+            share.containsMatchIn(value) -> ActionKind.SHARE
+            post.containsMatchIn(value) -> ActionKind.POST
+            gesture.containsMatchIn(value) -> ActionKind.GESTURE
+            genericRisk.containsMatchIn(value) -> ActionKind.UNKNOWN
+            else -> null
+        }
+    }
+
+    /** Only an affirmative answer to a question naming the same sensitive action grants consent. */
+    fun kindForQuestion(question: String): ActionKind? {
+        if (negativeQuestion.containsMatchIn(question)) return null
+        if (gesture.containsMatchIn(question)) return ActionKind.GESTURE
+        return kindForLabel(question)
+    }
+
+    /** Unlabeled and known commit/action controls fail closed; known navigation and search controls remain usable. */
+    fun needsConfirmation(label: String): Boolean = kindForLabel(label) != null
+
+    /** Consent only authorizes the same freshly observed action kind; stale or changed labels fail closed. */
+    fun confirmationMatches(
+        currentKind: ActionKind?,
+        approvedKind: ActionKind?,
+        confirmed: Boolean,
+    ): Boolean = if (currentKind == null && approvedKind == null) true
+    else confirmed && currentKind == approvedKind
+
+    /** A raw horizontal swipe can archive/delete items in other apps; only scrollable-node actions may do that. */
+    fun canFallbackScroll(direction: String): Boolean = direction == "up" || direction == "down"
+
+    fun canNavigate(label: String, editable: Boolean): Boolean =
+        (editable && !needsConfirmation(label)) || label.trim().lowercase() in navigationLabels
 
     /** True for a search box (by its id, hint or label), where Enter only searches. */
     fun isSearchField(node: android.view.accessibility.AccessibilityNodeInfo): Boolean {
@@ -28,8 +82,7 @@ object SensitiveActions {
     fun looksLikeSearch(text: String): Boolean = SEARCH.containsMatchIn(text)
     private val SEARCH = Regex("""search|query|find|खोज""", RegexOption.IGNORE_CASE)
 
-    /** Unknown controls are treated as sensitive: an unlabeled button must never bypass confirmation. */
-    fun needsConfirmation(label: String): Boolean = label.isBlank() || SENSITIVE.containsMatchIn(label)
+    fun canPressEnter(isSearchField: Boolean): Boolean = isSearchField
 
     /** True only for a clear yes. Anything unclear, or containing a no, counts as "not confirmed". */
     fun isYes(answer: String?): Boolean {

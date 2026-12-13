@@ -99,10 +99,9 @@ object RoutePolicy {
         val cloud = candidates.filter { !it.local }
         val ordered = when (mode) {
             AiMode.OFFLINE -> local
-            AiMode.ONLINE -> if (online) cloud + local else local.ifEmpty { cloud }
-            // Online, your cloud model answers everything, as in the first versions; the on-device model is the fallback.
-            // Sending short questions to it first made Jarvis load a 1 GB model on the phone and answer slower and worse.
-            AiMode.AUTO -> if (!online) local.ifEmpty { cloud } else cloud + local
+            AiMode.ONLINE -> if (online) cloud + local else local
+            // Without internet, never route to cloud: return an empty list if no local model is configured.
+            AiMode.AUTO -> if (!online) local else cloud + local
         }
         if (breaker == null) return ordered
         // A tripped breaker only demotes a provider. If everything is tripped, all of them are still tried.

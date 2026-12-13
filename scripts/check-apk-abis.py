@@ -17,7 +17,8 @@ for name in [*ARCH, "universal"]:
             sys.exit(f"{apk}: expected {expected}, found {packaged}")
         for abi in expected:
             required = ["libsherpa-onnx-jni.so", "libonnxruntime.so"]
-            if Path(f"app/src/main/jniLibs/{abi}/libllama_server.so").is_file():
+            llama_runtime = Path(f"app/src/main/jniLibs/{abi}/libllama_server.so").is_file()
+            if abi == "arm64-v8a" or llama_runtime:
                 required.append("libllama_server.so")
             for library in required:
                 with package.open(f"lib/{abi}/{library}") as binary:

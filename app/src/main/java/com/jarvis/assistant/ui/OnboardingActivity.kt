@@ -25,7 +25,7 @@ class OnboardingActivity : AppCompatActivity() {
 
     private val DOWNLOADS = listOf(Setup.Item.WAKE_WORD, Setup.Item.SPEECH)
 
-    private enum class Step { WELCOME, MICROPHONE, PHONE_CONTROL, BACKGROUND, DOWNLOADS, MODEL, DONE }
+    private enum class Step { WELCOME, MICROPHONE, NOTIFICATIONS, PHONE_CONTROL, BACKGROUND, DOWNLOADS, MODEL, DONE }
 
     private lateinit var ui: ActivityOnboardingBinding
     private lateinit var settings: Settings
@@ -71,6 +71,7 @@ class OnboardingActivity : AppCompatActivity() {
 
     private fun isDone(s: Step): Boolean = when (s) {
         Step.MICROPHONE -> Setup.isDone(this, Setup.Item.MICROPHONE)
+        Step.NOTIFICATIONS -> Setup.isDone(this, Setup.Item.NOTIFICATIONS)
         Step.PHONE_CONTROL -> Setup.isDone(this, Setup.Item.PHONE_CONTROL)
         Step.BACKGROUND -> Setup.isDone(this, Setup.Item.BACKGROUND)
         Step.DOWNLOADS -> DOWNLOADS.all { Setup.isDone(this, it) }
@@ -99,6 +100,10 @@ class OnboardingActivity : AppCompatActivity() {
                     if (done) R.string.continue_ else R.string.allow_microphone)
                 // Ask straight away; Android shows its own permission prompt.
                 if (!done && askedFor.add(step)) requestPermissions(Setup.PERMISSIONS, 1)
+            }
+            Step.NOTIFICATIONS -> {
+                show(R.drawable.ic_mic, R.string.ob_notifications_title, getString(R.string.ob_notifications_body),
+                    if (done) R.string.continue_ else R.string.allow)
             }
             Step.PHONE_CONTROL -> {
                 show(R.drawable.ic_touch, R.string.ob_control_title, getString(R.string.ob_control_body),
@@ -131,7 +136,7 @@ class OnboardingActivity : AppCompatActivity() {
 
         // Tick a step off as soon as the user comes back having done it.
         autoAdvance?.let { ui.root.removeCallbacks(it) }
-        if (done && step in setOf(Step.MICROPHONE, Step.PHONE_CONTROL, Step.BACKGROUND, Step.DOWNLOADS)) {
+        if (done && step in setOf(Step.MICROPHONE, Step.NOTIFICATIONS, Step.PHONE_CONTROL, Step.BACKGROUND, Step.DOWNLOADS)) {
             autoAdvance = Runnable { next() }.also { ui.root.postDelayed(it, 900) }
         }
     }
@@ -171,6 +176,7 @@ class OnboardingActivity : AppCompatActivity() {
         }
         when (step) {
             Step.MICROPHONE -> Setup.act(this, Setup.Item.MICROPHONE)
+            Step.NOTIFICATIONS -> Setup.act(this, Setup.Item.NOTIFICATIONS)
             Step.PHONE_CONTROL -> Setup.act(this, Setup.Item.PHONE_CONTROL)
             Step.BACKGROUND -> { attempted += step; Setup.act(this, Setup.Item.BACKGROUND) }
             Step.DOWNLOADS -> {

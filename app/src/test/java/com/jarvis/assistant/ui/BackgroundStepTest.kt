@@ -51,7 +51,8 @@ class BackgroundStepTest {
                 ShadowLooper.idleMainLooper()
                 // Microphone is granted, so it auto-advances; phone control isn't, so skip it.
                 shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(2))
-                a.findViewById<View>(R.id.skipButton).performClick()
+                a.findViewById<View>(R.id.skipButton).performClick() // notifications -> phone control
+                a.findViewById<View>(R.id.skipButton).performClick() // phone control -> battery
                 assertEquals("Stay awake for you", title.text)
 
                 primary.performClick() // ALLOW

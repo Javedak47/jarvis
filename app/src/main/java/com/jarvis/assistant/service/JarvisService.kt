@@ -292,6 +292,7 @@ class JarvisService : Service() {
         when (problem) {
             "ok" -> update("Say \"${settings.wakePromptPhrase}\"")
             "blocked" -> update("Android is blocking the microphone. Open Jarvis once, then try again.")
+            "no_permission" -> update("Microphone permission is off. Allow Microphone access in Android Settings, then reopen Jarvis.")
             else -> update("Microphone busy. Reconnecting…")
         }
     }
@@ -310,10 +311,15 @@ class JarvisService : Service() {
         activeSession?.cancel()
         activeSession = null
         island { it.hide() }
-        if (!startFailed) {
-            voice.release()
-            google.cancel()
-            speaker.shutdown()
+        // These objects are created before startForeground() is attempted. If Android rejects
+        // microphone foreground startup, startFailed is true but all three still need cleanup.
+        // VoiceInput.release() and CommandListener.cancel() are safe when nothing was started.
+        releaseServiceResources(
+            releaseVoice = { voice.release() },
+            cancelSpeech = { google.cancel() },
+            shutdownSpeaker = { speaker.shutdown() }
+        ) { resource, error ->
+            Log.w(TAG, "Failed to release $resource during service destruction", error)
         }
         runtime.onStatus = null
         runtime.detach(this)
@@ -960,20 +966,23 @@ class JarvisService : Service() {
     private fun runModelTask(task: String, id: Int, type: TaskType) {
         scheduleAck(id)
         val earlier = if (settings.aiMode == AiMode.OFFLINE || locked) emptyList() else recentConversation()
-        val phoneAction = type == TaskType.PHONE
 
         worker.execute {
             val result = try {
-                if (phoneAction) {
-                    withUi(true, AgentResult(false, "I'm still finishing the previous task. Please try again in a moment.")) {
-                        if (!waitForUnlock(id)) return@withUi AgentResult(false, UNLOCK_PROMPT)
-                        // Tapping through apps doesn't count as using the phone, so without this the screen timed out
-                        // and locked part way through a longer task, which stopped it after the first steps.
-                        keepScreenOn { PhoneAgent(settings, hostFor(id), aiRouter).run(task, earlier) }
-                    }
-                } else {
-                    if (waitForUnlock(id)) runChatTask(task, earlier, id) else AgentResult(false, UNLOCK_PROMPT)
-                }
+                ModelTaskDispatch.run(
+                    type = type,
+                    phone = {
+                        withUi(true, AgentResult(false, "I'm still finishing the previous task. Please try again in a moment.")) {
+                            if (!waitForUnlock(id)) return@withUi AgentResult(false, UNLOCK_PROMPT)
+                            // Tapping through apps doesn't count as using the phone, so without this the screen timed out
+                            // and locked part way through a longer task, which stopped it after the first steps.
+                            keepScreenOn { PhoneAgent(settings, hostFor(id), aiRouter).run(task, earlier) }
+                        }
+                    },
+                    chat = {
+                        if (waitForUnlock(id)) runChatTask(task, earlier, id) else AgentResult(false, UNLOCK_PROMPT)
+                    },
+                )
             } catch (e: Throwable) {
                 Log.e(TAG, "task failed", e)
                 AgentResult(false, "Something went wrong: ${e.message}")

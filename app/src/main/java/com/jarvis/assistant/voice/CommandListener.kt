@@ -54,9 +54,9 @@ class CommandListener(private val context: Context) {
         recognizer = r
         var delivered = false
         fun deliver(text: String?) {
-            if (delivered) return
+            if (delivered || recognizer !== r) return
             delivered = true
-            r.destroy()
+            runCatching { r.destroy() }
             if (recognizer === r) recognizer = null
             onResult(text)
         }
@@ -89,11 +89,18 @@ class CommandListener(private val context: Context) {
             intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, language)
                 .putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, language)
         }
-        r.startListening(intent)
+        try {
+            r.startListening(intent)
+        } catch (e: RuntimeException) {
+            android.util.Log.w("CommandListener", "Speech recognizer failed to start", e)
+            deliver(null)
+        }
     }
 
     fun cancel() {
-        recognizer?.destroy()
+        val current = recognizer
         recognizer = null
+        runCatching { current?.cancel() }
+        runCatching { current?.destroy() }
     }
 }

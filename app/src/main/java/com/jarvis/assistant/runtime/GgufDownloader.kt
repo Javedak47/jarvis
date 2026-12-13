@@ -40,10 +40,26 @@ class GgufDownloader(
     private val part = File(dest.path + ".part")
     private val marker = File(dest.path + ".ok")
 
-    /** True when [dest] was fully downloaded and verified earlier (and nothing has changed it since). */
-    fun isComplete(): Boolean =
-        dest.isFile && marker.isFile && marker.readText().trim() == "${dest.length()}" &&
-            (expectedSize == null || dest.length() == expectedSize) && hasGgufHeader(dest)
+    /**
+     * A size/header check alone cannot detect a same-length file replacement. Versioned markers
+     * therefore retain the SHA-256 computed after the original download and re-hash the file
+     * before treating it as already present. Legacy size-only markers are deliberately invalidated.
+     */
+    fun isComplete(): Boolean {
+        return try {
+        if (!dest.isFile || !marker.isFile || !hasGgufHeader(dest)) return false
+        val fields = marker.readText().trim().split(':')
+        if (fields.size != 3 || fields[0] != "v2") return false
+        val size = fields[1].toLongOrNull() ?: return false
+        val recordedSha = fields[2].lowercase()
+        if (size != dest.length() || (expectedSize != null && size != expectedSize)) return false
+        if (!recordedSha.matches(Regex("[0-9a-f]{64}"))) return false
+        if (expectedSha256 != null && !recordedSha.equals(expectedSha256, ignoreCase = true)) return false
+        sha256Of(dest).equals(recordedSha, ignoreCase = true)
+        } catch (_: Exception) {
+            false
+        }
+    }
 
     fun download(onProgress: (done: Long, total: Long) -> Unit = { _, _ -> }, onPhase: (String) -> Unit = {}): Result {
         cancelled = false
@@ -53,11 +69,17 @@ class GgufDownloader(
         onPhase("Checking the download")
         val remote = try { fetchRemote() } catch (e: IOException) { return Result.Failed("Can't reach the download server: ${e.message}", true) }
         val total = expectedSize ?: remote.size ?: return Result.Failed("The server did not say how big the file is.", true)
-        val sha = (expectedSha256 ?: remote.sha256)?.lowercase()
+        if (total <= 0L) return Result.Failed("The server reported an invalid model size.", false)
+        val shaValue = expectedSha256 ?: remote.sha256
+        if (shaValue != null && !SHA256_PATTERN.matches(shaValue)) {
+            return Result.Failed("The server or app supplied an invalid SHA-256 checksum.", false)
+        }
+        val sha = shaValue?.lowercase()
 
         val have = if (part.isFile) part.length() else 0L
-        if (have > total) part.delete()
-        val needed = total - (if (part.isFile) part.length() else 0L) + SPACE_MARGIN
+        if (have > total && !part.delete()) return Result.Failed("Could not reset an oversized partial model file.", false)
+        val remaining = total - (if (part.isFile) part.length() else 0L)
+        val needed = if (remaining > Long.MAX_VALUE - SPACE_MARGIN) Long.MAX_VALUE else remaining + SPACE_MARGIN
         if (freeSpace() < needed) {
             return Result.Failed("Not enough storage: about ${needed / 1_000_000} MB free space is needed.", false)
         }
@@ -93,10 +115,7 @@ class GgufDownloader(
             part.delete()
             return Result.Failed("The downloaded file is corrupted (checksum mismatch). Please try again.", true)
         }
-        if (dest.exists() && !dest.delete()) return Result.Failed("Could not replace the old model file.", false)
-        if (!part.renameTo(dest)) return Result.Failed("Could not save the model file.", false)
-        marker.writeText("${dest.length()}")
-        return Result.Ok(dest, alreadyPresent = false)
+        return installVerifiedFile()
     }
 
     // ---- network ----
@@ -140,8 +159,10 @@ class GgufDownloader(
             first.requestMethod = "HEAD"
             first.setRequestProperty("User-Agent", "JarvisAssistant")
             first.responseCode
-            size = first.getHeaderField("X-Linked-Size")?.toLongOrNull()
-            sha = first.getHeaderField("X-Linked-ETag")?.trim('"', ' ')?.takeIf { it.length == 64 }
+            val sizeHeader = first.getHeaderField("X-Linked-Size")
+            size = sizeHeader?.toLongOrNull()
+            if (sizeHeader != null && size == null) throw IOException("The server returned an invalid model size")
+            sha = readSha256Header(first)
         } finally {
             first.disconnect()
         }
@@ -149,8 +170,10 @@ class GgufDownloader(
             val c = open(url, "HEAD", null)
             try {
                 if (c.responseCode !in 200..299) throw IOException("The server answered ${c.responseCode}")
-                size = c.getHeaderField("Content-Length")?.toLongOrNull()
-                if (sha == null) sha = c.getHeaderField("X-Linked-ETag")?.trim('"', ' ')?.takeIf { it.length == 64 }
+                val lengthHeader = c.getHeaderField("Content-Length")
+                size = lengthHeader?.toLongOrNull()
+                if (lengthHeader != null && size == null) throw IOException("The server returned an invalid model size")
+                if (sha == null) sha = readSha256Header(c)
             } finally {
                 c.disconnect()
             }
@@ -158,21 +181,51 @@ class GgufDownloader(
         return Remote(size, sha)
     }
 
-    /** Returns false if cancelled. Throws IOException when the connection drops. */
+    /** Returns false if cancelled. Throws IOException when the connection or range is invalid. */
     private fun fetchInto(target: File, total: Long, onProgress: (Long, Long) -> Unit): Boolean {
         var done = if (target.isFile) target.length() else 0L
         if (done == total) return true
+        val requestedFrom = done
         val c = open(url, "GET", done)
         try {
             val code = c.responseCode
-            if (code == 200 && done > 0) { target.delete(); done = 0 } // server ignored the Range header: start over
-            else if (code != 200 && code != 206) throw IOException("The server answered $code")
-            if (code == 206) {
-                val start = c.getHeaderField("Content-Range")?.substringAfter("bytes ")?.substringBefore('-')?.trim()?.toLongOrNull()
-                if (start != null && start != done) throw IOException("The server resumed from the wrong place")
+            val responseBytes: Long
+            if (code == 200) {
+                if (done > 0) {
+                    if (target.exists() && !target.delete()) throw IOException("Could not reset the partial model file")
+                    done = 0
+                }
+                responseBytes = total
+                val length = readContentLength(c)
+                if (length != null && length != responseBytes) throw IOException("The server returned an unexpected Content-Length")
+            } else if (code == 206) {
+                if (requestedFrom <= 0) throw IOException("The server returned an unsolicited partial response")
+                val range = c.getHeaderField("Content-Range")
+                    ?: throw IOException("The server returned a partial response without Content-Range")
+                val match = Regex("""^bytes (\d+)-(\d+)/(\d+)$""").matchEntire(range.trim())
+                    ?: throw IOException("The server returned an invalid Content-Range")
+                val start = match.groupValues[1].toLongOrNull()
+                    ?: throw IOException("The server returned an overflowing Content-Range")
+                val end = match.groupValues[2].toLongOrNull()
+                    ?: throw IOException("The server returned an overflowing Content-Range")
+                val remoteTotal = match.groupValues[3].toLongOrNull()
+                    ?: throw IOException("The server returned an overflowing Content-Range")
+                if (start != done || end < start || end >= remoteTotal || remoteTotal != total) {
+                    throw IOException("The server resumed from an unexpected byte range")
+                }
+                responseBytes = end - start + 1
+                val length = readContentLength(c)
+                if (length != null && length != responseBytes) {
+                    throw IOException("The response Content-Length does not match Content-Range")
+                }
+            } else {
+                throw IOException("The server answered $code")
             }
+
+            val responseStart = done
+            var received = 0L
             RandomAccessFile(target, "rw").use { out ->
-                out.seek(done)
+                out.seek(responseStart)
                 c.inputStream.use { input ->
                     val buf = ByteArray(64 * 1024)
                     var lastReport = 0L
@@ -180,17 +233,84 @@ class GgufDownloader(
                         if (cancelled) return false
                         val n = input.read(buf)
                         if (n < 0) break
+                        if (received > responseBytes - n) {
+                            out.setLength(responseStart)
+                            throw IOException("The server sent more bytes than its declared range")
+                        }
                         out.write(buf, 0, n)
+                        received += n
                         done += n
-                        if (done - lastReport >= 256 * 1024 || done == total) { lastReport = done; onProgress(done, total) }
+                        if (done - lastReport >= 256 * 1024 || done == total) {
+                            lastReport = done
+                            onProgress(done, total)
+                        }
                     }
                 }
             }
+            if (received != responseBytes) throw IOException("The response body length did not match its declared range")
         } finally {
             c.disconnect()
         }
-        if (done < total) throw IOException("Connection closed early")
+        if (done < total) throw IOException("Connection closed before the full model was downloaded")
+        if (done > total) throw IOException("The server sent more bytes than the model size")
         return true
+    }
+
+    private fun readContentLength(connection: HttpURLConnection): Long? {
+        val raw = connection.getHeaderField("Content-Length") ?: return null
+        val parsed = raw.toLongOrNull() ?: throw IOException("The server returned an invalid Content-Length")
+        if (parsed < 0L) throw IOException("The server returned a negative Content-Length")
+        return parsed
+    }
+
+    private fun readSha256Header(connection: HttpURLConnection): String? {
+        val raw = connection.getHeaderField("X-Linked-ETag") ?: return null
+        val value = raw.trim('"', ' ')
+        if (!SHA256_PATTERN.matches(value)) throw IOException("The server returned an invalid SHA-256 checksum")
+        return value.lowercase()
+    }
+
+    /** Preserve the previous verified model if installation or marker creation fails. */
+    private fun installVerifiedFile(): Result {
+        val backup = File(dest.path + ".bak")
+        val markerBackup = File(marker.path + ".bak")
+        val markerTemp = File(marker.path + ".tmp")
+        backup.delete()
+        markerBackup.delete()
+        markerTemp.delete()
+
+        val hadDest = dest.exists()
+        if (hadDest && !dest.renameTo(backup)) return Result.Failed("Could not stage the previous model file.", false)
+        val hadMarker = marker.exists()
+        if (hadMarker && !marker.renameTo(markerBackup)) {
+            if (hadDest) backup.renameTo(dest)
+            return Result.Failed("Could not stage the previous model verification marker.", false)
+        }
+        if (!part.renameTo(dest)) {
+            if (hadDest) backup.renameTo(dest)
+            if (hadMarker) markerBackup.renameTo(marker)
+            return Result.Failed("Could not install the verified model file; the previous model was restored.", false)
+        }
+
+        return try {
+            val verifiedSha = sha256Of(dest)
+            markerTemp.writeText("v2:${dest.length()}:$verifiedSha")
+            if (!markerTemp.renameTo(marker)) throw IOException("Could not save the model verification marker")
+            backup.delete()
+            markerBackup.delete()
+            Result.Ok(dest, alreadyPresent = false)
+        } catch (e: Exception) {
+            markerTemp.delete()
+            dest.delete()
+            marker.delete()
+            val restoredDest = !hadDest || backup.renameTo(dest)
+            val restoredMarker = !hadMarker || markerBackup.renameTo(marker)
+            if (restoredDest && restoredMarker) {
+                Result.Failed("Could not verify the new model file; the previous model was restored.", false)
+            } else {
+                Result.Failed("Model installation failed and the previous file could not be fully restored; backup files were retained.", false)
+            }
+        }
     }
 
     private fun pause(ms: Long): Boolean {
@@ -206,6 +326,7 @@ class GgufDownloader(
     companion object {
         private const val MAX_REDIRECTS = 6
         private const val SPACE_MARGIN = 64L * 1024 * 1024
+        private val SHA256_PATTERN = Regex("[0-9a-fA-F]{64}")
 
         fun hasGgufHeader(f: File): Boolean = try {
             f.inputStream().use { s -> val h = ByteArray(4); s.read(h) == 4 && String(h, Charsets.US_ASCII) == "GGUF" }

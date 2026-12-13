@@ -16,6 +16,7 @@ import com.jarvis.assistant.memory.MemoryActivity
 import com.jarvis.assistant.databinding.FragmentHomeBinding
 import com.jarvis.assistant.service.JarvisService
 import com.jarvis.assistant.runtime.EmbeddedRuntime
+import com.jarvis.assistant.runtime.DeviceCapabilities
 import com.jarvis.assistant.service.JarvisService.Companion.Phase
 
 class HomeFragment : Fragment() {
@@ -83,6 +84,16 @@ class HomeFragment : Fragment() {
     private fun refresh() {
         val ctx = requireContext()
         ui.wakeExample.text = getString(R.string.wake_example, settings.wakePromptPhrase)
+        val capabilities = DeviceCapabilities.detect(ctx, settings, EmbeddedRuntime.get(ctx))
+        fun state(available: Boolean) = if (available) "Available" else "Not available"
+        ui.capabilityStatus.text = listOf(
+            "AI Chat: ${state(capabilities.chatConfigured || capabilities.localModelReady)}",
+            "Text to speech: ${state(capabilities.textToSpeechAvailable)}",
+            "Speech recognition: ${state(capabilities.speechRecognitionAvailable)}",
+            "Wake word model: ${state(capabilities.wakeWordAvailable)}",
+            "Phone control: ${state(capabilities.phoneControlActive)}",
+            "On-device AI model: ${state(capabilities.localModelReady)}",
+        ).joinToString("\n")
         val running = JarvisService.running
         val phase = if (running) JarvisService.phase else Phase.OFF
         ui.reactor.mode = when (phase) {

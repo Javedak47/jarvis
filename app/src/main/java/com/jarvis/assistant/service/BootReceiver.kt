@@ -25,6 +25,9 @@ class BootReceiver : BroadcastReceiver() {
     internal fun shouldPrompt(action: String?, startOnBoot: Boolean, switchedOn: Boolean): Boolean =
         action == Intent.ACTION_BOOT_COMPLETED && startOnBoot && switchedOn
 
+    internal fun needsNotificationPermission(sdkInt: Int, granted: Boolean): Boolean =
+        sdkInt >= 33 && !granted
+
     override fun onReceive(context: Context, intent: Intent) {
         val settings = Settings(context)
         if (!shouldPrompt(intent.action, settings.startOnBoot, settings.switchedOn)) return
@@ -38,8 +41,10 @@ class BootReceiver : BroadcastReceiver() {
             )
         }
 
-        if (Build.VERSION.SDK_INT >= 33 &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+        if (needsNotificationPermission(
+                Build.VERSION.SDK_INT,
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED,
+            )) {
             // Notifications are optional. The app remains switched on in settings and can be started manually.
             return
         }

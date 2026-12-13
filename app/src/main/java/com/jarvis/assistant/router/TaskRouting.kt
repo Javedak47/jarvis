@@ -16,6 +16,11 @@ object TaskRouting {
     )
 
     /** Words that point at something on the phone: such a request needs phone control even when phrased as a question. */
+    /** Hindi/English request endings that commonly introduce an explanation rather than a phone action. */
+    private val CONVERSATION_CUES = setOf(
+        "batao", "samjhao", "explain", "define", "describe", "translate", "summarize", "summarise", "calculate",
+    )
+
     private val PHONE_WORDS = setOf(
         "screen", "notification", "notifications", "message", "messages", "whatsapp", "telegram", "instagram", "facebook",
         "app", "apps", "settings", "setting", "youtube", "call", "calls", "contact", "contacts", "email", "emails", "mail",
@@ -36,6 +41,6 @@ object TaskRouting {
         val words = Lexicon.clean(text).split(' ').filter { it.isNotEmpty() }
         if (words.isEmpty()) return false
         if (words.any(::mentionsPhone)) return false
-        return words.first() in OPENERS
+        return words.first() in OPENERS || words.last() in CONVERSATION_CUES
     }
 }

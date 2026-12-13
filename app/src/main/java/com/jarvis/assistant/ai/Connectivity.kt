@@ -5,6 +5,21 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 
 object Connectivity {
+    /** Unknown connectivity must never authorize cloud routing. */
+    internal fun isValidatedInternet(managerAvailable: Boolean, capabilities: NetworkCapabilities?): Boolean =
+        isValidatedInternet(
+            managerAvailable = managerAvailable,
+            hasInternetCapability = capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true,
+            isValidated = capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true,
+        )
+
+    /** Pure capability check so unit tests do not depend on platform-only NetworkCapabilities builders. */
+    internal fun isValidatedInternet(
+        managerAvailable: Boolean,
+        hasInternetCapability: Boolean,
+        isValidated: Boolean,
+    ): Boolean = managerAvailable && hasInternetCapability && isValidated
+
     /** True on a metered connection (mobile data, or Wi-Fi marked as metered). */
     fun isMetered(context: Context): Boolean = try {
         context.applicationContext.getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered ?: false
@@ -12,20 +27,15 @@ object Connectivity {
         false
     }
 
-    /** True if the phone has a working internet connection. If that cannot be determined, assumes yes. */
+    /** True if the phone has a working internet connection. If that cannot be determined, fails closed to offline/local-only routing. */
     fun isOnline(context: Context): Boolean = try {
         val cm = context.applicationContext.getSystemService(ConnectivityManager::class.java)
         val network = cm?.activeNetwork
         val caps = if (cm != null && network != null) cm.getNetworkCapabilities(network) else null
-        when {
-            cm == null -> true
-            caps == null -> false
-            else -> caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-                caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
-        }
+        isValidatedInternet(cm != null, caps)
     } catch (_: SecurityException) {
-        true
+        false
     } catch (_: RuntimeException) {
-        true
+        false
     }
 }
