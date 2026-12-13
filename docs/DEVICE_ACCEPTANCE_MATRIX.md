@@ -80,7 +80,7 @@ These checks become applicable when the corresponding feature PR is merged. They
 
 | ID | Area | Required evidence | Current implementation status |
 |---|---|---|---|
-| D-18 | Phone Internet Search consent | Fresh install keeps direct in-app retrieval OFF; OFF uses browser handoff; ON retrieves over Wi-Fi and mobile data without an AI provider key; AI Offline mode only uses direct network retrieval after the separate explicit opt-in; user can disable it again | Implemented in PR #12; exact-head CI and MT2111 test pending |
-| D-19 | Search-then-AI analysis | With the separate analysis opt-in enabled, verify snippets go only to the selected model; Offline uses the on-phone model; Auto/Online cloud transfer matches the Settings disclosure; if analysis fails, raw sources remain visible | Implemented in PR #12; exact-head CI and MT2111 test pending |
+| D-18 | Phone Internet Search consent | Fresh install keeps direct in-app retrieval OFF; OFF uses browser handoff; ON retrieves over Wi-Fi and mobile data without an AI provider key; AI Offline mode only uses direct network retrieval after the separate explicit opt-in; user can disable it again | PR #12 exact-head CI #578 passed; MT2111 test pending |
+| D-19 | Search-then-AI analysis | With the separate analysis opt-in enabled, verify snippets go only to the selected model route; enabled backup models may also receive them; Offline uses a local model; Auto/Online cloud transfer matches the Settings disclosure; if analysis fails, raw sources remain visible | PR #12 exact-head CI #578 passed; MT2111 test pending |
 | D-20 | Scheduled routines | Verify exact trigger time/time zone, reboot recovery, cancellation, duplicate-run prevention, execution history and no repeated irreversible action | NOT IMPLEMENTED |
 
