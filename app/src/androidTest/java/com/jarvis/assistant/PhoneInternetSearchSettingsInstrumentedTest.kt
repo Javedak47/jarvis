@@ -28,7 +28,9 @@ class PhoneInternetSearchSettingsInstrumentedTest {
             assertTrue(enabled.analyzeSearchWithAi)
 
             settings.phoneInternetSearchEnabled = false
-            assertFalse(Settings(context, preferenceName).phoneInternetSearchEnabled)
+            val disabled = Settings(context, preferenceName)
+            assertFalse(disabled.phoneInternetSearchEnabled)
+            assertFalse("Turning off phone search must revoke the dependent AI-analysis opt-in", disabled.analyzeSearchWithAi)
         } finally {
             prefs.edit().clear().commit()
             context.deleteSharedPreferences(preferenceName)
