@@ -127,6 +127,17 @@ class ModelDownloaderTest {
     }
 
     @Test
+    fun requiredModelFilesAreValidatedBeforeReplacingExistingInstall() {
+        val archive = tarBz2("top/encoder.onnx" to "new-encoder")
+        val target = File(tmp.root, "hindi").apply { mkdirs(); resolve("keep.txt").writeText("old") }
+        val failed = runCatching {
+            ModelDownloader.unpack(archive, target, ModelDownloader::openTarBz2, requiredFiles = setOf("encoder.onnx", "decoder.onnx"))
+        }.isFailure
+        assertTrue(failed)
+        assertEquals("old", target.resolve("keep.txt").readText())
+    }
+
+    @Test
     fun checksumMismatchDiscardsDownloadAndKeepsOldModel() {
         val archive = tarBz2("top/" to null, "top/model.bin" to "new")
         val partial = File(tmp.root, "model.download")
