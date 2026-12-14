@@ -48,10 +48,10 @@ class MemoryManagerTest {
         val all = memory.getAllMemories()
         assertEquals(2, all.size)
 
-        val promptContext = memory.getPromptContext()
-        assertTrue(promptContext.contains("USER PREFERENCES"))
-        assertTrue(promptContext.contains("brevity"))
-        assertTrue(promptContext.contains("Tesla Model 3"))
+        // Legacy rows have no conversation owner. They remain manageable but must
+        // not be injected into any model prompt until scoped-memory migration exists.
+        assertTrue(memory.getPromptContext().isEmpty())
+        assertEquals(2, memory.getAllMemories().size)
     }
 
     @Test
