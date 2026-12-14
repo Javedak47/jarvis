@@ -115,6 +115,8 @@ class JarvisService : Service() {
 
     /** Only one task at a time may drive the screen. A task that replaces another waits briefly for it to let go. */
     private val uiLock = ReentrantLock(true)
+    /** Serializes background runtime attachment with service teardown. */
+    private val runtimeLifecycleLock = Any()
 
     /** The user spoke to Jarvis while a task was running. The task goes on unless a new command is actually heard. */
     @Volatile private var interruptedWork = false
@@ -197,14 +199,21 @@ class JarvisService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        // Models from earlier versions that are no longer used.
-        listOf("vosk-model", "kws.old").forEach { java.io.File(filesDir, it).takeIf { f -> f.exists() }?.deleteRecursively() }
         settings = Settings(this)
         speaker = Speaker(this)
         voice = VoiceInput(this) { onWakeWord() }
         voice.customWakePhrase = settings.customWakePhrase
         voice.onMicProblem = { problem, _ -> onMicProblem(problem) }
-        runCatching { setupRuntime() }.onFailure { Log.w(TAG, "runtime setup skipped", it) }
+        // Disk cleanup and runtime setup can touch large model directories / start model work.
+        // Keep both off the service's main thread so foreground startup remains responsive.
+        ServiceStartupWork.schedule(worker, { !destroyed }) {
+            runCatching {
+                listOf("vosk-model", "kws.old").forEach { name ->
+                    java.io.File(filesDir, name).takeIf { it.exists() }?.deleteRecursively()
+                }
+            }.onFailure { Log.w(TAG, "legacy model cleanup skipped", it) }
+            runCatching { setupRuntime() }.onFailure { Log.w(TAG, "runtime setup skipped", it) }
+        }
         google = CommandListener(this)
         privacyPrefs.registerOnSharedPreferenceChangeListener(modeChanged)
         ContextCompat.registerReceiver(this, screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF), ContextCompat.RECEIVER_NOT_EXPORTED)
@@ -271,13 +280,14 @@ class JarvisService : Service() {
     }
 
     /** Wires up the on-device runtime: progress text, and the first-time model download (Wi-Fi unless you allowed mobile data). */
-    private fun setupRuntime() {
+    private fun setupRuntime() = synchronized(runtimeLifecycleLock) {
+        if (destroyed) return@synchronized
         runtime.attach(this)
-        if (!settings.embeddedRuntimeEnabled) return
+        if (!settings.embeddedRuntimeEnabled) return@synchronized
         runtime.onStatus = { s -> main.post { onRuntimeStatus(s) } }
         // The on-device model (about 1 GB) is fetched in the background only when it is the only brain Jarvis has. With
         // a cloud model saved it is a fallback, downloaded from Settings when wanted.
-        if (runtime.isSupported() && settings.aiMode != AiMode.OFFLINE && !aiRouter.hasCloudModel()) {
+        if (!destroyed && runtime.isSupported() && settings.aiMode != AiMode.OFFLINE && !aiRouter.hasCloudModel()) {
             runtime.startDownloadIfNeeded(settings.downloadModelOnMobile)
         }
     }
@@ -326,8 +336,10 @@ class JarvisService : Service() {
         ) { resource, error ->
             Log.w(TAG, "Failed to release $resource during service destruction", error)
         }
-        runtime.onStatus = null
-        runtime.detach(this)
+        synchronized(runtimeLifecycleLock) {
+            runtime.onStatus = null
+            runtime.detach(this)
+        }
         history.interruptAll()
         worker.shutdownNow()
         super.onDestroy()
