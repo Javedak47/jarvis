@@ -23,7 +23,7 @@ internal class ActionConfirmation(
         targetDescriptor: String?,
         allowOrdinarySend: Boolean = false,
     ) {
-        val kind = if (allowOrdinarySend && Regex("\\\\b(send|reply)\\\\b|भेज|जवाब|उत्तर भेज", RegexOption.IGNORE_CASE).containsMatchIn(question)) {
+        val kind = if (allowOrdinarySend && SensitiveActions.isOrdinarySendLabel(question)) {
             SensitiveActions.ActionKind.SEND
         } else SensitiveActions.kindForQuestion(question)
         // Gesture approvals are deliberately denied until the confirmation flow can bind the
