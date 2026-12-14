@@ -401,7 +401,7 @@ class PhoneAgent(
             }
             if (host.isCancelled || message == SensitiveActions.MANUAL) return ToolOutput(call.id, message)
             val screen = observe(a11y)
-            if (sideEffectIntentWritten && host.resolveSideEffectIntent()) recoveryConfirmationRequired = false
+            if (sideEffectIntentWritten && hasCurrentAccessibilitySession(a11y) && host.resolveSideEffectIntent()) recoveryConfirmationRequired = false
             Log.i(TAG, "tool=${call.name} action=${actionMs}ms wait=${waitMs}ms total=${android.os.SystemClock.elapsedRealtime() - toolStartedAt}ms")
             ToolOutput(call.id, "$message\n\n$screen", imageJpeg = image)
         } catch (e: Exception) {
