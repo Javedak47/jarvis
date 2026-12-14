@@ -301,7 +301,7 @@ class PhoneAgent(
                     val kind = SensitiveActions.kindForLabel(label)
                     val approvalFingerprint = a11y.screenFingerprint()
                     val ordinarySend = SensitiveActions.isOrdinarySendLabel(label)
-                    val mustConfirm = settings.confirmSensitive && kind != null || recoveryConfirmationRequired && ordinarySend
+                    val mustConfirm = settings.confirmSensitive && kind != null || recoveryConfirmationRequired && (kind != null || ordinarySend)
                     val confirmationKind = kind ?: if (recoveryConfirmationRequired && ordinarySend) SensitiveActions.ActionKind.SEND else null
                     val confirmed = if (mustConfirm && confirmationKind != null) {
                         confirmation.consume(confirmationKind, approvalFingerprint, a11y.targetDescriptorAt(x, y))
@@ -314,7 +314,7 @@ class PhoneAgent(
                         "Blocked: that point needs a fresh yes for the matching action and unchanged screen. " +
                             "Use ask_user immediately before tapping."
                     } else {
-                        val mayCauseSideEffect = settings.confirmSensitive && kind != null || ordinarySend
+                        val mayCauseSideEffect = kind != null || ordinarySend
                         if (mayCauseSideEffect && !markIrreversibleStarted()) {
                             settleMs = 0
                             "Blocked: Jarvis could not safely save the action checkpoint, so no action was attempted."
@@ -370,7 +370,7 @@ class PhoneAgent(
                     val question = a.getString("question")
                     val screen = a11y.screenFingerprint()
                     val answer = host.ask(question)
-                    if (settings.confirmSensitive) {
+                    if (settings.confirmSensitive || recoveryConfirmationRequired) {
                         val kind = SensitiveActions.kindForQuestion(question)
                         val target = when (kind) {
                             SensitiveActions.ActionKind.GESTURE -> "gesture"
