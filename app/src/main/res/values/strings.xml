@@ -269,4 +269,13 @@
     <string name="continue_export">Choose file location</string>
     <string name="export_success">Jarvis data exported successfully.</string>
     <string name="export_failed">Could not export Jarvis data.</string>
+    <string name="hindi_offline_model_title">Independent Hindi / Hinglish offline speech recognition</string>
+    <string name="hindi_offline_model_description">Downloads the Sherpa-ONNX Whisper tiny multilingual model (about 111 MB). Hindi is decoded locally after each utterance; English streaming recognition remains unchanged.</string>
+    <string name="download_hindi_offline_model">Download Hindi offline model</string>
+    <string name="hindi_offline_model_downloading">Downloading and safely installing Hindi model…</string>
+    <string name="hindi_offline_model_progress">Downloading Hindi model: %1$d%%</string>
+    <string name="hindi_offline_model_installed">Hindi offline model installed.</string>
+    <string name="hindi_offline_model_installed_restart">Installed. Restart Jarvis to load the new recognizer.</string>
+    <string name="hindi_offline_model_downloaded">Model downloaded</string>
+    <string name="hindi_offline_model_failed">Hindi model download failed: %1$s. Existing voice recognition is unchanged.</string>
 </resources>
