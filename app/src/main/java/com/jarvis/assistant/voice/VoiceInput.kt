@@ -22,6 +22,11 @@ import com.k2fsa.sherpa.onnx.OnlineRecognizer
 import com.k2fsa.sherpa.onnx.OnlineRecognizerConfig
 import com.k2fsa.sherpa.onnx.OnlineStream
 import com.k2fsa.sherpa.onnx.OnlineTransducerModelConfig
+import com.k2fsa.sherpa.onnx.OfflineModelConfig
+import com.k2fsa.sherpa.onnx.OfflineRecognizer
+import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
+import com.k2fsa.sherpa.onnx.OfflineStream
+import com.k2fsa.sherpa.onnx.OfflineWhisperModelConfig
 import java.io.File
 
 /** The "Hey Jarvis" keyword model: a 17 MB download, of which only ~5 MB of int8 files are kept. */
@@ -72,6 +77,7 @@ class VoiceInput private constructor(
     private val main = Handler(Looper.getMainLooper())
     @Volatile private var spotter: KeywordSpotter? = null
     @Volatile private var recognizer: OnlineRecognizer? = null
+    @Volatile private var hindiRecognizer: OfflineRecognizer? = null
     @Volatile private var running = false
     /** Set by [release]; a model load still in progress must not bring the microphone back. */
     @Volatile private var released = false
@@ -153,6 +159,7 @@ class VoiceInput private constructor(
     private val recent = ArrayDeque<FloatArray>()
 
     val canTranscribe get() = recognizer != null
+    val canTranscribeHindi get() = hindiRecognizer != null
 
     /** Whether the microphone is open. */
     val isListening get() = running
@@ -191,6 +198,7 @@ class VoiceInput private constructor(
             // Keep newly created native objects local until publication is serialized with release().
             var loadedSpotter: KeywordSpotter? = null
             var loadedRecognizer: OnlineRecognizer? = null
+            var loadedHindiRecognizer: OfflineRecognizer? = null
             if (spotter == null && WakeModel.isInstalled(context)) {
                 try {
                     val dir = WakeModel.dir(context)
@@ -246,13 +254,19 @@ class VoiceInput private constructor(
                     errors += "Offline speech recognition couldn't start; using Google's instead."
                 }
             }
+            if (hindiRecognizer == null && HindiSpeechModel.isInstalled(context)) {
+                try { loadedHindiRecognizer = OfflineRecognizer(config = HindiSpeechModel.config(context)) }
+                catch (e: Throwable) { Log.e(TAG, "Hindi offline model failed to load; Android fallback remains available", e) }
+            }
             val callbacks = synchronized(loadLock) {
                 if (released) {
                     loadedSpotter?.release()
                     loadedRecognizer?.release()
+                    loadedHindiRecognizer?.release()
                 } else {
                     if (spotter == null) spotter = loadedSpotter else loadedSpotter?.release()
                     if (recognizer == null) recognizer = loadedRecognizer else loadedRecognizer?.release()
+                    if (hindiRecognizer == null) hindiRecognizer = loadedHindiRecognizer else loadedHindiRecognizer?.release()
                 }
                 loading = false
                 loadCallbacks.toList().also { loadCallbacks.clear() }
@@ -271,7 +285,7 @@ class VoiceInput private constructor(
     fun start() {
         synchronized(lifecycleLock) {
             if (released || running || thread?.isAlive == true ||
-                (testWorker == null && spotter == null && recognizer == null)
+                (testWorker == null && spotter == null && recognizer == null && hindiRecognizer == null)
             ) return
             running = true
             val gen = ++generation
@@ -320,8 +334,10 @@ class VoiceInput private constructor(
         nativeModelsReleased = true
         val oldSpotter = spotter
         val oldRecognizer = recognizer
+        val oldHindiRecognizer = hindiRecognizer
         spotter = null
         recognizer = null
+        hindiRecognizer = null
         releaseVoiceNativeResources(
             cancelCommand = { cancelCommand() },
             releaseSpotter = { oldSpotter?.release() },
@@ -329,6 +345,8 @@ class VoiceInput private constructor(
         ) { resource, error ->
             Log.w(TAG, "Failed to release $resource", error)
         }
+        runCatching { oldHindiRecognizer?.release() }
+            .onFailure { Log.w(TAG, "Failed to release Hindi offline recognizer", it) }
     }
 
     /**
@@ -338,8 +356,8 @@ class VoiceInput private constructor(
     fun listenForCommand(silenceTimeoutMs: Long = 7000, onResult: (String?) -> Unit) {
         val asr = recognizer ?: run { onResult(null); return }
         synchronized(lock) {
-            command?.stream?.release()
-            command = CommandSession(asr.createStream(""), silenceTimeoutMs, onResult, echoToStrip, capturedPhrase).apply {
+            command?.release()
+            command = CommandSession(stream = asr.createStream(""), silenceTimeoutMs = silenceTimeoutMs, onResult = onResult, echo = echoToStrip, wakePhrase = capturedPhrase).apply {
                 pending.addAll(afterWake) // replay what was said right after the wake word
             }
             afterWake.clear()
@@ -350,15 +368,34 @@ class VoiceInput private constructor(
         start()
     }
 
-    fun cancelCommand() {
-        synchronized(lock) { command?.stream?.release(); command = null; capturing = false; afterWake.clear(); echoToStrip = null; capturedPhrase = "" }
+    fun listenForHindiCommand(silenceTimeoutMs: Long = 7000, onResult: (String?) -> Unit) {
+        val asr = hindiRecognizer ?: run { onResult(null); return }
+        synchronized(lock) {
+            command?.release()
+            command = CommandSession(
+                stream = null, offlineRecognizer = asr, offlineStream = asr.createStream(),
+                silenceTimeoutMs = silenceTimeoutMs, onResult = onResult, echo = echoToStrip, wakePhrase = capturedPhrase,
+            ).apply { pending.addAll(afterWake) }
+            afterWake.clear(); capturing = false; echoToStrip = null; capturedPhrase = ""
+        }
+        start()
     }
 
-    private class CommandSession(val stream: OnlineStream, val silenceTimeoutMs: Long, val onResult: (String?) -> Unit, val echo: Set<String>?, val wakePhrase: String) {
+    fun cancelCommand() {
+        synchronized(lock) { command?.release(); command = null; capturing = false; afterWake.clear(); echoToStrip = null; capturedPhrase = "" }
+    }
+
+    private class CommandSession(
+        val stream: OnlineStream?, val offlineRecognizer: OfflineRecognizer? = null, val offlineStream: OfflineStream? = null,
+        val silenceTimeoutMs: Long, val onResult: (String?) -> Unit, val echo: Set<String>?, val wakePhrase: String,
+    ) {
+        fun release() { stream?.release(); offlineStream?.release() }
         val pending = ArrayList<FloatArray>()
         var text = ""
         var samples = 0L
         var lastChangeAt = 0L
+        var lastSpeechAt = 0L
+        var sawSpeech = false
     }
 
     private enum class MicExit { STOPPED, NO_PERMISSION, FAILED, BLOCKED, RESTART }
@@ -526,7 +563,7 @@ class VoiceInput private constructor(
                                 afterWake.clear()
                                 capturedPhrase = if (hit == "CUSTOM") phrase else ""
                                 afterWake.addAll(recent) // includes "Jarvis" itself; clean() strips it from the text
-                                capturing = recognizer != null
+                                capturing = recognizer != null || hindiRecognizer != null
                             }
                             recent.clear()
                             speechSinceWake = false
@@ -616,31 +653,44 @@ class VoiceInput private constructor(
     }
 
     private fun feedCommand(session: CommandSession, samples: FloatArray) {
-        val asr = recognizer ?: return
-        session.stream.acceptWaveform(samples, SAMPLE_RATE)
-        while (asr.isReady(session.stream)) asr.decode(session.stream)
         session.samples += samples.size
-        val text = clean(stripEcho(asr.getResult(session.stream).text, session.echo), session.wakePhrase)
-        if (text != session.text) {
-            synchronized(lock) { session.text = text }
-            session.lastChangeAt = session.samples
+        val ms = { n: Long -> n * 1000 / SAMPLE_RATE }
+        val offline = session.offlineRecognizer
+        val offlineStream = session.offlineStream
+        if (offline != null && offlineStream != null) {
+            offlineStream.acceptWaveform(samples, SAMPLE_RATE)
+            if (rms(samples) >= MIN_SPEECH_LEVEL) { session.sawSpeech = true; session.lastSpeechAt = session.samples }
+            val quiet = ms(session.samples - session.lastSpeechAt)
+            val done = !session.sawSpeech && ms(session.samples) >= session.silenceTimeoutMs ||
+                session.sawSpeech && (ms(session.samples) >= MAX_COMMAND_MS || quiet >= END_OF_SPEECH_MS)
+            if (!done) return
+            val text = runCatching {
+                offline.decode(offlineStream)
+                clean(stripEcho(offline.getResult(offlineStream).text, session.echo), session.wakePhrase)
+            }.onFailure { Log.e(TAG, "Hindi offline decode failed; Android fallback remains available", it) }.getOrNull()
+            synchronized(lock) { if (command === session) command = null }
+            session.release()
+            main.post { session.onResult(text?.takeIf { it.isNotBlank() }) }
+            return
         }
-        val ms = { s: Long -> s * 1000 / SAMPLE_RATE }
-        val quietFor = ms(session.samples - session.lastChangeAt)
-        // "Open YouTube and ..." is not finished, however long the pause: the model's own end-of-speech is ignored then.
-        val continuing = endsMidSentence(text)
+        val asr = recognizer ?: return
+        val stream = session.stream ?: return
+        stream.acceptWaveform(samples, SAMPLE_RATE)
+        while (asr.isReady(stream)) asr.decode(stream)
+        val text = clean(stripEcho(asr.getResult(stream).text, session.echo), session.wakePhrase)
+        if (text != session.text) { synchronized(lock) { session.text = text }; session.lastChangeAt = session.samples }
+        val quiet = ms(session.samples - session.lastChangeAt)
         val done = when {
-            text.isEmpty() -> ms(session.samples) >= session.silenceTimeoutMs        // nobody spoke
+            text.isEmpty() -> ms(session.samples) >= session.silenceTimeoutMs
             ms(session.samples) >= MAX_COMMAND_MS -> true
-            !continuing && asr.isEndpoint(session.stream) -> true                    // model heard the end
-            quietFor >= silenceNeededMs(text) -> true                                // words stopped changing
+            !endsMidSentence(text) && asr.isEndpoint(stream) -> true
+            quiet >= silenceNeededMs(text) -> true
             else -> false
         }
         if (!done) return
         synchronized(lock) { if (command === session) command = null }
-        session.stream.release()
-        val result = text.ifEmpty { null }
-        main.post { session.onResult(result) }
+        session.release()
+        main.post { session.onResult(text.ifEmpty { null }) }
     }
 
     companion object {

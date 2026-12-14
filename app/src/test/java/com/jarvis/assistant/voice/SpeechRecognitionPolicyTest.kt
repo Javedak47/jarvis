@@ -7,6 +7,16 @@ import org.junit.Test
 class SpeechRecognitionPolicyTest {
 
     @Test
+    fun installedHindiOfflineModelUsesSherpa() {
+        assertEquals(SpeechRecognitionRoute.BUNDLED_OFFLINE_HINDI, SpeechRecognitionPolicy.select(AiMode.OFFLINE, "hi", false, false, true))
+    }
+
+    @Test
+    fun autoModePrefersInstalledHindiOfflineModel() {
+        assertEquals(SpeechRecognitionRoute.BUNDLED_OFFLINE_HINDI, SpeechRecognitionPolicy.select(AiMode.AUTO, "hi", false, false, true))
+    }
+
+    @Test
     fun hindiOfflineUsesOnlyAndroidOnDeviceRecognizer() {
         assertEquals(
             SpeechRecognitionRoute.ANDROID_ON_DEVICE,
@@ -52,6 +62,16 @@ class SpeechRecognitionPolicyTest {
             SpeechRecognitionRoute.UNAVAILABLE,
             SpeechRecognitionPolicy.select(AiMode.OFFLINE, "en", locked = false, bundledOfflineEnglishReady = false),
         )
+    }
+
+    @Test
+    fun missingHindiModelKeepsExistingAutoFallback() {
+        assertEquals(SpeechRecognitionRoute.GENERAL_ANDROID, SpeechRecognitionPolicy.select(AiMode.AUTO, "hi", false, false, false))
+    }
+
+    @Test
+    fun explicitOnlineModeDoesNotSwitchToLocalHindiModel() {
+        assertEquals(SpeechRecognitionRoute.GENERAL_ANDROID, SpeechRecognitionPolicy.select(AiMode.ONLINE, "hi", false, false, true))
     }
 
     @Test

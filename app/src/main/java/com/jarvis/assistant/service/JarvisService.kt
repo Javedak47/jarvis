@@ -448,7 +448,7 @@ class JarvisService : Service() {
         update("Listening…")
         speaker.warmUp() // load the voice now, so the reply has no delay
         island { it.listening(if (useOfflineAsr) ({ voice.partialText }) else null, { voice.level }) }
-        when (SpeechRecognitionPolicy.select(settings.aiMode, settings.speechLanguage, locked, useOfflineAsr)) {
+        when (SpeechRecognitionPolicy.select(settings.aiMode, settings.speechLanguage, locked, useOfflineAsr, voice.canTranscribeHindi)) {
             SpeechRecognitionRoute.BUNDLED_OFFLINE -> {
                 voice.start()
                 // Keeps transcribing from the wake word on, so "Hey Jarvis, call mum" works in one breath.
@@ -456,6 +456,25 @@ class JarvisService : Service() {
                 if (promptIfQuiet) main.postDelayed({
                     // Not muted: if the user starts talking over it, nothing is lost (a stray "yes" is stripped).
                     if (state == State.LISTENING_COMMAND && !voice.speechSinceWake && voice.partialText.isEmpty()) {
+                        val prompt = wakePrompt()
+                        island { it.speaking(prompt) { speaker.level() } }
+                        speaker.speak(prompt) { island { if (it.isShowing) it.speakingDone() } }
+                    }
+                }, 700)
+            }
+            SpeechRecognitionRoute.BUNDLED_OFFLINE_HINDI -> {
+                voice.start()
+                voice.listenForHindiCommand(if (followUp) FOLLOW_UP_MS else 7000) { text ->
+                    if (text == null) {
+                        voice.stop()
+                        val fallback: (String?) -> Unit = { heard -> onHeard(heard, followUp, interrupted) }
+                        if (settings.aiMode == AiMode.OFFLINE) google.listenOnDevice(googleLanguage(), fallback)
+                        else if (!locked) google.listen(googleLanguage(), fallback)
+                        else fallback(null)
+                    } else onHeard(text, followUp, interrupted)
+                }
+                if (promptIfQuiet) main.postDelayed({
+                    if (state == State.LISTENING_COMMAND && !voice.speechSinceWake) {
                         val prompt = wakePrompt()
                         island { it.speaking(prompt) { speaker.level() } }
                         speaker.speak(prompt) { island { if (it.isShowing) it.speakingDone() } }
