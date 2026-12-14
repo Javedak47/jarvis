@@ -47,6 +47,22 @@ class SensitiveActionsTest {
         assertEquals(null, SensitiveActions.kindForQuestion("Should I not send this?"))
     }
 
+    @Test fun recoveryCanMatchAnOrdinarySendControlWithoutChangingNormalPolicy() {
+        assertFalse(SensitiveActions.needsConfirmation("Send"))
+        assertTrue(SensitiveActions.labelMatchesActionKind(SensitiveActions.ActionKind.SEND, "Send"))
+        assertTrue(SensitiveActions.labelMatchesActionKind(SensitiveActions.ActionKind.SEND, "Reply"))
+        assertFalse(SensitiveActions.labelMatchesActionKind(SensitiveActions.ActionKind.SEND, "Search"))
+        assertFalse(SensitiveActions.labelMatchesActionKind(SensitiveActions.ActionKind.CALL, "Send"))
+        assertEquals(SensitiveActions.ActionKind.SEND,
+            SensitiveActions.kindForConfirmation("Send", SensitiveActions.ActionKind.SEND))
+        assertEquals(SensitiveActions.ActionKind.SEND,
+            SensitiveActions.kindForConfirmation("Reply", SensitiveActions.ActionKind.SEND))
+        assertEquals(null, SensitiveActions.kindForConfirmation("Send", null))
+        assertEquals(SensitiveActions.ActionKind.PAYMENT,
+            SensitiveActions.kindForConfirmation("Send money", SensitiveActions.ActionKind.PAYMENT))
+        assertEquals(null, SensitiveActions.kindForConfirmation("Search", SensitiveActions.ActionKind.SEND))
+    }
+
     @Test fun approvalMustMatchTheLiveActionKind() {
         assertTrue(SensitiveActions.confirmationMatches(SensitiveActions.ActionKind.SEND, SensitiveActions.ActionKind.SEND, true))
         assertFalse(SensitiveActions.confirmationMatches(SensitiveActions.ActionKind.DELETE, SensitiveActions.ActionKind.SEND, true))
@@ -77,10 +93,18 @@ class SensitiveActionsTest {
     @Test fun phoneControlPromptRequiresActionSpecificApprovalAndVisibleSendButton() {
         val prompt = PhoneAgent.staticPrompt(onPhone = false, confirmSensitive = true)
         assertTrue(prompt.contains("ask_user"))
-        assertTrue(prompt.contains("ordinary message/email"))
-        assertTrue(prompt.contains("do NOT ask for a second confirmation"))
-        assertTrue(prompt.contains("tap the app's Send button once"))
+        assertTrue(prompt.contains("ordinary message/email/reply"))
+        assertTrue(prompt.contains("explicit spoken command authorizes"))
+        assertTrue(prompt.contains("tap Send once"))
         assertTrue(prompt.contains("screen-bound"))
+        val recoveryPrompt = PhoneAgent.staticPrompt(
+            onPhone = false,
+            confirmSensitive = true,
+            requireFreshConfirmationForAllSideEffects = true,
+        )
+        assertTrue(recoveryPrompt.contains("previous side effect has an uncertain outcome"))
+        assertTrue(recoveryPrompt.contains("ANY new Send/Reply, Call, Payment"))
+        assertFalse(recoveryPrompt.contains("explicit spoken command authorizes"))
         assertFalse(PhoneAgent.staticPrompt(onPhone = true, confirmSensitive = false).contains("screen-bound"))
     }
 }

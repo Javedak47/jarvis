@@ -35,6 +35,7 @@ class MemoryStore private constructor(context: Context) :
         createTaskTable(db)
         addReplaySchema(db)
         addConversationScopeSchema(db)
+        createRecoveryGuardTable(db)
         try {
             db.execSQL("CREATE VIRTUAL TABLE fact_fts USING fts4(text)")
         } catch (_: SQLException) {
@@ -46,6 +47,7 @@ class MemoryStore private constructor(context: Context) :
         if (oldVersion < 2) createTaskTable(db)
         if (oldVersion < 3) addReplaySchema(db)
         if (oldVersion < 4 && newVersion >= 4) addConversationScopeSchema(db)
+        if (oldVersion < 5 && newVersion >= 5) createRecoveryGuardTable(db)
     }
 
     /**
@@ -70,6 +72,34 @@ class MemoryStore private constructor(context: Context) :
         db.execSQL("CREATE TABLE task_step(id INTEGER PRIMARY KEY, task_id INTEGER NOT NULL REFERENCES task(id) ON DELETE CASCADE, label TEXT NOT NULL)")
         db.execSQL("CREATE INDEX task_step_order ON task_step(task_id, id)")
     }
+
+    /** Minimal safety metadata only: no task text, recipient, payload, screenshot, or user answer. */
+    private fun createRecoveryGuardTable(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS task_recovery_guard(id INTEGER PRIMARY KEY CHECK(id = 1), pending INTEGER NOT NULL, updated INTEGER NOT NULL)")
+    }
+
+    /** Durably record intent before a possibly irreversible accessibility action. */
+    fun beginSideEffectIntent(): Boolean = runCatching {
+        val values = ContentValues().apply {
+            put("id", 1)
+            put("pending", 1)
+            put("updated", System.currentTimeMillis())
+        }
+        writableDatabase.insertWithOnConflict("task_recovery_guard", null, values, SQLiteDatabase.CONFLICT_REPLACE) != -1L
+    }.getOrDefault(false)
+
+    /** True means a previous side effect may have run but its post-action observation was not committed. */
+    fun hasPendingSideEffectIntent(): Boolean = runCatching {
+        readableDatabase.rawQuery("SELECT pending FROM task_recovery_guard WHERE id = 1", null).use {
+            it.moveToFirst() && it.getInt(0) == 1
+        }
+    }.getOrDefault(true)
+
+    /** Call only after the action returned and the new screen was successfully observed. */
+    fun resolveSideEffectIntent(): Boolean = runCatching {
+        writableDatabase.execSQL("UPDATE task_recovery_guard SET pending = 0, updated = ? WHERE id = 1", arrayOf(System.currentTimeMillis()))
+        !hasPendingSideEffectIntent()
+    }.getOrDefault(false)
 
     override fun onConfigure(db: SQLiteDatabase) {
         db.setForeignKeyConstraintsEnabled(true)
@@ -603,7 +633,7 @@ class MemoryStore private constructor(context: Context) :
 
     companion object {
         const val DATABASE_NAME = "jarvis_memory.db"
-        private const val DB_VERSION = 4
+        private const val DB_VERSION = 5
         const val MAX_FACTS = 300
         const val MAX_TASKS = 100
 

@@ -16,8 +16,16 @@ internal class ActionConfirmation(
     private var pending: Grant? = null
 
     @Synchronized
-    fun grant(question: String, answer: String?, screenFingerprint: String, targetDescriptor: String?) {
-        val kind = SensitiveActions.kindForQuestion(question)
+    fun grant(
+        question: String,
+        answer: String?,
+        screenFingerprint: String,
+        targetDescriptor: String?,
+        allowOrdinarySend: Boolean = false,
+    ) {
+        val kind = if (allowOrdinarySend && SensitiveActions.isOrdinarySendLabel(question)) {
+            SensitiveActions.ActionKind.SEND
+        } else SensitiveActions.kindForQuestion(question)
         // Gesture approvals are deliberately denied until the confirmation flow can bind the
         // user's yes to the exact gesture type, target/coordinates, direction and duration.
         // A generic "gesture" token is not a safe target: it can authorize a different action

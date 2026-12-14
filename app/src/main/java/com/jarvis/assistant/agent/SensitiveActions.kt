@@ -61,6 +61,14 @@ object SensitiveActions {
     /** True for an ordinary message/reply button; callers still verify the recipient and visible send result. */
     fun isOrdinarySendLabel(label: String): Boolean = send.containsMatchIn(label.trim())
 
+    /** Recovery can require consent for ordinary Send without changing its normal one-command behavior. */
+    fun labelMatchesActionKind(kind: ActionKind, label: String): Boolean =
+        if (kind == ActionKind.SEND) isOrdinarySendLabel(label) else kindForLabel(label) == kind
+
+    /** Reclassifies an ordinary Send control only when a recovery approval explicitly names SEND. */
+    fun kindForConfirmation(label: String, approvedKind: ActionKind?): ActionKind? =
+        if (approvedKind == ActionKind.SEND && isOrdinarySendLabel(label)) ActionKind.SEND else kindForLabel(label)
+
     /** Unlabeled and high-impact commit/action controls fail closed; ordinary message sending is user-authorized. */
     fun needsConfirmation(label: String): Boolean = kindForLabel(label) != null
 

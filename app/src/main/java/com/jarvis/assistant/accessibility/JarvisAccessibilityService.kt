@@ -171,7 +171,7 @@ class JarvisAccessibilityService : AccessibilityService() {
     fun uniqueSensitiveTargetDescriptor(kind: SensitiveActions.ActionKind): String? {
         val candidates = snapshot?.elements?.values.orEmpty().mapNotNull { node ->
             val label = (node.text ?: node.contentDescription)?.toString().orEmpty()
-            if (SensitiveActions.kindForLabel(label) == kind) targetDescriptor(node) else null
+            if (SensitiveActions.labelMatchesActionKind(kind, label)) targetDescriptor(node) else null
         }.distinct()
         return candidates.singleOrNull()
     }
@@ -242,7 +242,7 @@ class JarvisAccessibilityService : AccessibilityService() {
         }
         val node = element(id)
         val label = node.text?.toString()?.ifBlank { null } ?: node.contentDescription?.toString().orEmpty()
-        val currentKind = SensitiveActions.kindForLabel(label)
+        val currentKind = SensitiveActions.kindForConfirmation(label, approvedKind)
         if (!SensitiveActions.confirmationMatches(currentKind, approvedKind, confirmed)) return SensitiveActions.MANUAL
         if (!canAct()) return "Task stopped."
         if (node.isEditable) {
@@ -280,7 +280,7 @@ class JarvisAccessibilityService : AccessibilityService() {
         readScreen()
         if (confirmed && expectedScreenFingerprint != null && screenFingerprint() != expectedScreenFingerprint)
             return SensitiveActions.MANUAL
-        val currentKind = SensitiveActions.kindForLabel(labelAt(x, y))
+        val currentKind = SensitiveActions.kindForConfirmation(labelAt(x, y), approvedKind)
         if (!SensitiveActions.confirmationMatches(currentKind, approvedKind, confirmed)) return SensitiveActions.MANUAL
         return if (tapAt(x, y)) "Tapped point." else "Tap failed."
     }
