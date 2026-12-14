@@ -3,6 +3,7 @@ package com.jarvis.assistant.ui
 import android.os.Bundle
 import android.view.View
 import androidx.core.widget.doAfterTextChanged
+import androidx.activity.OnBackPressedCallback
 import com.jarvis.assistant.ai.AiMode
 import com.jarvis.assistant.ai.Endpoints
 import com.jarvis.assistant.ai.GeminiModels
@@ -29,6 +30,9 @@ class ModelEditActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() = finishAfterTestCheck()
+        })
         ui = ActivityModelEditBinding.inflate(layoutInflater)
         setContentView(ui.root)
         ui.root.padForSystemBars()
@@ -170,8 +174,6 @@ class ModelEditActivity : AppCompatActivity() {
             .show()
     }
 
-    @Suppress("DEPRECATION")
-    override fun onBackPressed() { finishAfterTestCheck() }
 
     private fun confirmDelete() {
         val profile = existing ?: return
