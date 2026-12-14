@@ -53,6 +53,14 @@ class SensitiveActionsTest {
         assertTrue(SensitiveActions.labelMatchesActionKind(SensitiveActions.ActionKind.SEND, "Reply"))
         assertFalse(SensitiveActions.labelMatchesActionKind(SensitiveActions.ActionKind.SEND, "Search"))
         assertFalse(SensitiveActions.labelMatchesActionKind(SensitiveActions.ActionKind.CALL, "Send"))
+        assertEquals(SensitiveActions.ActionKind.SEND,
+            SensitiveActions.kindForConfirmation("Send", SensitiveActions.ActionKind.SEND))
+        assertEquals(SensitiveActions.ActionKind.SEND,
+            SensitiveActions.kindForConfirmation("Reply", SensitiveActions.ActionKind.SEND))
+        assertEquals(null, SensitiveActions.kindForConfirmation("Send", null))
+        assertEquals(SensitiveActions.ActionKind.PAYMENT,
+            SensitiveActions.kindForConfirmation("Send money", SensitiveActions.ActionKind.PAYMENT))
+        assertEquals(null, SensitiveActions.kindForConfirmation("Search", SensitiveActions.ActionKind.SEND))
     }
 
     @Test fun approvalMustMatchTheLiveActionKind() {
