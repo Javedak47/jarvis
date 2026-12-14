@@ -15,7 +15,10 @@ object HindiSpeechModel {
     const val TOKENS = "tiny-tokens.txt"
     val KEEP_FILES = setOf(ENCODER, DECODER, TOKENS)
     fun dir(context: Context) = File(context.filesDir, "asr-hi")
-    fun isInstalled(context: Context): Boolean = KEEP_FILES.all { name -> File(dir(context), name).let { it.isFile && it.length() > 0L } }
+    fun isInstalled(context: Context): Boolean = isInstalled(dir(context))
+    internal fun isInstalled(directory: File): Boolean = KEEP_FILES.all { name ->
+        File(directory, name).let { it.isFile && it.length() > 0L }
+    }
     internal fun config(directory: File) = OfflineRecognizerConfig(
         featConfig = FeatureConfig(sampleRate = VoiceInput.SAMPLE_RATE, featureDim = 80),
         modelConfig = OfflineModelConfig(
