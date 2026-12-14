@@ -1238,6 +1238,13 @@ class JarvisService : Service() {
         override fun onIrreversible() {
             board.markIrreversible(id)
         }
+        override val requiresFreshSideEffectConfirmation: Boolean
+            get() = memoryStore.hasPendingSideEffectIntent()
+        override fun persistSideEffectIntent(): Boolean {
+            board.markIrreversible(id)
+            return memoryStore.beginSideEffectIntent()
+        }
+        override fun resolveSideEffectIntent(): Boolean = memoryStore.resolveSideEffectIntent()
         override fun attachSession(session: ChatSession) {
             activeSession = session
             if (isStale(id)) session.cancel()
