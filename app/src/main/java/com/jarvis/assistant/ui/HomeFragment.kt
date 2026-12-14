@@ -211,15 +211,16 @@ class HomeFragment : Fragment() {
         frame.addView(outer, FrameLayout.LayoutParams(dp(228), dp(228), Gravity.CENTER))
 
         val power = dialButton("⏻", "POWER", Color.rgb(255, 75, 104)).apply {
-            textSize = 23f
+            textSize = 18f
+            maxLines = 1
             setOnClickListener { ui.powerButton.performClick() }
         }
         frame.addView(power, FrameLayout.LayoutParams(dp(76), dp(76), Gravity.CENTER))
 
-        val voice = dialButton("MIC", "VOICE", Color.rgb(87, 225, 255)).apply {
+        val voice = dialButton("", "VOICE", Color.rgb(87, 225, 255)).apply {
             setOnClickListener { startJarvis(JarvisService.ACTION_LISTEN) }
         }
-        val apps = dialButton("APP", "APPS", Color.rgb(255, 91, 120)).apply {
+        val apps = dialButton("", "APPS", Color.rgb(255, 91, 120)).apply {
             setOnClickListener {
                 startActivity(Intent(android.provider.Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS))
             }
