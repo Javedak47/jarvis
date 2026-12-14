@@ -51,6 +51,8 @@ jobs:
 
       - name: Assemble debug APK
         run: ./gradlew --no-daemon assembleDebug
+      - name: Assemble minified release APK
+        run: ./gradlew --no-daemon assembleRelease
       - name: Run all debug unit tests
         run: ./gradlew --no-daemon testDebugUnitTest
       - name: Run debug lint
