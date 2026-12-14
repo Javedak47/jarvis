@@ -65,6 +65,10 @@ object SensitiveActions {
     fun labelMatchesActionKind(kind: ActionKind, label: String): Boolean =
         if (kind == ActionKind.SEND) isOrdinarySendLabel(label) else kindForLabel(label) == kind
 
+    /** Reclassifies an ordinary Send control only when a recovery approval explicitly names SEND. */
+    fun kindForConfirmation(label: String, approvedKind: ActionKind?): ActionKind? =
+        if (approvedKind == ActionKind.SEND && isOrdinarySendLabel(label)) ActionKind.SEND else kindForLabel(label)
+
     /** Unlabeled and high-impact commit/action controls fail closed; ordinary message sending is user-authorized. */
     fun needsConfirmation(label: String): Boolean = kindForLabel(label) != null
 
