@@ -259,7 +259,7 @@ class PhoneAgent(
                     val kind = SensitiveActions.kindForLabel(label)
                     val approvalFingerprint = a11y.screenFingerprint()
                     val ordinarySend = SensitiveActions.isOrdinarySendLabel(label)
-                    val mustConfirm = settings.confirmSensitive && kind != null || recoveryConfirmationRequired && ordinarySend
+                    val mustConfirm = settings.confirmSensitive && kind != null || recoveryConfirmationRequired && (kind != null || ordinarySend)
                     val confirmationKind = kind ?: if (recoveryConfirmationRequired && ordinarySend) SensitiveActions.ActionKind.SEND else null
                     val confirmed = if (mustConfirm && confirmationKind != null) {
                         confirmation.consume(confirmationKind, approvalFingerprint, a11y.targetDescriptor(id))
@@ -286,8 +286,8 @@ class PhoneAgent(
                 }
                 "long_press" -> {
                     val approvalFingerprint = a11y.screenFingerprint()
-                    val confirmed = !settings.confirmSensitive ||
-                        confirmation.consume(SensitiveActions.ActionKind.GESTURE, approvalFingerprint, "gesture")
+                    val confirmed = !recoveryConfirmationRequired && (!settings.confirmSensitive ||
+                        confirmation.consume(SensitiveActions.ActionKind.GESTURE, approvalFingerprint, "gesture"))
                     if (!confirmed) {
                         settleMs = 0
                         "Blocked: long-press cannot be approved safely yet. Please perform the long-press manually."
@@ -328,8 +328,8 @@ class PhoneAgent(
                 }
                 "swipe" -> {
                     val approvalFingerprint = a11y.screenFingerprint()
-                    val confirmed = !settings.confirmSensitive ||
-                        confirmation.consume(SensitiveActions.ActionKind.GESTURE, approvalFingerprint, "gesture")
+                    val confirmed = !recoveryConfirmationRequired && (!settings.confirmSensitive ||
+                        confirmation.consume(SensitiveActions.ActionKind.GESTURE, approvalFingerprint, "gesture"))
                     if (!confirmed) {
                         settleMs = 0
                         "Blocked: custom swipe cannot be approved safely yet. Use scroll for ordinary scrolling, or perform this swipe manually."
