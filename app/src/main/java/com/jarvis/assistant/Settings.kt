@@ -376,6 +376,16 @@ class Settings(context: Context, preferencesName: String = "jarvis") {
         get() = prefs.getBoolean("follow_up", true)
         set(v) = prefs.edit().putBoolean("follow_up", v).apply()
 
+    /** Manual microphone sensitivity multiplier (0.5..2.0); higher values lower the speech threshold. */
+    var micSensitivity: Float
+        get() = prefs.getFloat("mic_sensitivity", 1.0f).coerceIn(0.5f, 2.0f)
+        set(v) = prefs.edit().putFloat("mic_sensitivity", v.coerceIn(0.5f, 2.0f)).apply()
+
+    /** Learn room noise while idle; false uses the manual sensitivity against a conservative fixed floor. */
+    var autoAdaptiveMic: Boolean
+        get() = prefs.getBoolean("mic_auto_adaptive", true)
+        set(v) = prefs.edit().putBoolean("mic_auto_adaptive", v).apply()
+
     // ---- Assistant behaviour ----
 
     /** AUTO, ONLINE or OFFLINE. Controls which model answers; simple phone actions never use a model. */
