@@ -153,12 +153,64 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <com.jarvis.assistant.ui.ArcReactorView
-            android:id="@+id/reactor"
-            android:layout_width="180dp"
-            android:layout_height="180dp"
-            android:layout_gravity="center_horizontal"
-            android:layout_marginTop="40dp" />
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:fontFamily="monospace"
+            android:gravity="center"
+            android:letterSpacing="0.22"
+            android:text="J.A.R.V.I.S  /  PERSONAL AI SYSTEM"
+            android:textColor="@color/warn"
+            android:textSize="10sp"
+            tools:ignore="HardcodedText" />
+
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            app:cardBackgroundColor="@color/bg"
+            app:cardCornerRadius="22dp"
+            app:cardElevation="0dp"
+            app:strokeColor="@color/stroke"
+            app:strokeWidth="1dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_horizontal"
+                android:orientation="vertical"
+                android:paddingHorizontal="12dp"
+                android:paddingTop="14dp"
+                android:paddingBottom="16dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="monospace"
+                    android:letterSpacing="0.16"
+                    android:text="NEURAL CORE  //  LIVE"
+                    android:textColor="@color/text_dim"
+                    android:textSize="9sp"
+                    tools:ignore="HardcodedText" />
+
+                <com.jarvis.assistant.ui.ArcReactorView
+                    android:id="@+id/reactor"
+                    android:layout_width="248dp"
+                    android:layout_height="248dp"
+                    android:layout_marginTop="2dp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="monospace"
+                    android:letterSpacing="0.18"
+                    android:text="VOICE  •  INTELLIGENCE  •  CONTROL"
+                    android:textColor="@color/text_dim"
+                    android:textSize="9sp"
+                    tools:ignore="HardcodedText" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
 
         <TextView
             android:id="@+id/statusLabel"
