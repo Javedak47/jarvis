@@ -26,6 +26,24 @@ class SpeechRecognitionPolicyTest {
     }
 
     @Test
+    fun semanticGateAllowsOnlyExplicitCompleteAppLaunches() {
+        assertEquals(SpeechIntent.APP_LAUNCH, SpeechRecognitionPolicy.classifyIntent("Open YouTube"))
+        assertEquals(SpeechIntent.APP_LAUNCH, SpeechRecognitionPolicy.classifyIntent("WhatsApp kholo"))
+        assertEquals(SpeechIntent.CONVERSATION, SpeechRecognitionPolicy.classifyIntent("I like watching YouTube"))
+        assertEquals(SpeechIntent.CONVERSATION, SpeechRecognitionPolicy.classifyIntent("YouTube please"))
+        assertEquals(SpeechIntent.PHONE_ACTION, SpeechRecognitionPolicy.classifyIntent("Send message to Rahul"))
+        assertEquals(SpeechIntent.AMBIGUOUS, SpeechRecognitionPolicy.classifyIntent("open YouTube", 0.2f))
+    }
+
+    @Test
+    fun vadUsesAdaptiveNoiseFloorAndRequiresTwoHundredMilliseconds() {
+        assertEquals(0.02f, SpeechRecognitionPolicy.speechThreshold(0.001f, 1f), 0.0001f)
+        assertEquals(0.12f, SpeechRecognitionPolicy.speechThreshold(0.04f, 1f), 0.0001f)
+        assertEquals(false, SpeechRecognitionPolicy.hasEnoughVoicedAudio(3_199L))
+        assertEquals(true, SpeechRecognitionPolicy.hasEnoughVoicedAudio(3_200L))
+    }
+
+    @Test
     fun installedHindiOfflineModelUsesSherpa() {
         assertEquals(SpeechRecognitionRoute.BUNDLED_OFFLINE_HINDI, SpeechRecognitionPolicy.select(AiMode.OFFLINE, "hi", false, false, true))
     }
