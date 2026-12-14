@@ -9,6 +9,29 @@ object Connectivity {
     internal fun shouldRetryCloudCall(isLocal: Boolean, cancelled: Boolean, validatedInternet: Boolean, attempts: Int): Boolean =
         !isLocal && !cancelled && validatedInternet && attempts == 0
 
+    internal fun shouldUseAutoSoftFallback(mode: AiMode, hasInternet: Boolean, validated: Boolean): Boolean =
+        mode == AiMode.AUTO && hasInternet && !validated
+
+    fun canUseCloud(context: Context, mode: AiMode): Boolean {
+        if (mode == AiMode.OFFLINE) return false
+        if (isOnline(context)) return true
+        if (!shouldUseAutoSoftFallback(mode, hasInternetCapability(context), validated = false)) return false
+        try { Thread.sleep(NETWORK_RECHECK_DELAY_MS) } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+            return false
+        }
+        return hasInternetCapability(context)
+    }
+
+    private fun hasInternetCapability(context: Context): Boolean {
+        return try {
+            val cm = context.applicationContext.getSystemService(ConnectivityManager::class.java)
+            val network = cm?.activeNetwork
+            val caps = if (cm != null && network != null) cm.getNetworkCapabilities(network) else null
+            caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+        } catch (_: SecurityException) { false } catch (_: RuntimeException) { false }
+    }
+
     /** Unknown connectivity must never authorize cloud routing. */
     internal fun isValidatedInternet(managerAvailable: Boolean, capabilities: NetworkCapabilities?): Boolean =
         isValidatedInternet(

@@ -27,8 +27,19 @@ class CircuitBreaker(
     }
 
     @Synchronized
+    fun authenticationFailure(id: String) {
+        val state = states.getOrPut(id) { State() }
+        state.failures = 1
+        state.openUntil = now() + AUTH_FAILURE_COOLDOWN_MS
+    }
+
+    @Synchronized
     fun success(id: String) {
         states.remove(id)
+    }
+
+    companion object {
+        const val AUTH_FAILURE_COOLDOWN_MS = 900_000L
     }
 }
 

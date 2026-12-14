@@ -18,6 +18,8 @@ import com.jarvis.assistant.Settings
 import com.jarvis.assistant.agent.Llm
 import com.jarvis.assistant.databinding.ActivityModelEditBinding
 
+internal fun customRemoteRequiresApiKey(url: String): Boolean = !Endpoints.isLoopback(url)
+
 /** Add a new model, or edit/delete an existing one. */
 class ModelEditActivity : AppCompatActivity() {
 
@@ -27,6 +29,7 @@ class ModelEditActivity : AppCompatActivity() {
     private var preset: ProviderPreset = PROVIDERS.first()
     private val efforts = listOf("low", "medium", "high", "xhigh", "max")
     private var successfullyTested: ModelProfile? = null
+    private var lastFailedTestProfile: ModelProfile? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -67,10 +70,19 @@ class ModelEditActivity : AppCompatActivity() {
         showFieldsFor(preset)
 
         var lastUrl = ui.baseUrl.text.toString()
+        val invalidateTest = {
+            successfullyTested = null
+            lastFailedTestProfile = null
+            ui.testResult.visibility = View.GONE
+        }
+        ui.name.doAfterTextChanged { invalidateTest() }
+        ui.apiKey.doAfterTextChanged { invalidateTest() }
+        ui.model.doAfterTextChanged { invalidateTest() }
         ui.baseUrl.doAfterTextChanged {
             val next = it.toString()
             if (!Endpoints.sameOrigin(lastUrl, next)) ui.apiKey.text?.clear()
             lastUrl = next
+            invalidateTest()
         }
         ui.providerChips.setOnCheckedStateChangeListener { _, _ ->
             val next = PROVIDERS.firstOrNull { it.id == ui.providerChips.selectedTag } ?: return@setOnCheckedStateChangeListener
@@ -79,6 +91,8 @@ class ModelEditActivity : AppCompatActivity() {
             applyPresetDefaults(next, previous = preset)
             preset = next
             showFieldsFor(next)
+            successfullyTested = null
+            lastFailedTestProfile = null
             ui.testResult.visibility = View.GONE
         }
     }
@@ -113,7 +127,10 @@ class ModelEditActivity : AppCompatActivity() {
         val key = if (preset.needsKey || preset.id == "custom") ui.apiKey.text.toString().trim() else ""
         // Gemini picks its own model when the field is left empty or says "auto".
         val model = ui.model.text.toString().trim().ifBlank { if (preset.id == "gemini") GeminiModels.AUTO else "" }
-        if (preset.needsKey && key.isBlank()) { ui.apiKeyLayout.error = getString(R.string.paste_api_key); return null }
+        if ((preset.needsKey || (preset.id == "custom" && customRemoteRequiresApiKey(url))) && key.isBlank()) {
+            ui.apiKeyLayout.error = "Remote Custom servers require an API key."
+            return null
+        }
         if (model.isBlank()) { ui.model.error = getString(R.string.enter_model_id); return null }
         return ModelProfile(
             id = existing?.id ?: java.util.UUID.randomUUID().toString(),
@@ -147,7 +164,10 @@ class ModelEditActivity : AppCompatActivity() {
                     ui.testResult.setTextColor(color(R.color.ok))
                     ui.testResult.text = getString(R.string.test_ok, profile.name, it.take(60))
                     successfullyTested = profile
+                    lastFailedTestProfile = null
                 }.onFailure {
+                    successfullyTested = null
+                    lastFailedTestProfile = profile
                     ui.testResult.setTextColor(color(R.color.danger))
                     ui.testResult.text = "✗ ${ProviderHttpErrorHints.describe(it.message, profile.preset.label, profile.model)}"
                 }
@@ -157,9 +177,23 @@ class ModelEditActivity : AppCompatActivity() {
 
     private fun save() {
         val profile = current() ?: return
+        if (lastFailedTestProfile == profile) {
+            MaterialAlertDialogBuilder(this)
+                .setTitle("Connection test failed")
+                .setMessage("The last test for this exact model configuration failed. Saving it as Primary may prevent AI replies. Save anyway?")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Save anyway") { _, _ -> persistProfile(profile) }
+                .show()
+            return
+        }
+        persistProfile(profile)
+    }
+
+    private fun persistProfile(profile: ModelProfile) {
         settings.saveProfile(profile)
         if (ui.primarySwitch.isChecked) settings.primaryId = profile.id
         successfullyTested = null
+        lastFailedTestProfile = null
         finish()
     }
 

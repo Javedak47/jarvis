@@ -30,6 +30,9 @@ data class AssistantTurn(
  * One agent conversation. Each implementation keeps its history in the provider's native
  * format, which matters for providers (like Claude) whose responses must be replayed verbatim.
  */
+class ProviderAuthenticationException(provider: String, message: String) :
+    java.io.IOException("$provider rejected the API key (HTTP 401): $message")
+
 /** The provider refused because of its request limits; the message says so in words the user can act on. */
 class RateLimited(message: String) : java.io.IOException(message)
 

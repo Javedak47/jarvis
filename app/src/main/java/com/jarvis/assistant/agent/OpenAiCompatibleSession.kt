@@ -104,6 +104,7 @@ class OpenAiCompatibleSession(
                 val bodyReadAt = SystemClock.elapsedRealtime()
                 if (!resp.isSuccessful) {
                     Log.e("JarvisAPI", "HTTP ${resp.code} from ${config.preset.label}")
+                    if (resp.code == 401) throw ProviderAuthenticationException(config.preset.label, text.take(500))
                     throw IOException("HTTP ${resp.code} from ${config.preset.label}: ${text.take(500)}")
                 }
                 val parsed = JSONObject(text)
@@ -183,6 +184,7 @@ class OpenAiCompatibleSession(
                 if (!resp.isSuccessful) {
                     val err = resp.body?.string().orEmpty()
                     Log.e("JarvisAPI", "HTTP ${resp.code}: $err")
+                    if (resp.code == 401) throw ProviderAuthenticationException(config.preset.label, err.take(500))
                     throw IOException("HTTP ${resp.code} from ${config.preset.label}: ${err.take(500)}")
                 }
                 val reader = (resp.body ?: throw IOException("Empty response")).byteStream().bufferedReader()
