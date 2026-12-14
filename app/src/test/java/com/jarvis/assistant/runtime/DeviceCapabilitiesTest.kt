@@ -66,7 +66,7 @@ class DeviceCapabilitiesTest {
                 name = "Insecure Custom",
                 providerId = "custom",
                 baseUrl = "http://example.com/v1",
-                apiKey = "",
+                apiKey = "test-key",
                 model = "test-model",
             ),
         )
