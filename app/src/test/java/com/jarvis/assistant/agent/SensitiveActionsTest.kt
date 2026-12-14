@@ -47,6 +47,14 @@ class SensitiveActionsTest {
         assertEquals(null, SensitiveActions.kindForQuestion("Should I not send this?"))
     }
 
+    @Test fun recoveryCanMatchAnOrdinarySendControlWithoutChangingNormalPolicy() {
+        assertFalse(SensitiveActions.needsConfirmation("Send"))
+        assertTrue(SensitiveActions.labelMatchesActionKind(SensitiveActions.ActionKind.SEND, "Send"))
+        assertTrue(SensitiveActions.labelMatchesActionKind(SensitiveActions.ActionKind.SEND, "Reply"))
+        assertFalse(SensitiveActions.labelMatchesActionKind(SensitiveActions.ActionKind.SEND, "Search"))
+        assertFalse(SensitiveActions.labelMatchesActionKind(SensitiveActions.ActionKind.CALL, "Send"))
+    }
+
     @Test fun approvalMustMatchTheLiveActionKind() {
         assertTrue(SensitiveActions.confirmationMatches(SensitiveActions.ActionKind.SEND, SensitiveActions.ActionKind.SEND, true))
         assertFalse(SensitiveActions.confirmationMatches(SensitiveActions.ActionKind.DELETE, SensitiveActions.ActionKind.SEND, true))
