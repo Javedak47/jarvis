@@ -171,9 +171,7 @@ class JarvisAccessibilityService : AccessibilityService() {
     fun uniqueSensitiveTargetDescriptor(kind: SensitiveActions.ActionKind): String? {
         val candidates = snapshot?.elements?.values.orEmpty().mapNotNull { node ->
             val label = (node.text ?: node.contentDescription)?.toString().orEmpty()
-            val matches = if (kind == SensitiveActions.ActionKind.SEND) SensitiveActions.isOrdinarySendLabel(label)
-                else SensitiveActions.kindForLabel(label) == kind
-            if (matches) targetDescriptor(node) else null
+            if (SensitiveActions.labelMatchesActionKind(kind, label)) targetDescriptor(node) else null
         }.distinct()
         return candidates.singleOrNull()
     }
