@@ -35,6 +35,7 @@ class AppMatcherTest {
     @Test fun launchSafeMatchingRequiresAnExactInstalledName() {
         assertEquals("com.google.android.youtube", AppMatcher.matchExact("youtube", installed).app?.packageName)
         assertEquals("com.whatsapp.w4b", AppMatcher.matchExact("WhatsApp Business", installed).app?.packageName)
+        assertEquals("com.android.chrome", AppMatcher.matchExact("google chrome", installed).app?.packageName)
         assertNull(AppMatcher.matchExact("yutub", installed).app)
         assertNull(AppMatcher.matchExact("zom", installed).app)
         assertNull(AppMatcher.matchExact("zomatto", installed).app)
