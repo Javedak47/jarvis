@@ -10,22 +10,21 @@ import java.util.concurrent.Executors
 class TaskHistory(context: Context) {
     private val store = MemoryStore.get(context)
     private val settings = Settings(context)
-    // Service task IDs restart at zero. Only this service's writer resolves them to database IDs.
     private val rows = mutableMapOf<Int, Long>()
 
-    fun start(id: Int, title: String, forContext: Boolean) {
+    /** Missing or malformed conversation scope fails closed: never write private history globally. */
+    fun start(id: Int, title: String, forContext: Boolean, conversationId: String? = null) {
+        val scope = conversationId?.trim()?.takeIf { it.isNotEmpty() && it.length <= 128 && it.none { ch -> ch.isISOControl() } }
+            ?: return
         if (settings.rememberTasks) write {
-            if (settings.rememberTasks) store.startTask(title, forContext)?.let { rows[id] = it }
+            if (settings.rememberTasks) store.startTaskForConversation(title, forContext, scope)?.let { rows[id] = it }
         }
     }
 
     fun step(id: Int, label: String) = write {
         val row = rows[id] ?: return@write
         if (settings.rememberTasks) store.appendStep(row, label)
-        else {
-            rows.remove(id)
-            store.delete(MemoryStore.Kind.TASK, row)
-        }
+        else { rows.remove(id); store.delete(MemoryStore.Kind.TASK, row) }
     }
 
     fun finish(id: Int, state: String) = write {
@@ -39,8 +38,7 @@ class TaskHistory(context: Context) {
     }
 
     private fun closeRow(row: Long, state: String) {
-        if (settings.rememberTasks) store.finishTask(row, state)
-        else store.delete(MemoryStore.Kind.TASK, row)
+        if (settings.rememberTasks) store.finishTask(row, state) else store.delete(MemoryStore.Kind.TASK, row)
     }
 
     private fun write(block: () -> Unit) {

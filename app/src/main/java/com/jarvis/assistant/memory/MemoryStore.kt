@@ -184,6 +184,31 @@ class MemoryStore private constructor(context: Context) :
         ftsPut(db, id, clean)
     }
 
+    fun updateFactForConversation(id: Long, text: String, conversationId: String): Boolean {
+        val scope = validConversationId(conversationId) ?: return false
+        val clean = MemoryPrompt.sanitize(text, 200)
+        if (clean.length < 3) return false
+        val db = writableDatabase
+        val changed = db.update("fact", ContentValues().apply {
+            put("text", clean); put("updated", System.currentTimeMillis())
+        }, "id = ? AND conversation_id = ?", arrayOf(id.toString(), scope))
+        if (changed > 0) { ftsDelete(db, id); ftsPut(db, id, clean) }
+        return changed > 0
+    }
+
+    fun deleteForConversation(kind: Kind, id: Long, conversationId: String): Boolean {
+        val scope = validConversationId(conversationId) ?: return false
+        val db = writableDatabase
+        val removed = when (kind) {
+            Kind.ALIAS -> 0
+            Kind.FACT -> db.delete("fact", "id = ? AND conversation_id = ?", arrayOf(id.toString(), scope)).also {
+                if (it > 0) ftsDelete(db, id)
+            }
+            Kind.TASK -> db.delete("task", "id = ? AND conversation_id = ?", arrayOf(id.toString(), scope))
+        }
+        return removed > 0
+    }
+
     /** Notes about how to answer (short answers, language), always sent along with a request. */
     fun styleFacts(limit: Int = 5): List<MemoryFact> =
         readFacts("SELECT id, text, style FROM fact WHERE style = 1 AND conversation_id IS NULL ORDER BY updated DESC LIMIT ?", arrayOf(limit.toString()))
@@ -373,15 +398,18 @@ class MemoryStore private constructor(context: Context) :
         val scope = validConversationId(conversationId) ?: return 0
         val query = what.trim().lowercase()
         if (query.length < 3) return 0
-        // Explicit Forget also removes matching legacy rows that predate conversation IDs.
-        // Those rows are unscoped and cannot be attributed to another chat; retaining them
-        // would make a user's deletion request appear to succeed while the note survives.
-        val ids = writableDatabase.rawQuery(
-            "SELECT id FROM fact WHERE (conversation_id = ? OR conversation_id IS NULL) AND lower(text) LIKE ?",
+        // Legacy NULL rows remain quarantined; only explicitly owned rows can be forgotten here.
+        val db = writableDatabase
+        val ids = db.rawQuery(
+            "SELECT id FROM fact WHERE conversation_id = ? AND lower(text) LIKE ?",
             arrayOf(scope, "%$query%"),
         ).use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.getLong(0)) } }
-        ids.forEach { delete(Kind.FACT, it) }
-        return ids.size
+        ids.forEach { id ->
+            db.delete("fact", "id = ? AND conversation_id = ?", arrayOf(id.toString(), scope))
+            ftsDelete(db, id)
+        }
+        val removedTasks = db.delete("task", "conversation_id = ? AND lower(text) LIKE ?", arrayOf(scope, "%$query%"))
+        return ids.size + removedTasks
     }
 
     fun all(): List<Item> {
@@ -445,13 +473,15 @@ class MemoryStore private constructor(context: Context) :
 
 
     /** Exports every locally stored memory source. Called only after explicit user consent. */
-    fun exportJson(learned: MemoryManager): String {
+    fun exportJson(learned: MemoryManager, conversationId: String? = null): String {
+        val scope = if (conversationId == null) null else validConversationId(conversationId) ?: return "{}"
         val root = org.json.JSONObject()
             .put("schemaVersion", 1)
             .put("exportedAt", System.currentTimeMillis())
             .put("app", "Jarvis")
+            .put("exportScope", scope ?: "all-user-data")
         val learnedMemories = org.json.JSONArray()
-        learned.getAllMemories().forEach { item ->
+        (if (scope == null) learned.getAllMemories() else learned.getAllMemoriesForConversation(scope)).forEach { item ->
             learnedMemories.put(org.json.JSONObject()
                 .put("id", item.id).put("category", item.category).put("key", item.key)
                 .put("value", item.value).put("confidence", item.confidence)
@@ -480,13 +510,19 @@ class MemoryStore private constructor(context: Context) :
         }
         root.put("appAliasesAndPhraseCorrections", aliases)
         val facts = org.json.JSONArray()
-        db.rawQuery("SELECT id, text, style, updated FROM fact ORDER BY id", null).use { c ->
+        db.rawQuery(
+            "SELECT id, text, style, updated FROM fact" + (scope?.let { " WHERE conversation_id = ?" } ?: "") + " ORDER BY id",
+            scope?.let { arrayOf(it) },
+        ).use { c ->
             while (c.moveToNext()) facts.put(org.json.JSONObject().put("id", c.getLong(0))
                 .put("text", c.getString(1)).put("isStyle", c.getInt(2) == 1).put("updatedAt", c.getLong(3)))
         }
         root.put("notes", facts)
         val tasks = org.json.JSONArray()
-        db.rawQuery("SELECT id, text, ok, state, updated, for_context FROM task ORDER BY id", null).use { c ->
+        db.rawQuery(
+            "SELECT id, text, ok, state, updated, for_context FROM task" + (scope?.let { " WHERE conversation_id = ?" } ?: "") + " ORDER BY id",
+            scope?.let { arrayOf(it) },
+        ).use { c ->
             while (c.moveToNext()) {
                 val taskId = c.getLong(0)
                 val stepsJson = org.json.JSONArray()

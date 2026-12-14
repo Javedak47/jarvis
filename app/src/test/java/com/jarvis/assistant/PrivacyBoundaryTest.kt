@@ -14,6 +14,7 @@ import com.jarvis.assistant.ai.AiMode
 import com.jarvis.assistant.ai.AiRouter
 import com.jarvis.assistant.ai.LocalServerManager
 import com.jarvis.assistant.ai.TaskKind
+import com.jarvis.assistant.memory.ChatStore
 import com.jarvis.assistant.memory.MemoryStore
 import com.jarvis.assistant.runtime.EmbeddedRuntime
 import com.jarvis.assistant.runtime.RuntimeSocketFactory
@@ -52,11 +53,12 @@ class PrivacyBoundaryTest {
     @Test fun forgettingUsesTheLocalDeletionPath() {
         val controller = Robolectric.buildService(JarvisService::class.java).create()
         try {
-            memory.addFact("my wifi name is test", false)
+            val conversationId = ChatStore.get(app).activeConversationId().toString()
+            memory.addFactForConversation("my wifi name is test", false, conversationId)
             request(controller.get(), "forget my wifi name")
             val end = System.nanoTime() + Duration.ofSeconds(3).toNanos()
-            while (memory.search("wifi").isNotEmpty() && System.nanoTime() < end) Thread.sleep(10)
-            assertTrue(memory.search("wifi").isEmpty())
+            while (memory.searchForConversation("wifi", conversationId).isNotEmpty() && System.nanoTime() < end) Thread.sleep(10)
+            assertTrue(memory.searchForConversation("wifi", conversationId).isEmpty())
             assertTrue(memory.history().isEmpty())
             assertEquals("forget my wifi name", JarvisService.lastTask)
             assertEquals(TaskControl.Cancel(null), TaskControl.parse("forget it"))
@@ -68,12 +70,13 @@ class PrivacyBoundaryTest {
         lock.setKeyguardLocked(true)
         val controller = Robolectric.buildService(JarvisService::class.java).create()
         try {
-            memory.addFact("my wifi name is test", false)
+            val conversationId = ChatStore.get(app).activeConversationId().toString()
+            memory.addFactForConversation("my wifi name is test", false, conversationId)
             request(controller.get(), "forget my wifi name")
             controller.get().onStartCommand(Intent().setAction(JarvisService.ACTION_STOP_TASK), 0, 2)
             lock.setKeyguardLocked(false)
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
-            assertTrue(memory.search("wifi").isNotEmpty())
+            assertTrue(memory.searchForConversation("wifi", conversationId).isNotEmpty())
         } finally { controller.destroy() }
     }
 
