@@ -85,6 +85,14 @@ class SettingsFragment : Fragment() {
         ui.bargeSwitch.setOnCheckedChangeListener { _, v -> settings.interruptByTalking = v }
         ui.followUpSwitch.isChecked = settings.followUp
         ui.followUpSwitch.setOnCheckedChangeListener { _, v -> settings.followUp = v }
+        ui.micAutoAdaptiveSwitch.isChecked = settings.autoAdaptiveMic
+        ui.micAutoAdaptiveSwitch.setOnCheckedChangeListener { _, v -> settings.autoAdaptiveMic = v }
+        ui.micSensitivitySlider.value = settings.micSensitivity
+        ui.micSensitivityLabel.text = "Mic sensitivity ${"%.1f".format(settings.micSensitivity)}×"
+        ui.micSensitivitySlider.addOnChangeListener { _, value, fromUser ->
+            if (fromUser) settings.micSensitivity = value
+            ui.micSensitivityLabel.text = "Mic sensitivity ${"%.1f".format(value)}×"
+        }
 
 
         // Permissions
