@@ -269,4 +269,13 @@
     <string name="a11y_setup_message">Jarvis को आपके लिए ऐप खोलने, स्क्रीन पढ़ने, टैप करने, टाइप करने और स्क्रॉल करने के लिए Android Accessibility सेवा की अनुमति चाहिए। सेटिंग में सेवा चालू करें। यदि Android सुरक्षा के कारण अनुमति रोकी गई है, तो पहले ऐप जानकारी खोलें, ऊपर ⋮ दबाएं और "Allow restricted settings" चुनें; फिर वापस आकर Accessibility सेवा चालू करें।</string>
     <string name="a11y_open_settings">Accessibility सेटिंग खोलें</string>
     <string name="a11y_open_app_info">ऐप जानकारी खोलें</string>
+    <string name="hindi_offline_model_title">स्वतंत्र हिंदी / हिंग्लिश ऑफ़लाइन स्पीच रिकग्निशन</string>
+    <string name="hindi_offline_model_description">Sherpa-ONNX Whisper tiny multilingual मॉडल डाउनलोड होगा (लगभग 111 MB)। हिंदी का उच्चारण स्थानीय रूप से पहचाना जाएगा; अंग्रेज़ी streaming recognition नहीं बदलेगा।</string>
+    <string name="download_hindi_offline_model">हिंदी ऑफ़लाइन मॉडल डाउनलोड करें</string>
+    <string name="hindi_offline_model_downloading">हिंदी मॉडल डाउनलोड और सुरक्षित रूप से इंस्टॉल हो रहा है…</string>
+    <string name="hindi_offline_model_progress">हिंदी मॉडल डाउनलोड: %1$d%%</string>
+    <string name="hindi_offline_model_installed">हिंदी ऑफ़लाइन मॉडल इंस्टॉल हो गया।</string>
+    <string name="hindi_offline_model_installed_restart">इंस्टॉल हो गया। नया रिकग्नाइज़र लोड करने के लिए Jarvis रीस्टार्ट करें।</string>
+    <string name="hindi_offline_model_downloaded">मॉडल डाउनलोड हो गया</string>
+    <string name="hindi_offline_model_failed">हिंदी मॉडल डाउनलोड विफल: %1$s। मौजूदा voice recognition सुरक्षित है।</string>
 </resources>
