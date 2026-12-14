@@ -82,7 +82,7 @@ class PrivacyBoundaryTest {
 
     @Test fun offlineAllowsOnlyLocalServersAndNeverCloudServers() {
         for (url in listOf("https://localhost/v1", "https://192.168.1.6/v1", "https://model.example/v1")) {
-            settings.saveProfile(ModelProfile(name = url, providerId = "custom", baseUrl = url, apiKey = "", model = "test"))
+            settings.saveProfile(ModelProfile(name = url, providerId = "custom", baseUrl = url, apiKey = if (url.contains("model.example")) "test-key" else "test-key", model = "test"))
         }
         settings.aiMode = AiMode.OFFLINE
         val router = AiRouter(app, settings, LocalServerManager(app, settings), { memory })
