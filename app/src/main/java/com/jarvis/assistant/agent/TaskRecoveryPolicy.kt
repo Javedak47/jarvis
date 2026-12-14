@@ -20,6 +20,10 @@ object TaskRecoveryPolicy {
     fun mayTryModelFallback(irreversibleActionStarted: Boolean): Boolean =
         !irreversibleActionStarted
 
+    /** After an uncertain side effect, allow observation and navigation only; never another input/action. */
+    fun mayContinueAfterSideEffect(toolName: String): Boolean =
+        toolName in setOf("open_app", "scroll", "wait", "look_at_screen", "press_key")
+
     fun retryBudget(error: RecoveryErrorKind): Int =
         if (error == RecoveryErrorKind.TRANSIENT) MAX_TRANSIENT_RETRIES else 0
 }
