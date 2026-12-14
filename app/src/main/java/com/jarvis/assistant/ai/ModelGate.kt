@@ -21,7 +21,7 @@ interface ModelGate {
     fun report(profile: ModelProfile, ok: Boolean) {}
 
     /** Notes the user asked Jarvis to keep that are safe to give [profile] (empty if none). */
-    fun memoryContext(task: String, profile: ModelProfile): String = ""
+    fun memoryContext(task: String, profile: ModelProfile, conversationId: String? = null): String = ""
 }
 
 class SettingsModelGate(private val settings: Settings) : ModelGate {
