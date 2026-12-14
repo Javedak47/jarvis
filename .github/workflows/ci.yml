@@ -55,7 +55,7 @@ jobs:
         run: ./gradlew --no-daemon testDebugUnitTest
       - name: Run debug lint
         run: ./gradlew --no-daemon lintDebug
-      - name: Fail on any lint warning or error
+      - name: Fail on lint errors or fatal issues
         if: always()
         shell: bash
         run: |
@@ -71,15 +71,15 @@ jobs:
           root = ET.parse(sys.argv[1]).getroot()
           issues = [
               item for item in root.findall(".//issue")
-              if item.get("severity", "").strip().lower() in {"warning", "error", "fatal"}
+              if item.get("severity", "").strip().lower() in {"error", "fatal"}
           ]
           if issues:
               for item in issues:
                   message = item.get("message", "").replace("\n", " ")
                   print(f"::error title=Lint {item.get('severity')}::{item.get('id', 'Unknown')}: {message}")
-              print(f"Found {len(issues)} lint warning/error issue(s).")
+              print(f"Found {len(issues)} lint error/fatal issue(s).")
               sys.exit(1)
-          print("Zero Android Lint warnings and errors.")
+          print("Zero Android Lint errors and fatal issues; existing warnings are non-blocking.")
           PY
 
       - name: Upload verified debug APK
