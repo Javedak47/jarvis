@@ -187,7 +187,7 @@ class FastActionExecutor(
     }
 
     private fun openApp(query: String, canAct: () -> Boolean, asker: ((String) -> String?)?): Result {
-        val m = AppMatcher.match(query, installedApps()) { phrase -> runCatching { memory()?.appAlias(phrase) }.getOrNull() }
+        val m = AppMatcher.matchExact(query, installedApps()) { phrase -> runCatching { memory()?.appAlias(phrase) }.getOrNull() }
         val entry = m.app
         if (entry == null) {
             if (m.ambiguous.isNotEmpty()) {
