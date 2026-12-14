@@ -40,7 +40,7 @@ class ShareTextTest {
     private fun share(text: String) = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
     private fun gate(vararg profiles: ModelProfile) = object : ModelGate {
         override fun plan(task: String, kind: TaskKind) = profiles.toList()
-        override fun memoryContext(task: String, profile: ModelProfile): String = error("Passages must not request personal notes")
+        override fun memoryContext(task: String, profile: ModelProfile, conversationId: String?): String = error("Passages must not request personal notes")
     }
 
     @Test fun androidListsJarvisForTextAndTakesOnlyLiteralText() {
