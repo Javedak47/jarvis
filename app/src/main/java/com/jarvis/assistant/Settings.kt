@@ -44,7 +44,6 @@ data class ModelProfile(
     val model: String,
     val effort: String = "medium",
     internal val runtimeClient: OkHttpClient? = null,
-    internal val networkAvailable: (() -> Boolean)? = null,
 ) {
     val preset get() = PROVIDERS.firstOrNull { it.id == providerId } ?: PROVIDERS.last()
     fun toConfig(): ProviderConfig {
@@ -114,6 +113,7 @@ data class ProviderConfig(
     /** Claude only: "low" | "medium" | "high" | "xhigh" | "max" | "" (omit). */
     val effort: String,
     internal val runtimeClient: OkHttpClient? = null,
+    internal val networkAvailable: (() -> Boolean)? = null,
 )
 
 class Settings(context: Context, preferencesName: String = "jarvis") {
