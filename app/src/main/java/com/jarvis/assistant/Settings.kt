@@ -44,6 +44,7 @@ data class ModelProfile(
     val model: String,
     val effort: String = "medium",
     internal val runtimeClient: OkHttpClient? = null,
+    internal val networkAvailable: (() -> Boolean)? = null,
 ) {
     val preset get() = PROVIDERS.firstOrNull { it.id == providerId } ?: PROVIDERS.last()
     fun toConfig(): ProviderConfig {
