@@ -25,6 +25,7 @@ class ModelEditActivity : AppCompatActivity() {
     private var existing: ModelProfile? = null
     private var preset: ProviderPreset = PROVIDERS.first()
     private val efforts = listOf("low", "medium", "high", "xhigh", "max")
+    private var successfullyTested: ModelProfile? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -36,7 +37,7 @@ class ModelEditActivity : AppCompatActivity() {
 
         ui.pageTitle.text = getString(if (existing == null) R.string.add_model else R.string.edit_model)
         ui.delete.visibility = if (existing == null) View.GONE else View.VISIBLE
-        ui.back.setOnClickListener { finish() }
+        ui.back.setOnClickListener { finishAfterTestCheck() }
         ui.delete.setOnClickListener { confirmDelete() }
         ui.testButton.setOnClickListener { test() }
         ui.saveButton.setOnClickListener { save() }
@@ -141,6 +142,7 @@ class ModelEditActivity : AppCompatActivity() {
                 result.onSuccess {
                     ui.testResult.setTextColor(color(R.color.ok))
                     ui.testResult.text = getString(R.string.test_ok, profile.name, it.take(60))
+                    successfullyTested = profile
                 }.onFailure {
                     ui.testResult.setTextColor(color(R.color.danger))
                     ui.testResult.text = "✗ ${ProviderHttpErrorHints.describe(it.message, profile.preset.label, profile.model)}"
@@ -153,8 +155,23 @@ class ModelEditActivity : AppCompatActivity() {
         val profile = current() ?: return
         settings.saveProfile(profile)
         if (ui.primarySwitch.isChecked) settings.primaryId = profile.id
+        successfullyTested = null
         finish()
     }
+
+    private fun finishAfterTestCheck() {
+        val tested = successfullyTested
+        if (tested == null || tested == existing) { finish(); return }
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Connection test passed")
+            .setMessage("This tested model has not been saved. Save it before leaving?")
+            .setNegativeButton("Leave without saving") { _, _ -> successfullyTested = null; finish() }
+            .setPositiveButton("Save model") { _, _ -> save() }
+            .show()
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onBackPressed() { finishAfterTestCheck() }
 
     private fun confirmDelete() {
         val profile = existing ?: return
