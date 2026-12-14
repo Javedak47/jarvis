@@ -42,4 +42,23 @@
     <string name="routine_not_found">वह रूटीन नहीं मिला। होम → रूटीन में उसका नाम देखें।</string>
     <string name="routine_voice_hint">रूटीन का नाम कहें या होम पर लिखें।</string>
     <string name="routine_volume_failed">Android अनुरोधित मीडिया वॉल्यूम सेट नहीं कर सका।</string>
+
+    <string name="routine_schedule">समय तय करें</string>
+    <string name="routine_once">एक बार</string>
+    <string name="routine_every_day">हर दिन</string>
+    <string name="routine_daily_at">हर दिन %1$02d:%2$s बजे</string>
+    <string name="routine_scheduled_label">तय समय: %1$s</string>
+    <string name="routine_cancel_schedule">रद्द करें</string>
+    <string name="routine_choose_future_time">आने वाला समय चुनें।</string>
+    <string name="routine_saved">रिमाइंडर तय हो गया।</string>
+    <string name="routine_saved_approximate">रिमाइंडर सेव हो गया। सटीक अलार्म की अनुमति बंद है, इसलिए Android इसे थोड़ी देर से दिखा सकता है।</string>
+    <string name="routine_notifications_needed">रूटीन रिमाइंडर पाने के लिए Jarvis नोटिफ़िकेशन की अनुमति दें।</string>
+    <string name="routine_reminder_channel">रूटीन रिमाइंडर</string>
+    <string name="routine_reminder_title">%1$s तैयार है</string>
+    <string name="routine_reminder_body">Jarvis खोलने और रूटीन चलाने के लिए टैप करें।</string>
+
+    <string name="routine_exact_alarm_title">सटीक रिमाइंडर चालू करें?</string>
+    <string name="routine_exact_alarm_body">अभी Android केवल लगभग तय समय वाले अलार्म की अनुमति देता है। अधिक सटीक समय के लिए Settings → Alarms &amp; reminders में Jarvis को अनुमति दें, या लगभग समय वाला रिमाइंडर जारी रखें।</string>
+    <string name="routine_enable_exact">सेटिंग खोलें</string>
+    <string name="routine_use_approximate">लगभग समय रखें</string>
 </resources>
