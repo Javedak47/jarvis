@@ -12,6 +12,8 @@ import com.jarvis.assistant.ai.ModelGate
 import com.jarvis.assistant.ai.SettingsModelGate
 import com.jarvis.assistant.ai.TaskKind
 import com.jarvis.assistant.persona.ReplyLanguage
+import com.jarvis.assistant.voice.SpeechIntent
+import com.jarvis.assistant.voice.SpeechRecognitionPolicy
 import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -159,6 +161,7 @@ class PhoneAgent(
     /** Extract only an explicitly spoken app-launch target; later steps may follow after and/then/aur/phir. */
     private fun explicitOpenTarget(task: String): String? {
         val text = task.trim()
+        if (SpeechRecognitionPolicy.classifyIntent(text) != SpeechIntent.APP_LAUNCH) return null
         val english = Regex(
             """^(?:hey\s+jarvis[, ]*)?(?:please\s+)?(?:open|launch|start|go to|switch to)\s+(?:the\s+)?([\p{L}\p{N}][\p{L}\p{N} ._-]*?)(?:\s+(?:and|then|aur|phir)\b.*)?$""",
             RegexOption.IGNORE_CASE,
