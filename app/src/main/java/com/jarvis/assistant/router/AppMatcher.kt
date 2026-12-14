@@ -57,6 +57,7 @@ object AppMatcher {
         listOf("linkedin") to listOf("com.linkedin.android"),
         listOf("reddit") to listOf("com.reddit.frontpage"),
     )
+    private val STRICT_REJECTED_MISHEARINGS = setOf("yutub", "utube", "youtub", "watsapp", "whatsap", "whatsup", "vhatsapp", "crome")
     private val NOISE = setOf("app", "application", "the", "my")
 
     fun cleanQuery(query: String): String =
@@ -75,6 +76,12 @@ object AppMatcher {
         if (q.isEmpty() || installed.isEmpty()) return AppMatch(null)
         val byPackage = installed.associateBy { it.packageName }
         learned(q)?.let { pkg -> byPackage[pkg]?.let { return AppMatch(it, how = "learned") } }
+        if (q !in STRICT_REJECTED_MISHEARINGS) {
+            BUILT_IN.firstOrNull { q in it.first }?.let { (names, packages) ->
+                packages.firstNotNullOfOrNull { byPackage[it] }?.let { return AppMatch(it, how = "builtin") }
+                return AppMatch(null, notInstalled = names.first())
+            }
+        }
         val compact = q.replace(" ", "")
         val hits = installed.filter { entry ->
             val label = norm(entry.label)
