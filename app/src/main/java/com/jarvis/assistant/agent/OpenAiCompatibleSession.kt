@@ -6,6 +6,7 @@ import android.os.SystemClock
 import com.jarvis.assistant.ProviderConfig
 import com.jarvis.assistant.ai.Endpoints
 import com.jarvis.assistant.ai.GeminiModels
+import com.jarvis.assistant.ai.Connectivity
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Call
 import okhttp3.OkHttpClient
@@ -222,6 +223,7 @@ class OpenAiCompatibleSession(
         }
         var switches = 0
         var waits = 0
+        var networkRetries = 0
         while (true) {
             val bodyText = buildBody(stream).toString()
             Log.i("JarvisTiming", "request provider=${config.preset.label} model=$model stream=$stream local=$onPhone promptChars=${bodyText.length}")
@@ -234,7 +236,17 @@ class OpenAiCompatibleSession(
             val call = http.newCall(request)
             activeCall.set(call)
             if (cancelled.get()) call.cancel()
-            val response = call.execute()
+            val response = try {
+                call.execute()
+            } catch (error: IOException) {
+                activeCall.compareAndSet(call, null)
+                val mayRetry = Connectivity.shouldRetryCloudCall(onPhone, cancelled.get(), config.networkAvailable?.invoke() == true, networkRetries)
+                if (!mayRetry) throw error
+                networkRetries++
+                Thread.sleep(Connectivity.NETWORK_RECHECK_DELAY_MS)
+                if (cancelled.get() || config.networkAvailable?.invoke() != true) throw error
+                continue
+            }
             if (response.code == 404 && gemini) {
                 val errorBody = runCatching { response.peekBody(64 * 1024).string() }.getOrDefault("")
                 if (GeminiModels.isModelUnavailableError(errorBody)) {
