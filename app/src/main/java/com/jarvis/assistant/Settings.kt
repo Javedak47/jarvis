@@ -104,6 +104,9 @@ data class ModelProfile(
     }
 }
 
+internal fun customRemoteKeyMissing(profile: ModelProfile): Boolean =
+    profile.providerId == "custom" && !Endpoints.isLoopback(profile.baseUrl) && profile.apiKey.isBlank()
+
 /** Resolved settings for the provider the agent should talk to. */
 data class ProviderConfig(
     val preset: ProviderPreset,
@@ -241,6 +244,7 @@ class Settings(context: Context, preferencesName: String = "jarvis") {
     }
 
     fun saveProfile(profile: ModelProfile) {
+        require(!customRemoteKeyMissing(profile)) { "Remote Custom servers require an API key." }
         val all = profiles().toMutableList()
         val i = all.indexOfFirst { it.id == profile.id }
         if (i >= 0) all[i] = profile else all += profile
