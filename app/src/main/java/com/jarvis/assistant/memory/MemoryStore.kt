@@ -350,6 +350,37 @@ class MemoryStore private constructor(context: Context) :
 
     // ---- Viewing, editing, deleting ----
 
+    /** Lists global command aliases plus private facts/tasks owned by one conversation. */
+    fun allForConversation(conversationId: String?): List<Item> {
+        val scope = validConversationId(conversationId) ?: return emptyList()
+        val db = readableDatabase
+        val items = ArrayList<Item>()
+        db.rawQuery("SELECT id, phrase, label FROM alias ORDER BY updated DESC", null).use {
+            while (it.moveToNext()) items += Item(Kind.ALIAS, it.getLong(0), "\"${it.getString(1)}\" opens ${it.getString(2)}", "App name")
+        }
+        db.rawQuery("SELECT id, text, style FROM fact WHERE conversation_id = ? ORDER BY updated DESC", arrayOf(scope)).use {
+            while (it.moveToNext()) items += Item(Kind.FACT, it.getLong(0), it.getString(1), if (it.getInt(2) == 1) "How to answer" else "Note")
+        }
+        db.rawQuery("SELECT id, text, COALESCE(state, CASE ok WHEN 1 THEN 'Completed' ELSE 'Failed' END), updated FROM task WHERE conversation_id = ? ORDER BY id DESC LIMIT 30", arrayOf(scope)).use {
+            val date = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT)
+            while (it.moveToNext()) items += Item(Kind.TASK, it.getLong(0), it.getString(1), "${it.getString(2)} · ${date.format(java.util.Date(it.getLong(3)))}")
+        }
+        return items
+    }
+
+    /** Forget only matching facts from this conversation; global app aliases are untouched. */
+    fun forgetForConversation(what: String, conversationId: String?): Int {
+        val scope = validConversationId(conversationId) ?: return 0
+        val query = what.trim().lowercase()
+        if (query.length < 3) return 0
+        val ids = writableDatabase.rawQuery(
+            "SELECT id FROM fact WHERE conversation_id = ? AND lower(text) LIKE ?",
+            arrayOf(scope, "%$query%"),
+        ).use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.getLong(0)) } }
+        ids.forEach { delete(Kind.FACT, it) }
+        return ids.size
+    }
+
     fun all(): List<Item> {
         val db = readableDatabase
         val items = ArrayList<Item>()
