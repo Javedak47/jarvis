@@ -35,6 +35,15 @@ class TaskRecoveryPolicyTest {
         assertFalse(TaskRecoveryPolicy.mayAutoRetrySideEffect())
     }
 
+    @Test fun unresolvedIntentIsNotClearedWhenDispatchOutcomeIsNotSuccessful() {
+        assertTrue(TaskRecoveryPolicy.didSideEffectReturnSuccess("Tapped [12]."))
+        assertTrue(TaskRecoveryPolicy.didSideEffectReturnSuccess("Tapped point."))
+        assertTrue(TaskRecoveryPolicy.didSideEffectReturnSuccess("Swiped."))
+        assertFalse(TaskRecoveryPolicy.didSideEffectReturnSuccess("Tap failed."))
+        assertFalse(TaskRecoveryPolicy.didSideEffectReturnSuccess("Swipe failed."))
+        assertFalse(TaskRecoveryPolicy.didSideEffectReturnSuccess("Please review and complete that action on your phone."))
+    }
+
     @Test fun retryBudgetIsBoundedAndOnlyForTransientFailures() {
         assertEquals(1, TaskRecoveryPolicy.retryBudget(RecoveryErrorKind.TRANSIENT))
         assertEquals(0, TaskRecoveryPolicy.retryBudget(RecoveryErrorKind.PERMANENT))
