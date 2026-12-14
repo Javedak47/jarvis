@@ -1394,7 +1394,7 @@ class JarvisService : Service() {
         /** A search that names no site, this soon after the last exchange, is about the app Jarvis left in front. */
         private const val IN_APP_SEARCH_MS = 3 * 60_000L
         /** How long to wait for a follow-up after a reply. */
-        private const val FOLLOW_UP_MS = 6000L
+        private const val FOLLOW_UP_MS = SpeechRecognitionPolicy.FOLLOW_UP_WINDOW_MS
         /** The same sentence starting again within this time of the first is one request heard twice (a double wake-up or an echo). */
         private const val DUPLICATE_WINDOW_MS = 1200L
         /** A new screen task waits this long for the one it replaces to let go of the screen. */
