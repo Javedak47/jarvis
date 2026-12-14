@@ -272,7 +272,7 @@ class PhoneAgent(
                         "Blocked: tapping \"$label\" needs a fresh yes for this exact action and unchanged screen. " +
                             "Prepare the recipient and content first, then use ask_user immediately before tapping."
                     } else {
-                        val mayCauseSideEffect = settings.confirmSensitive && kind != null || ordinarySend
+                        val mayCauseSideEffect = kind != null || ordinarySend
                         if (mayCauseSideEffect && !markIrreversibleStarted()) {
                             settleMs = 0
                             "Blocked: Jarvis could not safely save the action checkpoint, so no action was attempted."
