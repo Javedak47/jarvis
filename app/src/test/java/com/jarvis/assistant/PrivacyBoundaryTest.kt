@@ -87,7 +87,8 @@ class PrivacyBoundaryTest {
         settings.aiMode = AiMode.OFFLINE
         val router = AiRouter(app, settings, LocalServerManager(app, settings), { memory })
         for (kind in TaskKind.entries) {
-            val planned = router.plan("hello", kind)
+            val task = if (kind == TaskKind.AGENT) "Open YouTube" else "hello"
+            val planned = router.plan(task, kind)
             assertEquals(setOf("https://localhost/v1", "https://192.168.1.6/v1"), planned.map { it.baseUrl }.toSet())
             assertTrue(planned.none { it.baseUrl.contains("model.example") })
         }
