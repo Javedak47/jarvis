@@ -40,7 +40,7 @@ object Kokoro {
         "Yes?", "On it.", "Please unlock your phone and I'll get started.",
         // short replies to the most common instant commands, ready before they are needed
         "Okay.", "Done.", "Going back.", "Home.", "Flashlight on.", "Flashlight off.", "Paused.", "Playing.",
-        "Sorry, I didn't catch that.",
+        "Sorry, I didn't catch that.", "Sorry, could you say that again?",
     ) + com.jarvis.assistant.persona.Persona.ALL_GREETINGS + com.jarvis.assistant.persona.Persona.ACKNOWLEDGEMENTS
 
     fun modelDir(context: Context) = File(context.filesDir, "kokoro")
