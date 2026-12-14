@@ -55,6 +55,7 @@ object SensitiveActions {
     fun kindForQuestion(question: String): ActionKind? {
         if (negativeQuestion.containsMatchIn(question)) return null
         if (gesture.containsMatchIn(question)) return ActionKind.GESTURE
+        if (send.containsMatchIn(question)) return ActionKind.SEND
         return kindForLabel(question)
     }
 
