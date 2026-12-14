@@ -292,8 +292,10 @@ class MemoryStoreTest {
             listOf("beta private lighthouse note"),
             store.searchForConversation("lighthouse", "chat-beta").map { it.text },
         )
-        assertTrue(store.searchForConversation("alpha private note number 0", "chat-alpha").isEmpty())
-        assertTrue(store.searchForConversation("alpha private note number 300", "chat-alpha").isNotEmpty())
+        // Search is relevance-based (OR terms), so verify pruning by exact stored titles.
+        val alphaTitles = store.allForConversation("chat-alpha").map { it.title }
+        assertFalse(alphaTitles.contains("alpha private note number 0"))
+        assertTrue(alphaTitles.contains("alpha private note number ${MemoryStore.MAX_FACTS}"))
     }
 
     @Test
