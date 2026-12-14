@@ -85,10 +85,18 @@ class SensitiveActionsTest {
     @Test fun phoneControlPromptRequiresActionSpecificApprovalAndVisibleSendButton() {
         val prompt = PhoneAgent.staticPrompt(onPhone = false, confirmSensitive = true)
         assertTrue(prompt.contains("ask_user"))
-        assertTrue(prompt.contains("ordinary message/email"))
-        assertTrue(prompt.contains("do NOT ask for a second confirmation"))
-        assertTrue(prompt.contains("tap the app's Send button once"))
+        assertTrue(prompt.contains("ordinary message/email/reply"))
+        assertTrue(prompt.contains("explicit spoken command authorizes"))
+        assertTrue(prompt.contains("tap Send once"))
         assertTrue(prompt.contains("screen-bound"))
+        val recoveryPrompt = PhoneAgent.staticPrompt(
+            onPhone = false,
+            confirmSensitive = true,
+            requireFreshConfirmationForAllSideEffects = true,
+        )
+        assertTrue(recoveryPrompt.contains("previous side effect has an uncertain outcome"))
+        assertTrue(recoveryPrompt.contains("ANY new Send/Reply, Call, Payment"))
+        assertFalse(recoveryPrompt.contains("explicit spoken command authorizes"))
         assertFalse(PhoneAgent.staticPrompt(onPhone = true, confirmSensitive = false).contains("screen-bound"))
     }
 }
