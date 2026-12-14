@@ -158,6 +158,10 @@ class JarvisService : Service() {
     private val privacyPrefs by lazy { getSharedPreferences("jarvis", MODE_PRIVATE) }
     private val modeChanged = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == "ai_mode" && !destroyed) endPrivateWork()
+        if ((key == "mic_sensitivity" || key == "mic_auto_adaptive") && ::voice.isInitialized) {
+            voice.micSensitivity = settings.micSensitivity
+            voice.adaptiveNoise = settings.autoAdaptiveMic
+        }
         // The island switch (Settings or the notification) takes effect at once, also in the middle of a task.
         if (key == "island" && !destroyed) applyIslandSetting()
     }
@@ -203,6 +207,8 @@ class JarvisService : Service() {
         speaker = Speaker(this)
         voice = VoiceInput(this) { onWakeWord() }
         voice.customWakePhrase = settings.customWakePhrase
+        voice.micSensitivity = settings.micSensitivity
+        voice.adaptiveNoise = settings.autoAdaptiveMic
         voice.onMicProblem = { problem, _ -> onMicProblem(problem) }
         // Disk cleanup and runtime setup can touch large model directories / start model work.
         // Keep both off the service's main thread so foreground startup remains responsive.
@@ -1388,7 +1394,7 @@ class JarvisService : Service() {
         /** A search that names no site, this soon after the last exchange, is about the app Jarvis left in front. */
         private const val IN_APP_SEARCH_MS = 3 * 60_000L
         /** How long to wait for a follow-up after a reply. */
-        private const val FOLLOW_UP_MS = 6000L
+        private const val FOLLOW_UP_MS = SpeechRecognitionPolicy.FOLLOW_UP_WINDOW_MS
         /** The same sentence starting again within this time of the first is one request heard twice (a double wake-up or an echo). */
         private const val DUPLICATE_WINDOW_MS = 1200L
         /** A new screen task waits this long for the one it replaces to let go of the screen. */
