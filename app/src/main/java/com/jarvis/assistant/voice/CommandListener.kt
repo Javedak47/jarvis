@@ -65,14 +65,13 @@ class CommandListener(private val context: Context) {
                 // Take the first alternative Jarvis can act on, not just the recognizer's first guess.
                 val alternatives = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
                 val confidence = results?.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES)
-                deliver(
-                    AlternativePicker.pick(alternatives) { text ->
-                        val index = alternatives.indexOf(text)
-                        val score = confidence?.getOrNull(index)
-                        SpeechRecognitionPolicy.acceptsTranscript(text, score) &&
-                            (FastCommandRouter.parse(text) != null || MemoryIntentParser.parse(text) != null || TaskControl.parse(text) != null)
-                    },
-                )
+                val picked = AlternativePicker.pick(alternatives) { text ->
+                    val index = alternatives.indexOf(text)
+                    val score = confidence?.getOrNull(index)
+                    SpeechRecognitionPolicy.acceptsTranscript(text, score) &&
+                        (FastCommandRouter.parse(text) != null || MemoryIntentParser.parse(text) != null || TaskControl.parse(text) != null)
+                }
+                deliver(picked?.let(SpeechRecognitionPolicy::normalizeContextHints))
             }
             override fun onError(error: Int) = deliver(null)
             override fun onReadyForSpeech(params: Bundle?) = Unit
