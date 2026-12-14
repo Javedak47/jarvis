@@ -5,6 +5,10 @@ import android.content.Intent
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.LinearLayout
+import android.widget.Toast
+import android.graphics.Typeface
+import android.view.ViewGroup.LayoutParams
 import android.widget.TextView
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.chip.ChipGroup
@@ -18,6 +22,9 @@ import com.jarvis.assistant.ai.ServerHealth
 import com.jarvis.assistant.contacts.PermissionActivity
 import com.jarvis.assistant.memory.MemoryActivity
 import com.jarvis.assistant.runtime.EmbeddedRuntime
+import com.jarvis.assistant.voice.HindiSpeechModel
+import com.jarvis.assistant.voice.ModelDownloader
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** The "Assistant" card on the Settings page: AI mode, Hinglish replies, safety and memory switches, on-phone model status. */
 object AssistantSection {
@@ -115,6 +122,61 @@ object AssistantSection {
             override fun onViewAttachedToWindow(v: View) { v.post(ticker) }
             override fun onViewDetachedFromWindow(v: View) { v.removeCallbacks(ticker) }
         })
+
+        val hindiCard = com.google.android.material.card.MaterialCardView(context).apply {
+            radius = 16f * context.resources.displayMetrics.density
+            cardElevation = 0f
+            strokeColor = context.getColor(R.color.stroke)
+            strokeWidth = context.resources.displayMetrics.density.toInt().coerceAtLeast(1)
+            layoutParams = ViewGroup.MarginLayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
+                topMargin = (18 * context.resources.displayMetrics.density).toInt()
+            }
+        }
+        val hindiContent = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            val padding = (16 * context.resources.displayMetrics.density).toInt()
+            setPadding(padding, padding, padding, padding)
+        }
+        val hindiTitle = TextView(context).apply {
+            setText(R.string.hindi_offline_model_title)
+            setTextColor(context.getColor(R.color.text))
+            textSize = 16f
+            setTypeface(typeface, Typeface.BOLD)
+        }
+        val hindiStatus = TextView(context).apply {
+            text = if (HindiSpeechModel.isInstalled(context)) context.getString(R.string.hindi_offline_model_installed)
+            else context.getString(R.string.hindi_offline_model_description)
+            setTextColor(context.getColor(R.color.text))
+            textSize = 13f
+            setPadding(0, 8, 0, 12)
+        }
+        val hindiButton = MaterialButton(context).apply { setText(R.string.download_hindi_offline_model) }
+        val downloading = AtomicBoolean(false)
+        hindiButton.setOnClickListener {
+            if (HindiSpeechModel.isInstalled(context)) {
+                Toast.makeText(context, R.string.hindi_offline_model_installed_restart, Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            if (!downloading.compareAndSet(false, true)) return@setOnClickListener
+            hindiButton.isEnabled = false
+            hindiStatus.setText(R.string.hindi_offline_model_downloading)
+            Thread({
+                val result = runCatching { ModelDownloader.downloadHindiSpeech(context) { percent ->
+                    hindiStatus.post { hindiStatus.text = context.getString(R.string.hindi_offline_model_progress, percent) }
+                } }
+                hindiStatus.post {
+                    downloading.set(false)
+                    hindiButton.isEnabled = true
+                    if (result.isSuccess && HindiSpeechModel.isInstalled(context)) {
+                        hindiStatus.setText(R.string.hindi_offline_model_installed_restart)
+                        hindiButton.setText(R.string.hindi_offline_model_downloaded)
+                    } else hindiStatus.text = context.getString(R.string.hindi_offline_model_failed, result.exceptionOrNull()?.message.orEmpty())
+                }
+            }, "jarvis-hindi-model-download").apply { isDaemon = true }.start()
+        }
+        hindiContent.addView(hindiTitle); hindiContent.addView(hindiStatus); hindiContent.addView(hindiButton)
+        hindiCard.addView(hindiContent)
+        parent.addView(hindiCard)
 
         val status = view.findViewById<TextView>(R.id.localStatus)
         return { refreshStatus(context, settings, view, status); showRuntime(runtime, runtimeStatus, runtimeButton) }
