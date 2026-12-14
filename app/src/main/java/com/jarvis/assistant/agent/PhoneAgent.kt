@@ -118,7 +118,7 @@ class PhoneAgent(
                     gate.report(profile, false)
                     // A model/network failure after a send/call/payment is ambiguous: do not hand
                     // the same task to another model, which could repeat the side effect.
-                    if (irreversibleActionStarted) {
+                    if (!TaskRecoveryPolicy.mayTryModelFallback(irreversibleActionStarted)) {
                         return AgentResult(false, "A sensitive action may already have completed. I stopped automatic recovery to prevent a duplicate. Please check the app, then give a new command if anything remains.")
                     }
                     // The first model's problem is the one worth saying, not that a fallback wasn't ready.
