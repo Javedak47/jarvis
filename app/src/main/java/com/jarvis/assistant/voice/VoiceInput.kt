@@ -661,7 +661,7 @@ class VoiceInput private constructor(
         if (offline != null && offlineStream != null) {
             offlineStream.acceptWaveform(samples, SAMPLE_RATE)
             val speechThreshold = maxOf(MIN_SPEECH_LEVEL, noiseFloor * gain * 3f)
-            if (rms(samples) * gain >= speechThreshold) {
+            if (rms(samples) >= speechThreshold) {
                 session.sawSpeech = true
                 session.voicedSamples += samples.size
                 session.lastSpeechAt = session.samples
