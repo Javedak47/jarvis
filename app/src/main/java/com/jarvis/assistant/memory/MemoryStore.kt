@@ -245,8 +245,9 @@ class MemoryStore private constructor(context: Context) :
         conversationId: String?,
     ): String {
         val scope = validConversationId(conversationId) ?: return ""
+        if (!toLocal && !shareWithCloud) return ""
         val style = styleFactsForConversation(scope)
-        val shareable = toLocal || shareWithCloud
+        val shareable = true
         val relevant = if (shareable) searchForConversation(task, scope) else emptyList()
         val tasks = if (shareable) relatedTasksForConversation(task, scope) else emptyList()
         return MemoryPrompt.build(style, relevant, tasks)
