@@ -88,7 +88,7 @@ class PhoneAgent(
         confirmation.invalidate()
         actionLog.clear()
         irreversibleActionStarted = false
-        recoveryConfirmationRequired = host.requiresFreshSideEffectConfirmation
+        recoveryConfirmationRequired = TaskRecoveryPolicy.requiresFreshConfirmation(host.requiresFreshSideEffectConfirmation)
         earlier = if (conversation.isEmpty()) "" else
             "Earlier in this conversation (oldest first):\n" +
                 conversation.joinToString("\n") { (asked, replied) -> "- The person asked: \"$asked\". You replied: \"$replied\"" } +
