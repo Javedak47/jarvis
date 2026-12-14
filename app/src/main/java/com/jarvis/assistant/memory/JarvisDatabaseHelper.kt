@@ -22,6 +22,7 @@ class JarvisDatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABAS
                 category TEXT NOT NULL,
                 key_text TEXT NOT NULL,
                 value_text TEXT NOT NULL,
+                conversation_id TEXT,
                 confidence REAL DEFAULT 1.0,
                 created_at INTEGER NOT NULL,
                 updated_at INTEGER NOT NULL
@@ -61,11 +62,15 @@ class JarvisDatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABAS
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // Safe incremental migrations if needed in future.
+        if (oldVersion < 2) {
+            // Existing learned facts/preferences remain unscoped and are never auto-shared.
+            db.execSQL("ALTER TABLE memories ADD COLUMN conversation_id TEXT")
+            db.execSQL("CREATE INDEX IF NOT EXISTS memories_conversation_updated ON memories(conversation_id, updated_at DESC)")
+        }
     }
 
     companion object {
         const val DATABASE_NAME = "jarvis_learning.db"
-        const val DATABASE_VERSION = 1
+        const val DATABASE_VERSION = 2
     }
 }
