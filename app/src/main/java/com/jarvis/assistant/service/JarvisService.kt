@@ -158,6 +158,10 @@ class JarvisService : Service() {
     private val privacyPrefs by lazy { getSharedPreferences("jarvis", MODE_PRIVATE) }
     private val modeChanged = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == "ai_mode" && !destroyed) endPrivateWork()
+        if ((key == "mic_sensitivity" || key == "mic_auto_adaptive") && ::voice.isInitialized) {
+            voice.micSensitivity = settings.micSensitivity
+            voice.adaptiveNoise = settings.autoAdaptiveMic
+        }
         // The island switch (Settings or the notification) takes effect at once, also in the middle of a task.
         if (key == "island" && !destroyed) applyIslandSetting()
     }
@@ -203,6 +207,8 @@ class JarvisService : Service() {
         speaker = Speaker(this)
         voice = VoiceInput(this) { onWakeWord() }
         voice.customWakePhrase = settings.customWakePhrase
+        voice.micSensitivity = settings.micSensitivity
+        voice.adaptiveNoise = settings.autoAdaptiveMic
         voice.onMicProblem = { problem, _ -> onMicProblem(problem) }
         // Disk cleanup and runtime setup can touch large model directories / start model work.
         // Keep both off the service's main thread so foreground startup remains responsive.
