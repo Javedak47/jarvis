@@ -603,7 +603,7 @@ class FastActionExecutor(
     // ---- Memory ----
 
     /** Carries out a memory request. Only called for sentences the user spoke. */
-    fun handleMemory(intent: MemoryIntent): Result {
+    fun handleMemory(intent: MemoryIntent, conversationId: String? = null): Result {
         val store = memory() ?: return Result(true, false, "My memory isn't available right now.")
         return when (intent) {
             is MemoryIntent.TeachApp -> teach(store, intent)
@@ -616,17 +616,17 @@ class FastActionExecutor(
             }
             is MemoryIntent.Remember -> {
                 if (SensitiveFilter.isSensitive(intent.text)) return Result(true, false, SensitiveFilter.REFUSAL)
-                val id = store.addFact(intent.text, intent.style)
+                val id = conversationId?.let { store.addFactForConversation(intent.text, intent.style, it) } ?: -1L
                 if (id >= 0) Result(true, true, if (intent.style) "Okay, I'll keep that in mind." else "Okay, I'll remember that.")
                 else Result(true, false, "I couldn't save that.")
             }
             is MemoryIntent.Forget -> {
-                val n = store.forget(intent.what)
+                val n = store.forgetForConversation(intent.what, conversationId)
                 if (n > 0) Result(true, true, "Okay, I forgot $n ${if (n == 1) "thing" else "things"}.")
                 else Result(true, true, "I don't have anything saved about that.")
             }
             MemoryIntent.ListAll -> {
-                val items = store.all()
+                val items = store.allForConversation(conversationId)
                 if (items.isEmpty()) Result(true, true, "I haven't saved anything yet.")
                 else Result(true, true, "I remember ${items.size} ${if (items.size == 1) "thing" else "things"}. " +
                     "The latest: ${items.take(3).joinToString("; ") { it.title }}. Open Memories in Jarvis to see or change them.")
