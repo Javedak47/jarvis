@@ -136,21 +136,38 @@ class MemoryStore private constructor(context: Context) :
     // ---- Notes the user asked to keep ----
 
     /** Saves a note. Identical notes are not duplicated. Keeps at most [MAX_FACTS] notes (oldest plain ones go first). */
-    fun addFact(text: String, style: Boolean): Long {
+    /** Legacy/unscoped write retained for migration and explicit global management only. */
+    fun addFact(text: String, style: Boolean): Long = addFactInternal(text, style, null)
+
+    /** Writes a private fact only when a valid conversation owner is supplied. */
+    fun addFactForConversation(text: String, style: Boolean, conversationId: String): Long {
+        val scope = validConversationId(conversationId) ?: return -1
+        return addFactInternal(text, style, scope)
+    }
+
+    private fun addFactInternal(text: String, style: Boolean, conversationId: String?): Long {
         val clean = MemoryPrompt.sanitize(text, 200)
         if (clean.length < 3) return -1
         val db = writableDatabase
-        val existing = db.rawQuery("SELECT id FROM fact WHERE lower(text) = lower(?)", arrayOf(clean)).use {
-            if (it.moveToFirst()) it.getLong(0) else -1L
-        }
+        val scopeClause = if (conversationId == null) "conversation_id IS NULL" else "conversation_id = ?"
+        val args = if (conversationId == null) arrayOf(clean) else arrayOf(clean, conversationId)
+        val existing = db.rawQuery(
+            "SELECT id FROM fact WHERE lower(text) = lower(?) AND $scopeClause", args,
+        ).use { if (it.moveToFirst()) it.getLong(0) else -1L }
         if (existing >= 0) {
-            db.execSQL("UPDATE fact SET updated = ?, style = ? WHERE id = ?", arrayOf(System.currentTimeMillis(), if (style) 1 else 0, existing))
+            val updateArgs = if (conversationId == null) {
+                arrayOf(System.currentTimeMillis(), if (style) 1 else 0, existing)
+            } else {
+                arrayOf(System.currentTimeMillis(), if (style) 1 else 0, existing, conversationId)
+            }
+            db.execSQL("UPDATE fact SET updated = ?, style = ? WHERE id = ? AND $scopeClause", updateArgs)
             return existing
         }
         val v = ContentValues().apply {
             put("text", clean)
             put("style", if (style) 1 else 0)
             put("updated", System.currentTimeMillis())
+            if (conversationId != null) put("conversation_id", conversationId)
         }
         val id = db.insert("fact", null, v)
         if (id >= 0) ftsPut(db, id, clean)
@@ -169,10 +186,25 @@ class MemoryStore private constructor(context: Context) :
 
     /** Notes about how to answer (short answers, language), always sent along with a request. */
     fun styleFacts(limit: Int = 5): List<MemoryFact> =
-        readFacts("SELECT id, text, style FROM fact WHERE style = 1 ORDER BY updated DESC LIMIT ?", arrayOf(limit.toString()))
+        readFacts("SELECT id, text, style FROM fact WHERE style = 1 AND conversation_id IS NULL ORDER BY updated DESC LIMIT ?", arrayOf(limit.toString()))
+
+    fun styleFactsForConversation(conversationId: String, limit: Int = 5): List<MemoryFact> {
+        val scope = validConversationId(conversationId) ?: return emptyList()
+        return readFacts(
+            "SELECT id, text, style FROM fact WHERE style = 1 AND conversation_id = ? ORDER BY updated DESC LIMIT ?",
+            arrayOf(scope, limit.toString()),
+        )
+    }
 
     /** Notes related to [query]: full-text search when available, otherwise a plain word match. */
-    fun search(query: String, limit: Int = 4): List<MemoryFact> {
+    fun search(query: String, limit: Int = 4): List<MemoryFact> = searchInternal(query, null, limit)
+
+    fun searchForConversation(query: String, conversationId: String, limit: Int = 4): List<MemoryFact> {
+        val scope = validConversationId(conversationId) ?: return emptyList()
+        return searchInternal(query, scope, limit)
+    }
+
+    private fun searchInternal(query: String, conversationId: String?, limit: Int): List<MemoryFact> {
         val terms = MemoryPrompt.searchTerms(query)
         if (terms.isEmpty()) return emptyList()
         if (ftsReady) {
@@ -180,16 +212,17 @@ class MemoryStore private constructor(context: Context) :
                 val match = terms.joinToString(" OR ") { "$it*" }
                 return readFacts(
                     "SELECT f.id, f.text, f.style FROM fact f JOIN fact_fts ON f.id = fact_fts.docid " +
-                        "WHERE fact_fts MATCH ? ORDER BY f.updated DESC LIMIT ?",
-                    arrayOf(match, limit.toString()),
+                        "WHERE fact_fts MATCH ? AND f.conversation_id " + (if (conversationId == null) "IS NULL" else "= ?") + " ORDER BY f.updated DESC LIMIT ?",
+                    if (conversationId == null) arrayOf(match, limit.toString()) else arrayOf(match, conversationId, limit.toString()),
                 )
             } catch (_: SQLException) {
                 // fall through to LIKE
             }
         }
         val where = terms.joinToString(" OR ") { "lower(text) LIKE ?" }
-        val args = terms.map { "%$it%" } + limit.toString()
-        return readFacts("SELECT id, text, style FROM fact WHERE $where ORDER BY updated DESC LIMIT ?", args.toTypedArray())
+        val scopeClause = if (conversationId == null) "conversation_id IS NULL" else "conversation_id = ?"
+        val args = terms.map { "%$it%" } + (if (conversationId == null) emptyList() else listOf(conversationId)) + limit.toString()
+        return readFacts("SELECT id, text, style FROM fact WHERE $where AND $scopeClause ORDER BY updated DESC LIMIT ?", args.toTypedArray())
     }
 
     /**
@@ -204,17 +237,42 @@ class MemoryStore private constructor(context: Context) :
         return MemoryPrompt.build(style, relevant, tasks)
     }
 
+    /** Private prompt context: missing or malformed scope always returns no private memory. */
+    fun promptContextForConversation(
+        task: String,
+        toLocal: Boolean,
+        shareWithCloud: Boolean,
+        conversationId: String?,
+    ): String {
+        val scope = validConversationId(conversationId) ?: return ""
+        val style = styleFactsForConversation(scope)
+        val shareable = toLocal || shareWithCloud
+        val relevant = if (shareable) searchForConversation(task, scope) else emptyList()
+        val tasks = if (shareable) relatedTasksForConversation(task, scope) else emptyList()
+        return MemoryPrompt.build(style, relevant, tasks)
+    }
+
     // ---- Tasks that were done ----
 
     /** Remembers that a task was done (a short, cleaned line). Only the most recent [MAX_TASKS] are kept. */
     fun addTask(text: String, ok: Boolean) {
-        if (MemoryPrompt.sanitize(text, 80).length >= 3) insertTask(text, ok, state = null, forContext = true)
+        if (MemoryPrompt.sanitize(text, 80).length >= 3) insertTask(text, ok, state = null, forContext = true, conversationId = null)
+    }
+
+    fun addTaskForConversation(text: String, ok: Boolean, conversationId: String) {
+        val scope = validConversationId(conversationId) ?: return
+        if (MemoryPrompt.sanitize(text, 80).length >= 3) insertTask(text, ok, state = null, forContext = true, conversationId = scope)
     }
 
     fun startTask(text: String, forContext: Boolean): Long? =
-        insertTask(text, ok = false, state = "Running", forContext = forContext)
+        insertTask(text, ok = false, state = "Running", forContext = forContext, conversationId = null)
 
-    private fun insertTask(text: String, ok: Boolean, state: String?, forContext: Boolean): Long? {
+    fun startTaskForConversation(text: String, forContext: Boolean, conversationId: String): Long? {
+        val scope = validConversationId(conversationId) ?: return null
+        return insertTask(text, ok = false, state = "Running", forContext = forContext, conversationId = scope)
+    }
+
+    private fun insertTask(text: String, ok: Boolean, state: String?, forContext: Boolean, conversationId: String?): Long? {
         val clean = MemoryPrompt.sanitize(text, 80)
         if (clean.isEmpty() || SensitiveFilter.isSensitive(text) || SensitiveFilter.isSensitive(clean)) return null
         val values = ContentValues().apply {
@@ -223,6 +281,7 @@ class MemoryStore private constructor(context: Context) :
             put("updated", System.currentTimeMillis())
             put("state", state)
             put("for_context", forContext)
+            if (conversationId != null) put("conversation_id", conversationId)
         }
         return writableDatabase.transaction {
             val id = insertOrThrow("task", null, values)
@@ -267,12 +326,21 @@ class MemoryStore private constructor(context: Context) :
     fun clearHistory() { writableDatabase.delete("task", null, null) }
 
     /** Earlier tasks that share words with [query], newest first. */
-    fun relatedTasks(query: String, limit: Int = 3): List<String> {
+    fun relatedTasks(query: String, limit: Int = 3): List<String> =
+        relatedTasksInternal(query, null, limit)
+
+    fun relatedTasksForConversation(query: String, conversationId: String, limit: Int = 3): List<String> {
+        val scope = validConversationId(conversationId) ?: return emptyList()
+        return relatedTasksInternal(query, scope, limit)
+    }
+
+    private fun relatedTasksInternal(query: String, conversationId: String?, limit: Int): List<String> {
         val terms = MemoryPrompt.searchTerms(query)
         if (terms.isEmpty()) return emptyList()
         val where = terms.joinToString(" OR ") { "lower(text) LIKE ?" }
-        val args = terms.map { "%$it%" } + limit.toString()
-        return readableDatabase.rawQuery("SELECT text, ok FROM task WHERE for_context = 1 AND (state IS NULL OR state IN ('Completed','Failed')) AND ($where) ORDER BY id DESC LIMIT ?", args.toTypedArray()).use {
+        val scopeClause = if (conversationId == null) "conversation_id IS NULL" else "conversation_id = ?"
+        val args = terms.map { "%$it%" } + (if (conversationId == null) emptyList() else listOf(conversationId)) + limit.toString()
+        return readableDatabase.rawQuery("SELECT text, ok FROM task WHERE for_context = 1 AND (state IS NULL OR state IN ('Completed','Failed')) AND ($where) AND $scopeClause ORDER BY id DESC LIMIT ?", args.toTypedArray()).use {
             val l = ArrayList<String>()
             while (it.moveToNext()) l += it.getString(0) + if (it.getInt(1) == 1) "" else " (did not work)"
             l
@@ -407,6 +475,12 @@ class MemoryStore private constructor(context: Context) :
     }
 
     // ---- helpers ----
+
+    private fun validConversationId(value: String?): String? {
+        val scope = value?.trim()?.takeIf { it.isNotEmpty() && it.length <= 128 } ?: return null
+        if (scope.any { it.isISOControl() }) return null
+        return scope
+    }
 
     private fun readFacts(sql: String, args: Array<String>): List<MemoryFact> =
         readableDatabase.rawQuery(sql, args).use { c: Cursor ->
