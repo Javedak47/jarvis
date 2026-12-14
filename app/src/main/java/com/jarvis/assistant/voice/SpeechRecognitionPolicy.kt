@@ -17,7 +17,8 @@ internal object SpeechRecognitionPolicy {
      */
     fun acceptsTranscript(raw: String, confidence: Float? = null): Boolean {
         val text = raw.trim()
-        if (confidence != null && (!confidence.isFinite() || confidence < MIN_CONFIDENCE)) return false
+        if (confidence != null && confidence != UNAVAILABLE_CONFIDENCE &&
+            (!confidence.isFinite() || confidence < MIN_CONFIDENCE)) return false
         if (text.length !in MIN_TRANSCRIPT_LENGTH..MAX_TRANSCRIPT_LENGTH) return false
         val words = text.lowercase().split(Regex("\\s+")).filter { it.isNotBlank() }
         if (words.isEmpty() || words.size > MAX_TRANSCRIPT_WORDS) return false
@@ -30,6 +31,7 @@ internal object SpeechRecognitionPolicy {
     }
 
     private const val MIN_CONFIDENCE = 0.55f
+    private const val UNAVAILABLE_CONFIDENCE = -1f
     private const val MIN_TRANSCRIPT_LENGTH = 3
     private const val MAX_TRANSCRIPT_LENGTH = 180
     private const val MIN_MEANINGFUL_CHARACTERS = 3
