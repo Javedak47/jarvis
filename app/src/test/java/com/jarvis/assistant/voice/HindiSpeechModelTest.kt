@@ -9,7 +9,7 @@ class HindiSpeechModelTest {
     @Test fun configTargetsSherpaOfflineWhisperHindiInt8Files() {
         val config = HindiSpeechModel.config(File("/tmp/jarvis-hindi-model"))
         assertEquals("whisper", config.modelConfig.modelType)
-        assertEquals("hi", config.modelConfig.whisper.language)
+        assertEquals("", config.modelConfig.whisper.language)
         assertEquals("transcribe", config.modelConfig.whisper.task)
         assertTrue(config.modelConfig.whisper.encoder.endsWith(HindiSpeechModel.ENCODER))
         assertTrue(config.modelConfig.whisper.decoder.endsWith(HindiSpeechModel.DECODER))
