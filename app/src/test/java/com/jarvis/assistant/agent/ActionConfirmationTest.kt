@@ -72,6 +72,22 @@ class ActionConfirmationTest {
         assertFalse(gate.consume(SensitiveActions.ActionKind.SEND, "screen-a", "send-button-a"))
     }
 
+    @Test fun ordinarySendRequiresExplicitRecoveryOnlyApproval() {
+        val gate = ActionConfirmation { 1_000L }
+        gate.grant("May I send this message to Alex?", "yes", "screen-a", "send-button-a")
+        assertFalse(gate.hasPending())
+
+        gate.grant(
+            "May I send this message to Alex?",
+            "yes",
+            "screen-a",
+            "send-button-a",
+            allowOrdinarySend = true,
+        )
+        assertTrue(gate.consume(SensitiveActions.ActionKind.SEND, "screen-a", "send-button-a"))
+        assertFalse(gate.consume(SensitiveActions.ActionKind.SEND, "screen-a", "send-button-a"))
+    }
+
     @Test fun genericGestureApprovalIsRejectedUntilItCanBeBoundToExactAction() {
         val gate = ActionConfirmation { 1_000L }
         gate.grant("May I perform a swipe gesture?", "yes", "screen-a", "gesture")
