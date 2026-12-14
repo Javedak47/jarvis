@@ -678,7 +678,7 @@ class VoiceInput private constructor(
             if (!done) return
             val text = runCatching {
                 offline.decode(offlineStream)
-                clean(stripEcho(offline.getResult(offlineStream).text, session.echo), session.wakePhrase)
+                SpeechRecognitionPolicy.normalizeContextHints(clean(stripEcho(offline.getResult(offlineStream).text, session.echo), session.wakePhrase))
             }.onFailure { Log.e(TAG, "Hindi offline decode failed; Android fallback remains available", it) }.getOrNull()
             synchronized(lock) { if (command === session) command = null }
             session.release()
@@ -692,7 +692,7 @@ class VoiceInput private constructor(
         val stream = session.stream ?: return
         stream.acceptWaveform(samples, SAMPLE_RATE)
         while (asr.isReady(stream)) asr.decode(stream)
-        val text = clean(stripEcho(asr.getResult(stream).text, session.echo), session.wakePhrase)
+        val text = SpeechRecognitionPolicy.normalizeContextHints(clean(stripEcho(asr.getResult(stream).text, session.echo), session.wakePhrase))
         val speechThreshold = SpeechRecognitionPolicy.speechThreshold(noiseFloor, gain)
         if (rms(samples) >= speechThreshold) {
             session.sawSpeech = true
