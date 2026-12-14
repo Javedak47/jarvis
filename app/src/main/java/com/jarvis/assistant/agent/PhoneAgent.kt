@@ -57,6 +57,14 @@ class PhoneAgent(
     /** Short log of actions taken, so a fallback model can pick up where the last one stopped. */
     private val actionLog = mutableListOf<String>()
 
+    /** Once a possibly irreversible action starts, model failover must not replay the task. */
+    private var irreversibleActionStarted = false
+
+    private fun markIrreversibleStarted() {
+        irreversibleActionStarted = true
+        host.onIrreversible()
+    }
+
     /** What was asked and answered just before, so follow-ups ("and tell her I'll be late") make sense. */
     private var earlier = ""
     private var activeConversationId: String? = null
@@ -70,6 +78,7 @@ class PhoneAgent(
         // Consent and action history must never leak from a previous task.
         confirmation.invalidate()
         actionLog.clear()
+        irreversibleActionStarted = false
         earlier = if (conversation.isEmpty()) "" else
             "Earlier in this conversation (oldest first):\n" +
                 conversation.joinToString("\n") { (asked, replied) -> "- The person asked: \"$asked\". You replied: \"$replied\"" } +
@@ -107,6 +116,11 @@ class PhoneAgent(
                 }
                 is Outcome.ModelFailed -> {
                     gate.report(profile, false)
+                    // A model/network failure after a send/call/payment is ambiguous: do not hand
+                    // the same task to another model, which could repeat the side effect.
+                    if (irreversibleActionStarted) {
+                        return AgentResult(false, "A sensitive action may already have completed. I stopped automatic recovery to prevent a duplicate. Please check the app, then give a new command if anything remains.")
+                    }
                     // The first model's problem is the one worth saying, not that a fallback wasn't ready.
                     if (lastError.isEmpty() || outcome.limited) lastError = outcome.message
                     if (outcome.limited) limitMessage = outcome.message
@@ -241,11 +255,11 @@ class PhoneAgent(
                         "Blocked: tapping \"$label\" needs a fresh yes for this exact action and unchanged screen. " +
                             "Prepare the recipient and content first, then use ask_user immediately before tapping."
                     } else {
+                        val mayCauseSideEffect = settings.confirmSensitive && kind != null || SensitiveActions.isOrdinarySendLabel(label)
+                        if (mayCauseSideEffect) markIrreversibleStarted()
                         a11y.tap(id, { !host.isCancelled }, confirmed = confirmed,
                             approvedKind = if (confirmed) kind else null,
-                            expectedScreenFingerprint = approvalFingerprint.takeIf { settings.confirmSensitive && confirmed }).also {
-                            if ((settings.confirmSensitive && kind != null || SensitiveActions.isOrdinarySendLabel(label)) && it.startsWith("Tapped [")) host.onIrreversible()
-                        }
+                            expectedScreenFingerprint = approvalFingerprint.takeIf { settings.confirmSensitive && confirmed })
                     }
                 }
                 "long_press" -> {
@@ -274,10 +288,12 @@ class PhoneAgent(
                         settleMs = 0
                         "Blocked: that point needs a fresh yes for the matching action and unchanged screen. " +
                             "Use ask_user immediately before tapping."
-                    } else a11y.tapPoint(x, y, confirmed = confirmed,
-                        approvedKind = if (confirmed) kind else null,
-                        expectedScreenFingerprint = approvalFingerprint.takeIf { settings.confirmSensitive && confirmed }).also {
-                        if ((settings.confirmSensitive && kind != null || SensitiveActions.isOrdinarySendLabel(label)) && it == "Tapped point.") host.onIrreversible()
+                    } else {
+                        val mayCauseSideEffect = settings.confirmSensitive && kind != null || SensitiveActions.isOrdinarySendLabel(label)
+                        if (mayCauseSideEffect) markIrreversibleStarted()
+                        a11y.tapPoint(x, y, confirmed = confirmed,
+                            approvedKind = if (confirmed) kind else null,
+                            expectedScreenFingerprint = approvalFingerprint.takeIf { settings.confirmSensitive && confirmed })
                     }
                 }
                 "swipe" -> {
@@ -294,7 +310,7 @@ class PhoneAgent(
                             confirmed = true,
                             expectedScreenFingerprint = approvalFingerprint.takeIf { settings.confirmSensitive },
                         )) {
-                        if (settings.confirmSensitive) host.onIrreversible()
+                        if (settings.confirmSensitive) markIrreversibleStarted()
                         "Swiped."
                     } else "Swipe failed."
                 }
