@@ -555,7 +555,7 @@ class JarvisService : Service() {
             text.isNullOrBlank() -> {
                 state = State.IDLE
                 update("Didn't catch that")
-                say("Sorry, I didn't catch that.", interruptible = true, public = true) { island { it.hide() }; resumeListening() }
+                say(speaker.clarificationPrompt(), interruptible = true, public = true) { island { it.hide() }; resumeListening() }
             }
             VoiceInput.isStopCommand(text) -> {
                 val said = cancelForeground()
