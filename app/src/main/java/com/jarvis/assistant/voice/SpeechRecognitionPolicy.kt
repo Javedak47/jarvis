@@ -33,11 +33,11 @@ internal object SpeechRecognitionPolicy {
     }
 
     private val explicitLaunch = Regex(
-        """^(?:hey\s+jarvis[, ]*)?(?:please\s+)?(?:open|launch|start|go to|switch to)\s+(?:the\s+)?[\p{L}\p{N}][\p{L}\p{N} ._-]*?(?:\\s+(?:and|then|aur|phir)\\b.*)?$""",
+        """^(?:hey\s+jarvis[, ]*)?(?:please\s+)?(?:open|launch|start|go to|switch to)\s+(?:the\s+)?[\p{L}\p{N}][\p{L}\p{N} ._-]*?(?:\s+(?:and|then|aur|phir)\b.*)?$""",
         RegexOption.IGNORE_CASE,
     )
     private val explicitHindiLaunch = Regex(
-        """^[\p{L}\p{N}][\p{L}\p{N} ._-]*\s+(?:kholo|khol do|khol de|chalao|chala do)$""",
+        """^[\p{L}\p{N}][\p{L}\p{N} ._-]*?\s+(?:kholo|khol do|khol de|chalao|chala do)(?:\s+(?:aur|phir)\b.*)?$""",
         RegexOption.IGNORE_CASE,
     )
 
