@@ -296,4 +296,21 @@ class MemoryStoreTest {
         assertTrue(store.searchForConversation("alpha private note number 300", "chat-alpha").isNotEmpty())
     }
 
+    @Test
+    fun conversationScopedForgetAndListNeverExposeOtherChats() {
+        store.addFactForConversation("alpha private travel plan", false, "chat-alpha")
+        store.addFactForConversation("beta private travel plan", false, "chat-beta")
+        store.addAlias("yt", "com.google.android.youtube", "YouTube")
+
+        val alphaItems = store.allForConversation("chat-alpha")
+        assertTrue(alphaItems.any { it.title == "alpha private travel plan" })
+        assertFalse(alphaItems.any { it.title == "beta private travel plan" })
+        assertTrue(alphaItems.any { it.kind == MemoryStore.Kind.ALIAS })
+
+        assertEquals(1, store.forgetForConversation("alpha private", "chat-alpha"))
+        assertTrue(store.searchForConversation("alpha private", "chat-alpha").isEmpty())
+        assertTrue(store.searchForConversation("beta private", "chat-beta").isNotEmpty())
+        assertEquals(0, store.forgetForConversation("beta private", null))
+    }
+
 }
