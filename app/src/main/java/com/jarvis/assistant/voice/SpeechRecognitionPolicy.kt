@@ -52,6 +52,22 @@ internal object SpeechRecognitionPolicy {
         }
     }
 
+    /**
+     * Small, deterministic India-market vocabulary correction after decoding. This is deliberately
+     * limited to unambiguous token spellings; it is not fuzzy app matching or a replacement for ASR.
+     */
+    fun normalizeContextHints(raw: String): String {
+        val replacements = listOf(
+            Regex("(?i)\\byou\\s+tube\\b") to "YouTube",
+            Regex("(?i)\\bwhat'?s\\s+app\\b") to "WhatsApp",
+            Regex("(?i)\\bwhats\\s+app\\b") to "WhatsApp",
+            Regex("(?i)\\binsta\\s+gram\\b") to "Instagram",
+            Regex("यूट्यूब") to "YouTube",
+            Regex("व्हाट्सएप") to "WhatsApp",
+        )
+        return replacements.fold(raw) { text, (pattern, replacement) -> pattern.replace(text, replacement) }
+    }
+
     fun speechThreshold(noiseFloor: Float, gain: Float): Float =
         maxOf(MIN_SPEECH_LEVEL, noiseFloor.coerceAtLeast(0f) * gain.coerceAtLeast(0f) * NOISE_MULTIPLIER)
 
