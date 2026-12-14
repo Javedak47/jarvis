@@ -545,6 +545,7 @@ class JarvisService : Service() {
         task: String,
         earlier: List<Pair<String, String>>,
         id: Int,
+        conversationId: String?,
         searchContext: String? = null,
     ): AgentResult {
         // Which models, in which order, depends on the mode (auto / online / offline) and on what is reachable right now.
@@ -588,7 +589,7 @@ class JarvisService : Service() {
 
                 // Notes the user asked Jarvis to keep go in the message, not the system prompt, so the system prompt stays cacheable.
                 if (locked || isStale(id)) return AgentResult(false, UNLOCK_PROMPT)
-                val memory = aiRouter.memoryContext(task, profile)
+                val memory = aiRouter.memoryContext(task, profile, conversationId)
                 val userMessage = if (searchContext.isNullOrBlank()) task else SearchAnalysisPrompt.build(task, searchContext)
                 val message = when {
                     memory.isEmpty() -> userMessage
@@ -863,6 +864,8 @@ class JarvisService : Service() {
         }
         val id = idCounter.incrementAndGet()
         board.start(id, task, type)
+        // Pin every request to the conversation active when it was heard, including instant memory actions.
+        if (memoryIntent != null || type != TaskType.INSTANT) chatForTask[id] = chatStore.activeConversationId()
         val keep = !routineRequest && !locked && settings.aiMode != AiMode.OFFLINE && memoryIntent == null && fast !is FastCommand.TypeText && fast !is FastCommand.Dial && fast !is FastCommand.CallContact
         if (keep) history.start(id, task, forContext = type != TaskType.INSTANT)
         if (type != TaskType.INSTANT) {
@@ -897,7 +900,7 @@ class JarvisService : Service() {
                             main.post { deliver(task, id, AgentResult(false, UNLOCK_PROMPT), false, "instant") }
                             return@execute
                         }
-                        fastActions.handleMemory(memoryIntent).also {
+                        fastActions.handleMemory(memoryIntent, chatForTask.remove(id)?.toString()).also {
                             if (memoryIntent is MemoryIntent.TeachPhrase) runCatching { phraseMap = memoryStore.phraseCorrections() }
                         }
                     } else {
@@ -992,8 +995,7 @@ class JarvisService : Service() {
         scheduleAck(id)
         // Pin the request to the chat selected when it started. Switching chats while a slow
         // model request is running must never move that reply into a different conversation.
-        val chatId = chatStore.activeConversationId()
-        chatForTask[id] = chatId
+        val chatId = chatForTask[id] ?: chatStore.activeConversationId().also { chatForTask[id] = it }
         val earlier = if (settings.aiMode == AiMode.OFFLINE || locked) emptyList()
             else chatStore.recentExchanges(chatId, MAX_EXCHANGES)
 
@@ -1019,11 +1021,11 @@ class JarvisService : Service() {
                             if (!waitForUnlock(id)) return@withUi AgentResult(false, UNLOCK_PROMPT)
                             // Tapping through apps doesn't count as using the phone, so without this the screen timed out
                             // and locked part way through a longer task, which stopped it after the first steps.
-                            keepScreenOn { PhoneAgent(settings, hostFor(id), aiRouter).run(task, earlier) }
+                            keepScreenOn { PhoneAgent(settings, hostFor(id), aiRouter).run(task, earlier, chatId.toString()) }
                         }
                     },
                     chat = {
-                        if (waitForUnlock(id)) runChatTask(task, earlier, id, searchContext) else AgentResult(false, UNLOCK_PROMPT)
+                        if (waitForUnlock(id)) runChatTask(task, earlier, id, chatId.toString(), searchContext) else AgentResult(false, UNLOCK_PROMPT)
                     },
                 )
             } catch (e: Throwable) {

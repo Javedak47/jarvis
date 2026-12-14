@@ -59,6 +59,58 @@ class MemoryStoreTest {
     }
 
     @Test
+    fun conversationScopedFactsNeverCrossChatBoundaries() {
+        val first = store.addFactForConversation("My project codename is Falcon", false, "chat-alpha")
+        val second = store.addFactForConversation("My project codename is Falcon", false, "chat-beta")
+        assertTrue(first > 0)
+        assertTrue(second > 0)
+        assertFalse(first == second)
+
+        val alpha = store.promptContextForConversation(
+            "what is my project codename", toLocal = true, shareWithCloud = false, conversationId = "chat-alpha"
+        )
+        val beta = store.promptContextForConversation(
+            "what is my project codename", toLocal = true, shareWithCloud = false, conversationId = "chat-beta"
+        )
+        assertTrue(alpha.contains("Falcon"))
+        assertTrue(beta.contains("Falcon"))
+        assertTrue(store.promptContextForConversation(
+            "what is my project codename", toLocal = true, shareWithCloud = false, conversationId = null
+        ).isEmpty())
+    }
+
+    @Test
+    fun scopedMemoryRequiresExplicitScopeAndHonorsCloudConsent() {
+        assertEquals(-1L, store.addFactForConversation("Remember this private note", false, "  "))
+        store.addFactForConversation("My private city is Indore", true, "chat-private")
+
+        assertTrue(store.promptContextForConversation(
+            "where do I live", toLocal = false, shareWithCloud = false, conversationId = "chat-private"
+        ).isEmpty())
+
+        val local = store.promptContextForConversation(
+            "where do I live", toLocal = true, shareWithCloud = false, conversationId = "chat-private"
+        )
+        assertTrue(local.contains("Indore"))
+        assertTrue(store.promptContextForConversation(
+            "where do I live", toLocal = true, shareWithCloud = false, conversationId = "another-chat"
+        ).isEmpty())
+    }
+
+    @Test
+    fun scopedTaskHistoryIsIsolatedBetweenConversations() {
+        store.addTaskForConversation("opened the private project dashboard", true, "chat-alpha")
+        store.addTaskForConversation("opened the public maps app", true, "chat-beta")
+
+        assertEquals(
+            listOf("opened the private project dashboard"),
+            store.relatedTasksForConversation("project dashboard", "chat-alpha")
+        )
+        assertTrue(store.relatedTasksForConversation("project dashboard", "chat-beta").isEmpty())
+        assertTrue(store.relatedTasksForConversation("project dashboard", "").isEmpty())
+    }
+
+    @Test
     fun editingAndForgetting() {
         val id = store.addFact("my locker code is on the fridge", false)
         store.updateFact(id, "my locker code is in the drawer")
@@ -227,6 +279,40 @@ class MemoryStoreTest {
         val tasks = json.getJSONArray("taskHistory")
         assertEquals(1, tasks.length())
         assertEquals("Opened Maps.", tasks.getJSONObject(0).getJSONArray("steps").getString(1))
+    }
+
+    @Test
+    fun pruningOneConversationNeverDeletesAnotherConversationsFacts() {
+        store.addFactForConversation("beta private lighthouse note", false, "chat-beta")
+        repeat(MemoryStore.MAX_FACTS + 1) { index ->
+            assertTrue(store.addFactForConversation("alpha private note number $index", false, "chat-alpha") > 0)
+        }
+
+        assertEquals(
+            listOf("beta private lighthouse note"),
+            store.searchForConversation("lighthouse", "chat-beta").map { it.text },
+        )
+        // Search is relevance-based (OR terms), so verify pruning by exact stored titles.
+        val alphaTitles = store.allForConversation("chat-alpha").map { it.title }
+        assertFalse(alphaTitles.contains("alpha private note number 0"))
+        assertTrue(alphaTitles.contains("alpha private note number ${MemoryStore.MAX_FACTS}"))
+    }
+
+    @Test
+    fun conversationScopedForgetAndListNeverExposeOtherChats() {
+        store.addFactForConversation("alpha private travel plan", false, "chat-alpha")
+        store.addFactForConversation("beta private travel plan", false, "chat-beta")
+        store.addAlias("yt", "com.google.android.youtube", "YouTube")
+
+        val alphaItems = store.allForConversation("chat-alpha")
+        assertTrue(alphaItems.any { it.title == "alpha private travel plan" })
+        assertFalse(alphaItems.any { it.title == "beta private travel plan" })
+        assertTrue(alphaItems.any { it.kind == MemoryStore.Kind.ALIAS })
+
+        assertEquals(1, store.forgetForConversation("alpha private", "chat-alpha"))
+        assertTrue(store.searchForConversation("alpha private", "chat-alpha").isEmpty())
+        assertTrue(store.searchForConversation("beta private", "chat-beta").isNotEmpty())
+        assertEquals(0, store.forgetForConversation("beta private", null))
     }
 
 }

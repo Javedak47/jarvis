@@ -30,6 +30,25 @@ class MemoryManagerTest {
         assertNotEquals(JarvisDatabaseHelper.DATABASE_NAME, MemoryStore.DATABASE_NAME)
     }
 
+
+    @Test
+    fun bothPrivateMemoryDatabasesHaveConversationOwnershipColumns() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val learningDb = JarvisDatabaseHelper(context).writableDatabase
+        val learningColumns = learningDb.rawQuery("PRAGMA table_info(memories)", null).use { cursor ->
+            buildSet { while (cursor.moveToNext()) add(cursor.getString(1)) }
+        }
+        assertTrue(learningColumns.contains("conversation_id"))
+
+        val memoryDb = MemoryStore.get(context).writableDatabase
+        fun columns(table: String): Set<String> =
+            memoryDb.rawQuery("PRAGMA table_info($table)", null).use { cursor ->
+                buildSet { while (cursor.moveToNext()) add(cursor.getString(1)) }
+            }
+        assertTrue(columns("fact").contains("conversation_id"))
+        assertTrue(columns("task").contains("conversation_id"))
+    }
+
     @Test
     fun savesAndResolvesAliases() {
         memory.saveAlias("yt", "YouTube")
