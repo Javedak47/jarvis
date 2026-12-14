@@ -59,7 +59,7 @@ internal object SpeechRecognitionPolicy {
 
     private const val MIN_SPEECH_LEVEL = 0.02f
     private const val NOISE_MULTIPLIER = 3f
-    private const val MIN_VOICED_SAMPLES = 16_000L
+    private const val MIN_VOICED_SAMPLES = 3_200L
     private const val MIN_CONFIDENCE = 0.55f
     private const val UNAVAILABLE_CONFIDENCE = -1f
     private const val MIN_TRANSCRIPT_LENGTH = 3
