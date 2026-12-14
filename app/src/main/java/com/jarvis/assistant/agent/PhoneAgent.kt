@@ -160,7 +160,7 @@ class PhoneAgent(
         val name = profile.name
         compact = Endpoints.isLoopback(config.baseUrl)
         val sessionStartedAt = android.os.SystemClock.elapsedRealtime()
-        val session = Llm.newSession(config, staticPrompt(compact, settings.confirmSensitive || recoveryConfirmationRequired), toolSpecs(compact, canScreenshot))
+        val session = Llm.newSession(config, staticPrompt(compact, settings.confirmSensitive || recoveryConfirmationRequired, recoveryConfirmationRequired), toolSpecs(compact, canScreenshot))
         session.onStatus { host.status(it) }
         Log.i(TAG, "session_create=${android.os.SystemClock.elapsedRealtime() - sessionStartedAt}ms")
         host.attachSession(session)
@@ -460,10 +460,18 @@ class PhoneAgent(
          * The fixed system prompt. It never contains the date, notes or memories, so it is identical on every request
          * and the local server can keep it in its prompt cache. [onPhone] selects a shorter version for small models.
          */
-        fun staticPrompt(onPhone: Boolean, confirmSensitive: Boolean = true): String {
-            val confirm = if (confirmSensitive) {
-                "- Ask with ask_user before calls, payments, purchases, transfers, deleting data, sharing/publishing externally, sending passwords/OTPs/bank or card details/private data, or security/account changes. Confirm the exact action and target; approval is one-time and screen-bound.\n" +
-                "- An explicit spoken command to send an ordinary message/email or reply is sufficient authorization: do NOT ask for a second confirmation just because a Send/Reply button is present. First verify the intended recipient and exact content on screen. If the recipient or content is ambiguous, ask a clarifying question.\n"
+        fun staticPrompt(
+            onPhone: Boolean,
+            confirmSensitive: Boolean = true,
+            requireFreshConfirmationForAllSideEffects: Boolean = false,
+        ): String {
+            val sendRule = if (requireFreshConfirmationForAllSideEffects) {
+                "- A previous side effect has an uncertain outcome. Before ANY new Send/Reply, Call, Payment, Delete, Share or other external side effect, use ask_user to obtain a new explicit yes for the exact action and target. Never reuse earlier consent.\\n"
+            } else {
+                "- An explicit spoken command to send an ordinary message/email or reply is sufficient authorization: do NOT ask for a second confirmation just because a Send/Reply button is present. First verify the intended recipient and exact content on screen. If the recipient or content is ambiguous, ask a clarifying question.\\n"
+            }
+            val confirm = if (confirmSensitive || requireFreshConfirmationForAllSideEffects) {
+                "- Ask with ask_user before calls, payments, purchases, transfers, deleting data, sharing/publishing externally, sending passwords/OTPs/bank or card details/private data, or security/account changes. Confirm the exact action and target; approval is one-time and screen-bound.\\n" + sendRule
             } else ""
             if (onPhone) {
                 return """
