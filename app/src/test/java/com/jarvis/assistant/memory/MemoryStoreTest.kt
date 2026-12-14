@@ -281,4 +281,19 @@ class MemoryStoreTest {
         assertEquals("Opened Maps.", tasks.getJSONObject(0).getJSONArray("steps").getString(1))
     }
 
+    @Test
+    fun pruningOneConversationNeverDeletesAnotherConversationsFacts() {
+        store.addFactForConversation("beta private lighthouse note", false, "chat-beta")
+        repeat(MemoryStore.MAX_FACTS + 1) { index ->
+            assertTrue(store.addFactForConversation("alpha private note number $index", false, "chat-alpha") > 0)
+        }
+
+        assertEquals(
+            listOf("beta private lighthouse note"),
+            store.searchForConversation("lighthouse", "chat-beta").map { it.text },
+        )
+        assertTrue(store.searchForConversation("alpha private note number 0", "chat-alpha").isEmpty())
+        assertTrue(store.searchForConversation("alpha private note number 300", "chat-alpha").isNotEmpty())
+    }
+
 }
