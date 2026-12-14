@@ -213,6 +213,9 @@ class PhoneAgent(
                 }
                 if (host.isCancelled) return Outcome.Done(AgentResult(false, "Okay, I stopped."))
                 if (!hasCurrentAccessibilitySession(a11y)) return disconnectedAccessibilityResult()
+                if (irreversibleActionStarted && !TaskRecoveryPolicy.mayContinueAfterSideEffect(call.name)) {
+                    return Outcome.Done(AgentResult(false, "A sensitive action may already have completed. I stopped further input to prevent a duplicate. Please check the app before giving a new command."))
+                }
                 val output = execute(a11y, call)
                 if (!hasCurrentAccessibilitySession(a11y)) return disconnectedAccessibilityResult()
                 if (output.text == SensitiveActions.MANUAL) return Outcome.Done(AgentResult(false, SensitiveActions.MANUAL))
