@@ -59,12 +59,14 @@ class PhoneAgent(
 
     /** What was asked and answered just before, so follow-ups ("and tell her I'll be late") make sense. */
     private var earlier = ""
+    private var activeConversationId: String? = null
 
     /**
      * Carries out [task]. [conversation] holds the previous requests and replies in this conversation
      * (oldest first), used only to understand references like "her" or "that one".
      */
-    fun run(task: String, conversation: List<Pair<String, String>> = emptyList()): AgentResult {
+    fun run(task: String, conversation: List<Pair<String, String>> = emptyList(), conversationId: String? = null): AgentResult {
+        activeConversationId = conversationId
         // Consent and action history must never leak from a previous task.
         confirmation.invalidate()
         actionLog.clear()
@@ -367,7 +369,7 @@ class PhoneAgent(
     private fun contextNotes(task: String, profile: ModelProfile): String {
         val now = SimpleDateFormat("EEEE d MMMM yyyy, HH:mm", Locale.getDefault()).format(Date())
         val notes = if (profile.runtimeClient != null || settings.shareMemoryWithCloud) settings.personalNotes.trim() else ""
-        val memory = gate.memoryContext(task, profile)
+        val memory = gate.memoryContext(task, profile, activeConversationId)
         return buildString {
             append("Current date/time: $now.\n")
             append(ReplyLanguage.instruction(settings.speechLanguage)).append(" This applies to finish summaries and ask_user questions.\n")
