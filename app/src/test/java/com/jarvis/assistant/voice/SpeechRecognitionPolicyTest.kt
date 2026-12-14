@@ -10,6 +10,7 @@ class SpeechRecognitionPolicyTest {
     fun rejectsLowConfidenceTranscript() {
         assertEquals(false, SpeechRecognitionPolicy.acceptsTranscript("open YouTube", 0.54f))
         assertEquals(true, SpeechRecognitionPolicy.acceptsTranscript("open YouTube", 0.56f))
+        assertEquals(true, SpeechRecognitionPolicy.acceptsTranscript("open YouTube", -1f))
     }
 
     @Test
