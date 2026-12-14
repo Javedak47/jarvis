@@ -32,6 +32,7 @@ class SpeechRecognitionPolicyTest {
         assertEquals(SpeechIntent.CONVERSATION, SpeechRecognitionPolicy.classifyIntent("I like watching YouTube"))
         assertEquals(SpeechIntent.CONVERSATION, SpeechRecognitionPolicy.classifyIntent("YouTube please"))
         assertEquals(SpeechIntent.PHONE_ACTION, SpeechRecognitionPolicy.classifyIntent("Send message to Rahul"))
+        assertEquals(SpeechIntent.AGENT_TASK, SpeechRecognitionPolicy.classifyIntent("Open YouTube and search for cats"))
         assertEquals(SpeechIntent.AMBIGUOUS, SpeechRecognitionPolicy.classifyIntent("open YouTube", 0.2f))
     }
 
