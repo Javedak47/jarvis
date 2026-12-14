@@ -11,6 +11,30 @@ import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class AnthropicTransportTest {
+
+    @Test fun messagesClassifyHttp401AsInvalidCredentials() {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setResponseCode(401).setBody(
+                """{"error":{"type":"authentication_error","message":"invalid x-api-key"}}"""
+            ))
+            val client = OkHttpClient.Builder().addInterceptor { chain ->
+                val request = chain.request()
+                chain.proceed(request.newBuilder().url(server.url(request.url.encodedPath)).build())
+            }.build()
+            val config = ModelProfile(
+                name = "Claude", providerId = "anthropic", baseUrl = AnthropicTransport.ORIGIN,
+                apiKey = "invalid-test-key", model = "claude-test",
+            ).toConfig()
+            val session = AnthropicSession(config, "Test", emptyList(), AnthropicTransport(config.apiKey, client))
+            try {
+                session.send("hello", emptyList())
+                fail("Expected HTTP 401 to become ProviderAuthenticationException")
+            } catch (error: ProviderAuthenticationException) {
+                assertTrue(error.message.orEmpty().contains("HTTP 401"))
+            }
+        }
+    }
+
     @Test fun messagesUseOnlyTheFixedOriginAndCarryTheSdkBody() {
         MockWebServer().use { server ->
             server.enqueue(MockResponse().setHeader("Content-Type", "application/json").setBody(
