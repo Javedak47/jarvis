@@ -693,7 +693,7 @@ class VoiceInput private constructor(
         stream.acceptWaveform(samples, SAMPLE_RATE)
         while (asr.isReady(stream)) asr.decode(stream)
         val text = clean(stripEcho(asr.getResult(stream).text, session.echo), session.wakePhrase)
-        val speechThreshold = maxOf(MIN_SPEECH_LEVEL, noiseFloor * gain * 3f)
+        val speechThreshold = SpeechRecognitionPolicy.speechThreshold(noiseFloor, gain)
         if (rms(samples) >= speechThreshold) {
             session.sawSpeech = true
             session.voicedSamples += samples.size
@@ -711,7 +711,7 @@ class VoiceInput private constructor(
         synchronized(lock) { if (command === session) command = null }
         session.release()
         val accepted = text.takeIf {
-            session.sawSpeech && session.voicedSamples >= MIN_VOICED_SAMPLES && SpeechRecognitionPolicy.acceptsTranscript(it)
+            session.sawSpeech && SpeechRecognitionPolicy.hasEnoughVoicedAudio(session.voicedSamples) && SpeechRecognitionPolicy.acceptsTranscript(it)
         }
         main.post { session.onResult(accepted) }
     }
@@ -788,9 +788,7 @@ class VoiceInput private constructor(
             return t in setOf("stop", "stop it", "stop that", "stop talking", "cancel", "cancel that", "never mind", "nevermind",
                 "shut up", "be quiet", "quiet", "enough", "that's enough", "thats enough", "okay stop", "ok stop", "wait", "hold on", "no stop")
         }
-        private const val MIN_SPEECH_LEVEL = 0.02f
         /** At least 100 ms of voiced audio is required before decoded text may trigger an action. */
-        private const val MIN_VOICED_SAMPLES = SAMPLE_RATE / 5L
 
         private fun rms(x: FloatArray) = MicGain.rms(x)
         /** The longest command: long enough for several steps said in one go. */
