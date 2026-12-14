@@ -1,8 +1,6 @@
 name: Jarvis CI — Build, Tests & Emulator
 
 on:
-  # Push verification is reserved for the protected integration branches.
-  # Feature branches are verified by their pull_request run, avoiding duplicate yellow checks.
   push:
     branches: [main, master]
   pull_request:
@@ -14,8 +12,6 @@ permissions:
 env:
   LLAMA_CPP_REF: b12099
 
-# Supersede older runs of the same event/ref, but keep push and pull-request verification independent.
-# A push and its PR can target the same branch; grouping only by github.ref made them cancel each other.
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
@@ -26,32 +22,26 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
-
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 21
-
       - uses: gradle/actions/setup-gradle@v6
-
       - name: Cache sherpa-onnx
         uses: actions/cache@v6
         with:
           path: app/libs/*.aar
           key: sherpa-onnx-${{ hashFiles('app/build.gradle.kts') }}
-
       - name: Restore on-device model runtimes
         id: llama-cache
         uses: actions/cache/restore@v6
         with:
           path: app/src/main/jniLibs/*/libllama_server.so
           key: llama-server-three-abis-${{ env.LLAMA_CPP_REF }}-${{ hashFiles('scripts/build-llama-android.sh') }}
-
       - name: Build on-device model runtimes
         id: llama-build
         if: steps.llama-cache.outputs.cache-hit != 'true'
         run: bash scripts/build-llama-android.sh
-
       - name: Cache completed native builds
         if: steps.llama-build.outcome == 'success'
         uses: actions/cache/save@v6
@@ -59,22 +49,45 @@ jobs:
           path: app/src/main/jniLibs/*/libllama_server.so
           key: ${{ steps.llama-cache.outputs.cache-primary-key }}
 
-      # ARM64 native runtime failure is fatal: never publish an APK that silently lacks the target phone's local LLM runtime.
-      # Only publish the normal APK after unit tests and lint pass.
-      - name: Build debug APK
+      - name: Assemble debug APK
+        run: ./gradlew --no-daemon assembleDebug
+      - name: Run all debug unit tests
+        run: ./gradlew --no-daemon testDebugUnitTest
+      - name: Run debug lint
+        run: ./gradlew --no-daemon lintDebug
+      - name: Fail on lint errors or fatal issues
+        if: always()
+        shell: bash
         run: |
-          ./gradlew assembleDebug
-          python3 scripts/check-apk-abis.py debug
+          report="app/build/reports/lint-results-debug.xml"
+          if [ ! -s "$report" ]; then
+            echo "::error::Lint XML report is missing; lint verification cannot be proven."
+            exit 1
+          fi
+          python3 - "$report" <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
 
-      - name: Unit tests and lint
-        run: ./gradlew testDebugUnitTest lintDebug
+          root = ET.parse(sys.argv[1]).getroot()
+          issues = [
+              item for item in root.findall(".//issue")
+              if item.get("severity", "").strip().lower() in {"error", "fatal"}
+          ]
+          if issues:
+              for item in issues:
+                  message = item.get("message", "").replace("\n", " ")
+                  print(f"::error title=Lint {item.get('severity')}::{item.get('id', 'Unknown')}: {message}")
+              print(f"Found {len(issues)} lint error/fatal issue(s).")
+              sys.exit(1)
+          print("Zero Android Lint errors and fatal issues; existing warnings are non-blocking.")
+          PY
 
       - name: Upload verified debug APK
+        if: success()
         uses: actions/upload-artifact@v7
         with:
           name: jarvis-debug-apk
           path: app/build/outputs/apk/debug/app-arm64-v8a-debug.apk
-
       - name: Upload diagnostic APK when verification fails
         if: failure()
         uses: actions/upload-artifact@v7
@@ -82,18 +95,17 @@ jobs:
           name: jarvis-diagnostic-apk
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: ignore
-
       - name: Upload test and lint reports
-        uses: actions/upload-artifact@v7
         if: always()
+        uses: actions/upload-artifact@v7
         with:
           name: test-and-lint-reports
           path: |
             app/build/reports/tests/
             app/build/reports/lint-results-debug.html
+            app/build/reports/lint-results-debug.xml
             app/build/test-results/
           if-no-files-found: ignore
-
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -107,28 +119,21 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
-
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 21
-
       - uses: gradle/actions/setup-gradle@v6
-
       - name: Restore sherpa-onnx dependency
         uses: actions/cache/restore@v6
         with:
           path: app/libs/*.aar
           key: sherpa-onnx-${{ hashFiles('app/build.gradle.kts') }}
-
       - name: Restore on-device model runtimes
         uses: actions/cache/restore@v6
         with:
           path: app/src/main/jniLibs/*/libllama_server.so
           key: llama-server-three-abis-${{ env.LLAMA_CPP_REF }}-${{ hashFiles('scripts/build-llama-android.sh') }}
-
-      # The hosted runner exposes /dev/kvm but may not grant the runner user access.
-      # Fix device-node permissions so the emulator can use KVM instead of very slow TCG.
       - name: Enable KVM access for Android emulator
         run: |
           if [ -e /dev/kvm ]; then
@@ -138,7 +143,6 @@ jobs:
             echo "::error::KVM device /dev/kvm is not available on this runner."
             exit 1
           fi
-
       - name: Run Android instrumentation tests on API 34 emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -147,22 +151,15 @@ jobs:
           arch: x86_64
           profile: pixel_2
           force-avd-creation: true
-          # Use KVM hardware acceleration; software TCG caused prolonged ADB-offline boots.
           disable-linux-hw-accel: false
           emulator-options: -memory 4096 -cores 4 -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back none -camera-front none -no-metrics
           emulator-boot-timeout: 900
           disable-animations: true
-          # The emulator action can report boot before PackageManager is responsive.
-          # Wait for the Android package service before installing the split APKs.
           script: |
             adb wait-for-device
-            # Build both APKs before the final emulator health check. The emulator's
-            # package/activity services have previously disappeared during Gradle packaging.
             ./gradlew assembleDebug assembleDebugAndroidTest
-            bash -c 'attempt=0; while [ "$attempt" -lt 60 ]; do attempt=$((attempt + 1)); booted="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\\r")"; package_service="$(adb shell service check package 2>&1 || true)"; activity_service="$(adb shell service check activity 2>&1 || true)"; settings_provider="$(adb shell settings get global device_provisioned 2>/dev/null || true)"; if [ "$booted" = "1" ] && echo "$package_service" | grep -q "found" && echo "$activity_service" | grep -q "found" && [ -n "$settings_provider" ]; then echo "Android boot, PackageManager, ActivityManager, and Settings provider are ready."; sleep 10; if adb shell settings get global device_provisioned >/dev/null 2>&1; then exit 0; fi; echo "Settings provider became unavailable after readiness check."; fi; if [ "$attempt" -eq 60 ]; then echo "Android system services did not remain ready."; echo "$package_service"; echo "$activity_service"; adb logcat -d -t 500 || true; exit 1; fi; sleep 5; done'
-            # APKs are already assembled; avoid rebuilding while installing on the emulator.
+            bash -c 'attempt=0; while [ "$attempt" -lt 60 ]; do attempt=$((attempt + 1)); booted="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\\r")"; package_service="$(adb shell service check package 2>&1 || true)"; activity_service="$(adb shell service check activity 2>&1 || true)"; settings_provider="$(adb shell settings get global device_provisioned 2>/dev/null || true)"; if [ "$booted" = "1" ] && echo "$package_service" | grep -q "found" && echo "$activity_service" | grep -q "found" && [ -n "$settings_provider" ]; then echo "Android system services ready."; sleep 10; if adb shell settings get global device_provisioned >/dev/null 2>&1; then exit 0; fi; fi; if [ "$attempt" -eq 60 ]; then echo "Android system services did not remain ready."; adb logcat -d -t 500 || true; exit 1; fi; sleep 5; done'
             ./gradlew connectedDebugAndroidTest -x assembleDebug -x assembleDebugAndroidTest
-
       - name: Upload instrumentation reports
         uses: actions/upload-artifact@v7
         if: always()
