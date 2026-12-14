@@ -34,6 +34,7 @@ class MemoryStore private constructor(context: Context) :
         )
         createTaskTable(db)
         addReplaySchema(db)
+        addConversationScopeSchema(db)
         try {
             db.execSQL("CREATE VIRTUAL TABLE fact_fts USING fts4(text)")
         } catch (_: SQLException) {
@@ -44,6 +45,18 @@ class MemoryStore private constructor(context: Context) :
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 2) createTaskTable(db)
         if (oldVersion < 3) addReplaySchema(db)
+        if (oldVersion < 4) addConversationScopeSchema(db)
+    }
+
+    /**
+     * Nullable scope deliberately quarantines legacy rows: old private notes and task
+     * history remain visible/exportable but cannot be attributed to any conversation.
+     */
+    private fun addConversationScopeSchema(db: SQLiteDatabase) {
+        db.execSQL("ALTER TABLE fact ADD COLUMN conversation_id TEXT")
+        db.execSQL("ALTER TABLE task ADD COLUMN conversation_id TEXT")
+        db.execSQL("CREATE INDEX IF NOT EXISTS fact_conversation_updated ON fact(conversation_id, updated DESC)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS task_conversation_updated ON task(conversation_id, updated DESC)")
     }
 
     private fun createTaskTable(db: SQLiteDatabase) {
@@ -430,7 +443,7 @@ class MemoryStore private constructor(context: Context) :
 
     companion object {
         const val DATABASE_NAME = "jarvis_memory.db"
-        private const val DB_VERSION = 3
+        private const val DB_VERSION = 4
         const val MAX_FACTS = 300
         const val MAX_TASKS = 100
 
