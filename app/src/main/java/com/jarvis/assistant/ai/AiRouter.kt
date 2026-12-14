@@ -81,7 +81,16 @@ class AiRouter(
      * Keep command aliases/corrections available through their dedicated routing APIs;
      * this guard only disables private memory injection into model prompts.
      */
-    override fun memoryContext(task: String, profile: ModelProfile): String = ""
+    override fun memoryContext(task: String, profile: ModelProfile, conversationId: String?): String = try {
+        memory()?.promptContextForConversation(
+            task = task,
+            toLocal = profile.runtimeClient != null,
+            shareWithCloud = settings.shareMemoryWithCloud,
+            conversationId = conversationId,
+        ).orEmpty()
+    } catch (_: RuntimeException) {
+        ""
+    }
 
     private fun builtinReady(hasAlternative: Boolean, status: (String) -> Unit): Boolean {
         val rt = runtime ?: return false
