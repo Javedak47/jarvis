@@ -22,6 +22,7 @@ class MemoryStoreTest {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         store = MemoryStore.get(ctx)
         store.clearAll()
+        store.resolveSideEffectIntent()
     }
 
     @Test
@@ -395,6 +396,40 @@ class MemoryStoreTest {
         assertTrue(store.searchForConversation("alpha private", "chat-alpha").isEmpty())
         assertTrue(store.searchForConversation("beta private", "chat-beta").isNotEmpty())
         assertEquals(0, store.forgetForConversation("beta private", null))
+    }
+
+    @Test
+    fun durableSideEffectGuardSurvivesReopenAndContainsNoTaskPayload() {
+        val settings = com.jarvis.assistant.Settings(ApplicationProvider.getApplicationContext())
+        settings.rememberTasks = false
+        assertFalse(store.hasPendingSideEffectIntent())
+        assertTrue(store.beginSideEffectIntent())
+
+        store.close()
+        assertTrue(store.hasPendingSideEffectIntent())
+        store.clearAll()
+        assertTrue("Clearing user memory must not erase an unresolved safety guard", store.hasPendingSideEffectIntent())
+
+        val columns = mutableListOf<String>()
+        store.readableDatabase.rawQuery("PRAGMA table_info(task_recovery_guard)", null).use { cursor ->
+            while (cursor.moveToNext()) columns += cursor.getString(1)
+        }
+        assertEquals(listOf("id", "pending", "updated"), columns)
+        assertTrue(store.resolveSideEffectIntent())
+        assertFalse(store.hasPendingSideEffectIntent())
+        settings.rememberTasks = true
+    }
+
+    @Test
+    fun upgradesV4DatabaseWithMinimalRecoveryGuardTable() {
+        android.database.sqlite.SQLiteDatabase.create(null).use { db ->
+            store.onUpgrade(db, 4, 5)
+            val columns = mutableListOf<String>()
+            db.rawQuery("PRAGMA table_info(task_recovery_guard)", null).use { cursor ->
+                while (cursor.moveToNext()) columns += cursor.getString(1)
+            }
+            assertEquals(listOf("id", "pending", "updated"), columns)
+        }
     }
 
 }
