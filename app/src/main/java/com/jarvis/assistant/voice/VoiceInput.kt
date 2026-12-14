@@ -396,6 +396,7 @@ class VoiceInput private constructor(
         var lastChangeAt = 0L
         var lastSpeechAt = 0L
         var sawSpeech = false
+        var voicedSamples = 0L
     }
 
     private enum class MicExit { STOPPED, NO_PERMISSION, FAILED, BLOCKED, RESTART }
@@ -659,7 +660,12 @@ class VoiceInput private constructor(
         val offlineStream = session.offlineStream
         if (offline != null && offlineStream != null) {
             offlineStream.acceptWaveform(samples, SAMPLE_RATE)
-            if (rms(samples) >= MIN_SPEECH_LEVEL) { session.sawSpeech = true; session.lastSpeechAt = session.samples }
+            val speechThreshold = maxOf(MIN_SPEECH_LEVEL, noiseFloor * gain * 3f)
+            if (rms(samples) * gain >= speechThreshold) {
+                session.sawSpeech = true
+                session.voicedSamples += samples.size
+                session.lastSpeechAt = session.samples
+            }
             val quiet = ms(session.samples - session.lastSpeechAt)
             val done = !session.sawSpeech && ms(session.samples) >= session.silenceTimeoutMs ||
                 session.sawSpeech && (ms(session.samples) >= MAX_COMMAND_MS || quiet >= END_OF_SPEECH_MS)
@@ -670,7 +676,10 @@ class VoiceInput private constructor(
             }.onFailure { Log.e(TAG, "Hindi offline decode failed; Android fallback remains available", it) }.getOrNull()
             synchronized(lock) { if (command === session) command = null }
             session.release()
-            main.post { session.onResult(text?.takeIf { it.isNotBlank() }) }
+            val accepted = text?.takeIf {
+                session.voicedSamples >= MIN_VOICED_SAMPLES && SpeechRecognitionPolicy.acceptsTranscript(it)
+            }
+            main.post { session.onResult(accepted) }
             return
         }
         val asr = recognizer ?: return
@@ -678,6 +687,11 @@ class VoiceInput private constructor(
         stream.acceptWaveform(samples, SAMPLE_RATE)
         while (asr.isReady(stream)) asr.decode(stream)
         val text = clean(stripEcho(asr.getResult(stream).text, session.echo), session.wakePhrase)
+        val speechThreshold = maxOf(MIN_SPEECH_LEVEL, noiseFloor * gain * 3f)
+        if (rms(samples) * gain >= speechThreshold) {
+            session.sawSpeech = true
+            session.voicedSamples += samples.size
+        }
         if (text != session.text) { synchronized(lock) { session.text = text }; session.lastChangeAt = session.samples }
         val quiet = ms(session.samples - session.lastChangeAt)
         val done = when {
@@ -690,7 +704,10 @@ class VoiceInput private constructor(
         if (!done) return
         synchronized(lock) { if (command === session) command = null }
         session.release()
-        main.post { session.onResult(text.ifEmpty { null }) }
+        val accepted = text.takeIf {
+            session.sawSpeech && session.voicedSamples >= MIN_VOICED_SAMPLES && SpeechRecognitionPolicy.acceptsTranscript(it)
+        }
+        main.post { session.onResult(accepted) }
     }
 
     companion object {
@@ -766,6 +783,8 @@ class VoiceInput private constructor(
                 "shut up", "be quiet", "quiet", "enough", "that's enough", "thats enough", "okay stop", "ok stop", "wait", "hold on", "no stop")
         }
         private const val MIN_SPEECH_LEVEL = 0.02f
+        /** At least 100 ms of voiced audio is required before decoded text may trigger an action. */
+        private const val MIN_VOICED_SAMPLES = SAMPLE_RATE / 10L
 
         private fun rms(x: FloatArray) = MicGain.rms(x)
         /** The longest command: long enough for several steps said in one go. */
