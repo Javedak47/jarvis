@@ -214,8 +214,12 @@ class OpenAiCompatibleSession(
         val gemini = GeminiModels.isGemini(config)
         if (gemini && GeminiModels.isAuto(model)) model = GeminiModels.resolve(http, config)
         // A model that hit its limit earlier (today's allowance, or this minute's) is skipped, not asked again.
-        else if (gemini && GeminiModels.isLimited(config, model)) runCatching { GeminiModels.alternative(http, config, model) }.getOrNull()?.let { model = it }
-        var retried = false
+        else if (gemini && (GeminiModels.isLimited(config, model) || GeminiModels.isUnavailable(config, model))) {
+            val previous = model
+            val next = runCatching { GeminiModels.alternative(http, config, previous) }.getOrNull()
+                ?: throw RateLimited("No other usable Gemini model is available right now. Your available models may be rate-limited or inaccessible; check quota/model access and retry later.")
+            model = next
+        }
         var switches = 0
         var waits = 0
         while (true) {
@@ -231,16 +235,25 @@ class OpenAiCompatibleSession(
             activeCall.set(call)
             if (cancelled.get()) call.cancel()
             val response = call.execute()
-            if (response.code == 404 && gemini && !retried) {
-                val retired = model
-                GeminiModels.forget(config)
-                val replacement = runCatching { GeminiModels.resolve(http, config) }.getOrNull()
-                if (replacement != null && replacement != retired) {
+            if (response.code == 404 && gemini) {
+                val errorBody = runCatching { response.peekBody(64 * 1024).string() }.getOrDefault("")
+                if (GeminiModels.isModelUnavailableError(errorBody)) {
+                    val unavailableModel = model
+                    GeminiModels.markUnavailable(config, unavailableModel)
+                    val replacement = runCatching { GeminiModels.alternative(http, config, unavailableModel) }.getOrNull()
+                    if (replacement != null && switches < MAX_MODEL_SWITCHES) {
+                        response.close()
+                        Log.w("JarvisAPI", "Gemini model $unavailableModel is listed but generation is unavailable; trying $replacement")
+                        status?.invoke("$unavailableModel is unavailable for generation, trying $replacement…")
+                        model = replacement
+                        switches++
+                        continue
+                    }
                     response.close()
-                    Log.w("JarvisAPI", "Gemini model $retired is unavailable; using $replacement")
-                    model = replacement
-                    retried = true
-                    continue
+                    throw IOException(
+                        "Gemini listed model '$unavailableModel', but this API key/project cannot generate with it (HTTP 404). " +
+                            "No other usable free-tier model is available right now. Check model access and quota, then retry."
+                    )
                 }
             }
             if (response.code == 429) {

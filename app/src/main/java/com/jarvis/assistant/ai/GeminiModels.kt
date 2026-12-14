@@ -83,12 +83,12 @@ object GeminiModels {
     fun resolve(http: OkHttpClient, config: ProviderConfig): String {
         val cacheKey = config.apiKey.hashCode().toString()
         cache[cacheKey]?.let { (model, at) ->
-            if (SystemClock.elapsedRealtime() - at < CACHE_MS && !isLimited(config, model)) return model
+            if (SystemClock.elapsedRealtime() - at < CACHE_MS && !isLimited(config, model) && !isUnavailable(config, model)) return model
         }
         val ids = chatModels(http, config)
-        val model = pick(ids.filterNot { isLimited(config, it) }) ?: pick(ids)
+        val model = pick(ids.filterNot { isLimited(config, it) || isUnavailable(config, it) })
             ?: throw IOException(
-                "No free-tier Gemini chat model is available to this API key/project. Auto mode will not switch to a paid-only model.",
+                "No usable free-tier Gemini chat model is currently available to this API key/project. Models listed by Google are only candidates; Jarvis verifies access with a real generation request. Check quota/model access or try again later.",
             )
         cache[cacheKey] = model to SystemClock.elapsedRealtime()
         return model
@@ -122,7 +122,29 @@ object GeminiModels {
     }
 
     private val limited = ConcurrentHashMap<String, Long>()
+    private val unavailable = ConcurrentHashMap<String, Long>()
+    private const val UNAVAILABLE_TTL_MS = 24 * 60 * 60_000L
     private fun limitKey(config: ProviderConfig, model: String) = "${config.apiKey.hashCode()}|${model.removePrefix("models/")}"
+
+    /** A catalog entry is only a candidate: a real generation request can still return model-not-found. */
+    fun markUnavailable(config: ProviderConfig, model: String) {
+        unavailable[limitKey(config, model)] = SystemClock.elapsedRealtime() + UNAVAILABLE_TTL_MS
+        cache.remove(config.apiKey.hashCode().toString())
+    }
+
+    fun isUnavailable(config: ProviderConfig, model: String): Boolean {
+        val key = limitKey(config, model)
+        val until = unavailable[key] ?: return false
+        if (until <= SystemClock.elapsedRealtime()) { unavailable.remove(key, until); return false }
+        return true
+    }
+
+    fun isModelUnavailableError(body: String): Boolean {
+        val lower = body.lowercase()
+        return lower.contains("model_not_found") || lower.contains("model not found") ||
+            lower.contains("is not found") || lower.contains("is not supported for this method") ||
+            lower.contains("not supported for generatecontent")
+    }
 
     fun markLimited(config: ProviderConfig, model: String, forMs: Long) {
         limited[limitKey(config, model)] = SystemClock.elapsedRealtime() + forMs
@@ -133,7 +155,9 @@ object GeminiModels {
 
     /** Another chat model for this key that hasn't hit its limit, or null. */
     fun alternative(http: OkHttpClient, config: ProviderConfig, current: String): String? =
-        pick(chatModels(http, config).filter { it != current.removePrefix("models/") && !isLimited(config, it) })
+        pick(chatModels(http, config).filter {
+            it != current.removePrefix("models/") && !isLimited(config, it) && !isUnavailable(config, it)
+        })
 
     /** Milliseconds until the daily allowance comes back (midnight Pacific time). */
     fun untilDailyReset(nowMs: Long = System.currentTimeMillis()): Long {
@@ -184,7 +208,7 @@ object GeminiModels {
             val models = JSONObject(text).optJSONArray("models") ?: throw IOException("Gemini returned no models.")
             (0 until models.length()).map { models.getJSONObject(it) }.filter { m ->
                 val methods = m.optJSONArray("supportedGenerationMethods")
-                methods == null || (0 until methods.length()).any { methods.optString(it) == "generateContent" }
+                methods != null && (0 until methods.length()).any { methods.optString(it) == "generateContent" }
             }.map { it.optString("name") }
         }
     }
