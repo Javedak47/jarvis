@@ -65,6 +65,28 @@ object AppMatcher {
     private fun norm(label: String): String =
         label.lowercase().replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
 
+    /**
+     * Launch-safe lookup: a spoken launch target must match a full installed label/package or a
+     * previously user-confirmed alias. Prefix, substring, edit-distance and sound-alike guesses
+     * are intentionally excluded because they can launch the wrong app after ASR errors.
+     */
+    fun matchExact(query: String, installed: List<AppEntry>, learned: (String) -> String? = { null }): AppMatch {
+        val q = cleanQuery(query)
+        if (q.isEmpty() || installed.isEmpty()) return AppMatch(null)
+        val byPackage = installed.associateBy { it.packageName }
+        learned(q)?.let { pkg -> byPackage[pkg]?.let { return AppMatch(it, how = "learned") } }
+        val compact = q.replace(" ", "")
+        val hits = installed.filter { entry ->
+            val label = norm(entry.label)
+            label == q || label.replace(" ", "") == compact || entry.packageName.equals(query.trim(), ignoreCase = true)
+        }
+        return when {
+            hits.size == 1 -> AppMatch(hits.first(), how = "exact")
+            hits.size > 1 -> AppMatch(null, ambiguous = hits.take(3), how = "exact")
+            else -> AppMatch(null)
+        }
+    }
+
     fun match(query: String, installed: List<AppEntry>, learned: (String) -> String? = { null }): AppMatch {
         val q = cleanQuery(query)
         if (q.isEmpty() || installed.isEmpty()) return AppMatch(null)
