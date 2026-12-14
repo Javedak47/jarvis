@@ -343,6 +343,23 @@ class MemoryStoreTest {
     }
 
     @Test
+    fun scopedUpdateDeleteAndForgetCannotTouchAnotherChatOrLegacyRows() {
+        val alpha = store.addFactForConversation("alpha private address note", false, "chat-alpha")
+        val beta = store.addFactForConversation("beta private address note", false, "chat-beta")
+        store.addFact("legacy private address note", false)
+        store.addTaskForConversation("alpha private address lookup task", true, "chat-alpha")
+        store.addTaskForConversation("beta private address lookup task", true, "chat-beta")
+
+        assertTrue(store.updateFactForConversation(alpha, "alpha private updated note", "chat-alpha"))
+        assertFalse(store.updateFactForConversation(beta, "wrongly updated", "chat-alpha"))
+        assertFalse(store.deleteForConversation(MemoryStore.Kind.FACT, beta, "chat-alpha"))
+        assertEquals(2, store.forgetForConversation("private address", "chat-alpha"))
+        assertTrue(store.searchForConversation("updated", "chat-alpha").isEmpty())
+        assertTrue(store.searchForConversation("beta private", "chat-beta").isNotEmpty())
+        assertTrue(store.all().any { it.title == "legacy private address note" })
+    }
+
+    @Test
     fun conversationScopedForgetAndListNeverExposeOtherChats() {
         store.addFactForConversation("alpha private travel plan", false, "chat-alpha")
         store.addFactForConversation("beta private travel plan", false, "chat-beta")
