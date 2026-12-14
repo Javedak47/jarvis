@@ -59,6 +59,58 @@ class MemoryStoreTest {
     }
 
     @Test
+    fun conversationScopedFactsNeverCrossChatBoundaries() {
+        val first = store.addFactForConversation("My project codename is Falcon", false, "chat-alpha")
+        val second = store.addFactForConversation("My project codename is Falcon", false, "chat-beta")
+        assertTrue(first > 0)
+        assertTrue(second > 0)
+        assertFalse(first == second)
+
+        val alpha = store.promptContextForConversation(
+            "what is my project codename", toLocal = true, shareWithCloud = false, conversationId = "chat-alpha"
+        )
+        val beta = store.promptContextForConversation(
+            "what is my project codename", toLocal = true, shareWithCloud = false, conversationId = "chat-beta"
+        )
+        assertTrue(alpha.contains("Falcon"))
+        assertTrue(beta.contains("Falcon"))
+        assertTrue(store.promptContextForConversation(
+            "what is my project codename", toLocal = true, shareWithCloud = false, conversationId = null
+        ).isEmpty())
+    }
+
+    @Test
+    fun scopedMemoryRequiresExplicitScopeAndHonorsCloudConsent() {
+        assertEquals(-1L, store.addFactForConversation("Remember this private note", false, "  "))
+        store.addFactForConversation("My private city is Indore", true, "chat-private")
+
+        assertTrue(store.promptContextForConversation(
+            "where do I live", toLocal = false, shareWithCloud = false, conversationId = "chat-private"
+        ).isEmpty())
+
+        val local = store.promptContextForConversation(
+            "where do I live", toLocal = true, shareWithCloud = false, conversationId = "chat-private"
+        )
+        assertTrue(local.contains("Indore"))
+        assertTrue(store.promptContextForConversation(
+            "where do I live", toLocal = true, shareWithCloud = false, conversationId = "another-chat"
+        ).isEmpty())
+    }
+
+    @Test
+    fun scopedTaskHistoryIsIsolatedBetweenConversations() {
+        store.addTaskForConversation("opened the private project dashboard", true, "chat-alpha")
+        store.addTaskForConversation("opened the public maps app", true, "chat-beta")
+
+        assertEquals(
+            listOf("opened the private project dashboard"),
+            store.relatedTasksForConversation("project dashboard", "chat-alpha")
+        )
+        assertTrue(store.relatedTasksForConversation("project dashboard", "chat-beta").isEmpty())
+        assertTrue(store.relatedTasksForConversation("project dashboard", "").isEmpty())
+    }
+
+    @Test
     fun editingAndForgetting() {
         val id = store.addFact("my locker code is on the fridge", false)
         store.updateFact(id, "my locker code is in the drawer")
