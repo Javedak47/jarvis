@@ -101,7 +101,11 @@ object RoutePolicy {
             AiMode.OFFLINE -> local
             AiMode.ONLINE -> if (online) cloud + local else local
             // Without internet, never route to cloud: return an empty list if no local model is configured.
-            AiMode.AUTO -> if (!online) local else cloud + local
+            AiMode.AUTO -> when {
+                !online -> local
+                kind == TaskKind.CHAT && preferLocalForChat(text) -> local + cloud
+                else -> cloud + local
+            }
         }
         if (breaker == null) return ordered
         // A tripped breaker only demotes a provider. If everything is tripped, all of them are still tried.

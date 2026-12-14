@@ -34,8 +34,16 @@ class RoutePolicyTest {
         assertEquals("groq", ids(RoutePolicy.order(all, AiMode.AUTO, true, TaskKind.AGENT, "send a message"))[0])
     }
 
-    @Test fun autoAsksYourCloudModelFirstWhenOnline() {
-        assertEquals(listOf("groq", "gemini", "qwen"), ids(RoutePolicy.order(all, AiMode.AUTO, true, TaskKind.CHAT, "what is two plus two")))
+    @Test fun autoPrefersLocalForSimpleEnglishChatAndKeepsCloudFallback() {
+        assertEquals(listOf("qwen", "groq", "gemini"), ids(RoutePolicy.order(all, AiMode.AUTO, true, TaskKind.CHAT, "what is two plus two")))
+    }
+
+    @Test fun autoStillPrefersCloudForPhoneAutomation() {
+        assertEquals(listOf("groq", "gemini", "qwen"), ids(RoutePolicy.order(all, AiMode.AUTO, true, TaskKind.AGENT, "open settings")))
+    }
+
+    @Test fun autoUsesCloudWhenNoLocalModelIsConfigured() {
+        assertEquals(listOf("groq", "gemini"), ids(RoutePolicy.order(listOf(cloudA, cloudB), AiMode.AUTO, true, TaskKind.CHAT, "hello")))
     }
 
     @Test fun autoSendsHardCurrentOrHindiChatToCloud() {
