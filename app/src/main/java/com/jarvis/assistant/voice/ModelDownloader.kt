@@ -25,6 +25,14 @@ object ModelDownloader {
         prune(SpeechModel.dir(context), SpeechModel.KEEP_FILES)
     }
 
+    fun downloadHindiSpeech(context: Context, progress: (Int) -> Unit) {
+        val target = HindiSpeechModel.dir(context)
+        val partial = File(context.cacheDir, target.name + ".download")
+        downloadArchive(HindiSpeechModel.URL, partial, target, progress, ::openTarBz2, requiredFiles = HindiSpeechModel.KEEP_FILES)
+        prune(target, HindiSpeechModel.KEEP_FILES)
+        if (!HindiSpeechModel.isInstalled(context)) throw IOException("Hindi model files are incomplete")
+    }
+
     internal fun prune(dir: File, keep: Set<String>) =
         dir.walkBottomUp().filter { it != dir && it.name !in keep }.forEach { it.delete() }
 
@@ -57,6 +65,7 @@ object ModelDownloader {
         open: (InputStream) -> ArchiveInputStream<*>,
         client: OkHttpClient = OkHttpClient(),
         expectedSha256: String? = null,
+        requiredFiles: Set<String> = emptySet(),
     ) {
         partial.parentFile?.mkdirs()
         val offset = partial.length()
@@ -143,7 +152,7 @@ object ModelDownloader {
         }
 
         try {
-            unpack(partial, target, open)
+            unpack(partial, target, open, requiredFiles)
         } finally {
             partial.delete()
         }
@@ -164,7 +173,7 @@ object ModelDownloader {
     }
 
     /** Unpacks [file] into [target], dropping the archive's top-level folder. */
-    internal fun unpack(file: File, target: File, open: (InputStream) -> ArchiveInputStream<*>) {
+    internal fun unpack(file: File, target: File, open: (InputStream) -> ArchiveInputStream<*>, requiredFiles: Set<String> = emptySet()) {
         val parent = target.parentFile ?: throw IOException("Model target has no parent directory")
         if (!parent.exists() && !parent.mkdirs()) throw IOException("Could not create model directory")
         val staging = File(parent, target.name + ".new").apply { deleteRecursively(); mkdirs() }
@@ -193,6 +202,8 @@ object ModelDownloader {
             }
 
             if (staging.listFiles().isNullOrEmpty()) throw IOException("Downloaded archive contains no model files")
+            val missing = requiredFiles.filter { name -> !File(staging, name).let { it.isFile && it.length() > 0L } }
+            if (missing.isNotEmpty()) throw IOException("Downloaded model is missing required files: ${missing.joinToString()}")
             // Keep the previous installation until the staged model has been completely unpacked.
             backup.deleteRecursively()
             val hadTarget = target.exists()
