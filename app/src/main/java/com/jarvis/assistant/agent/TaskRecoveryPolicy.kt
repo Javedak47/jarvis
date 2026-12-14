@@ -17,6 +17,12 @@ object TaskRecoveryPolicy {
     fun mayAutoResume(step: RecoveryStepKind): Boolean =
         step == RecoveryStepKind.SAFE_NAVIGATION
 
+    /** An unresolved durable intent means the previous action's outcome is unknown. */
+    fun requiresFreshConfirmation(pendingSideEffectIntent: Boolean): Boolean = pendingSideEffectIntent
+
+    /** Side effects are never automatically replayed, even when a retryable error occurred. */
+    fun mayAutoRetrySideEffect(): Boolean = false
+
     fun mayTryModelFallback(irreversibleActionStarted: Boolean): Boolean =
         !irreversibleActionStarted
 
