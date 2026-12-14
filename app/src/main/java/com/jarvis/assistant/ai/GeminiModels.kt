@@ -27,20 +27,28 @@ object GeminiModels {
     )
 
     /**
-     * The best general model among [ids] ("gemini-2.5-flash" or "models/gemini-2.5-flash"): stable before preview, then
-     * the newest version, then Flash (quick enough for a voice assistant) before Pro before Flash-Lite. Null if none fit.
+     * Auto mode deliberately stays on documented free-tier Flash models.
+     * Gemini 4 Argon is not available on the Free tier and is deprecated; Google's pricing docs say
+     * requests will route to paid-only Carbon starting December 15, 2026. Do not auto-select it.
+     * A model typed manually is still honored; this allowlist applies only to auto selection.
      */
-    fun pick(ids: List<String>): String? = ids
-        .map { it.removePrefix("models/").trim() }
-        .filter { id -> id.startsWith("gemini-") && NOT_FOR_CHAT.none { it in id } }
-        .distinct()
-        .sortedWith(
-            compareBy<String> { if ("preview" in it || "latest" in it) 1 else 0 }
-                .thenByDescending { version(it) }
-                .thenBy { tier(it) }
-                .thenBy { it.length },
-        )
-        .firstOrNull()
+    private val AUTO_FREE_TIER_ORDER = listOf(
+        "gemini-3.8-flash",
+        "gemini-3.6-flash",
+        "gemini-3.5-flash-lite",
+    )
+
+    /**
+     * Picks a current free-tier chat model for auto mode. The order favors the strongest free-tier option first.
+     * Models list can contain models unavailable to a given tier, so numeric "newest wins" is not safe here.
+     */
+    fun pick(ids: List<String>): String? {
+        val usable = ids.asSequence()
+            .map { it.removePrefix("models/").trim() }
+            .filter { it.startsWith("gemini-") && NOT_FOR_CHAT.none { blocked -> blocked in it } }
+            .toSet()
+        return AUTO_FREE_TIER_ORDER.firstOrNull { it in usable }
+    }
 
     private fun version(id: String): Double =
         Regex("""^gemini-(\d+(?:\.\d+)?)""").find(id)?.groupValues?.get(1)?.toDoubleOrNull() ?: 0.0
@@ -79,7 +87,9 @@ object GeminiModels {
         }
         val ids = chatModels(http, config)
         val model = pick(ids.filterNot { isLimited(config, it) }) ?: pick(ids)
-            ?: throw IOException("None of the Gemini models for this key can chat.")
+            ?: throw IOException(
+                "No free-tier Gemini chat model is available to this API key/project. Auto mode will not switch to a paid-only model.",
+            )
         cache[cacheKey] = model to SystemClock.elapsedRealtime()
         return model
     }
