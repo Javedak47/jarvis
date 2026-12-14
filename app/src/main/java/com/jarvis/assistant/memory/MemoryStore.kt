@@ -45,7 +45,7 @@ class MemoryStore private constructor(context: Context) :
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 2) createTaskTable(db)
         if (oldVersion < 3) addReplaySchema(db)
-        if (oldVersion < 4) addConversationScopeSchema(db)
+        if (oldVersion < 4 && newVersion >= 4) addConversationScopeSchema(db)
     }
 
     /**
