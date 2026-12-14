@@ -17,6 +17,15 @@ class TaskRecoveryPolicyTest {
         assertFalse(TaskRecoveryPolicy.mayTryModelFallback(irreversibleActionStarted = true))
     }
 
+    @Test fun afterSideEffectOnlyObservationAndNavigationMayContinue() {
+        assertTrue(TaskRecoveryPolicy.mayContinueAfterSideEffect("look_at_screen"))
+        assertTrue(TaskRecoveryPolicy.mayContinueAfterSideEffect("scroll"))
+        assertTrue(TaskRecoveryPolicy.mayContinueAfterSideEffect("open_app"))
+        assertFalse(TaskRecoveryPolicy.mayContinueAfterSideEffect("tap"))
+        assertFalse(TaskRecoveryPolicy.mayContinueAfterSideEffect("tap_point"))
+        assertFalse(TaskRecoveryPolicy.mayContinueAfterSideEffect("type_text"))
+    }
+
     @Test fun retryBudgetIsBoundedAndOnlyForTransientFailures() {
         assertEquals(1, TaskRecoveryPolicy.retryBudget(RecoveryErrorKind.TRANSIENT))
         assertEquals(0, TaskRecoveryPolicy.retryBudget(RecoveryErrorKind.PERMANENT))
