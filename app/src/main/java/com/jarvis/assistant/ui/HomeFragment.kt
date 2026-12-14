@@ -6,6 +6,9 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
+import android.graphics.ColorFilter
+import android.graphics.PixelFormat
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.os.BatteryManager
 import android.os.Bundle
@@ -54,7 +57,7 @@ class HomeFragment : Fragment() {
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, state: Bundle?): View {
         _ui = FragmentHomeBinding.inflate(inflater, container, false)
         settings = Settings(requireContext())
-        ui.root.setBackgroundColor(Color.rgb(5, 5, 8))
+        ui.root.background = GridHudDrawable(resources.displayMetrics.density)
         installSciFiHud()
 
         ui.powerButton.setOnClickListener {
@@ -105,6 +108,12 @@ class HomeFragment : Fragment() {
     private fun installSciFiHud() {
         val content = ui.scroll.getChildAt(0) as? LinearLayout ?: return
         val coreCard = ui.reactor.parent?.parent as? View ?: return
+        (coreCard as? com.google.android.material.card.MaterialCardView)?.apply {
+            radius = dp(5).toFloat()
+            setCardBackgroundColor(Color.rgb(5, 7, 12))
+            strokeWidth = dp(1)
+            setStrokeColor(android.content.res.ColorStateList.valueOf(Color.rgb(35, 107, 128)))
+        }
         val coreIndex = content.indexOfChild(coreCard)
         if (coreIndex < 0) return
 
@@ -258,7 +267,7 @@ class HomeFragment : Fragment() {
 
     private fun hudBackground(fill: Int, stroke: Int) = GradientDrawable().apply {
         setColor(fill)
-        cornerRadius = dp(8).toFloat()
+        cornerRadius = dp(3).toFloat()
         setStroke(dp(1), stroke)
     }
 
@@ -382,6 +391,32 @@ class HomeFragment : Fragment() {
             }
         }
         return started
+    }
+
+
+    private class GridHudDrawable(private val density: Float) : Drawable() {
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(18, 67, 178, 203)
+            strokeWidth = (0.55f * density).coerceAtLeast(0.5f)
+        }
+        override fun draw(canvas: Canvas) {
+            canvas.drawColor(Color.rgb(5, 5, 8))
+            val step = 26f * density
+            var x = bounds.left.toFloat()
+            while (x <= bounds.right) {
+                canvas.drawLine(x, bounds.top.toFloat(), x, bounds.bottom.toFloat(), paint)
+                x += step
+            }
+            var y = bounds.top.toFloat()
+            while (y <= bounds.bottom) {
+                canvas.drawLine(bounds.left.toFloat(), y, bounds.right.toFloat(), y, paint)
+                y += step
+            }
+        }
+        override fun setAlpha(alpha: Int) { paint.alpha = alpha }
+        override fun setColorFilter(colorFilter: ColorFilter?) { paint.colorFilter = colorFilter }
+        @Suppress("DEPRECATION")
+        override fun getOpacity(): Int = PixelFormat.OPAQUE
     }
 
     private class WaveformView(context: android.content.Context) : View(context) {
