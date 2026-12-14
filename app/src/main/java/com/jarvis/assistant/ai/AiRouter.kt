@@ -43,7 +43,7 @@ class AiRouter(
             if (intent == SpeechIntent.CONVERSATION || intent == SpeechIntent.AMBIGUOUS) return emptyList()
         }
         val embedded = builtin()
-        val online = Connectivity.isOnline(context)
+        val online = Connectivity.canUseCloud(context, settings.aiMode)
         val saved = selectSavedProfiles(
             settings.modelsInOrder().filter { it.id != RuntimeConfig.BUILTIN_PROFILE_ID },
             settings.aiMode,
@@ -78,6 +78,10 @@ class AiRouter(
 
     override fun report(profile: ModelProfile, ok: Boolean) {
         if (ok) breaker.success(profile.id) else breaker.failure(profile.id)
+    }
+
+    fun reportAuthenticationFailure(profile: ModelProfile) {
+        breaker.authenticationFailure(profile.id)
     }
 
     /**
