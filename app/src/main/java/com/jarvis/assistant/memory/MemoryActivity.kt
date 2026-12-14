@@ -180,7 +180,7 @@ class MemoryActivity : AppCompatActivity() {
 
     private fun confirmExport() {
         AlertDialog.Builder(this).setTitle(R.string.export_memories)
-            .setMessage(if (scoped) "Export only memories and task history from this conversation. Shared app aliases are also included." else getString(R.string.export_memories_warning))
+            .setMessage(if (scoped) "Export only memories and task history owned by this conversation. Shared app aliases and other chats are excluded." else getString(R.string.export_memories_warning))
             .setPositiveButton(R.string.continue_export) { _, _ -> exportDocument.launch("jarvis-memory-export.json") }
             .setNegativeButton(R.string.cancel, null).show()
     }
