@@ -171,7 +171,7 @@ class MemoryStore private constructor(context: Context) :
         }
         val id = db.insert("fact", null, v)
         if (id >= 0) ftsPut(db, id, clean)
-        prune(db)
+        prune(db, conversationId)
         return id
     }
 
@@ -500,11 +500,20 @@ class MemoryStore private constructor(context: Context) :
         runCatching { db.execSQL("DELETE FROM fact_fts WHERE docid = ?", arrayOf(id)) }
     }
 
-    private fun prune(db: SQLiteDatabase) {
-        val count = db.rawQuery("SELECT COUNT(*) FROM fact", null).use { if (it.moveToFirst()) it.getInt(0) else 0 }
+    /**
+     * Enforce the fact limit independently for each owner. A busy conversation must never
+     * evict another conversation's private notes (or legacy unscoped rows).
+     */
+    private fun prune(db: SQLiteDatabase, conversationId: String?) {
+        val scopeClause = if (conversationId == null) "conversation_id IS NULL" else "conversation_id = ?"
+        val scopeArgs = if (conversationId == null) emptyArray() else arrayOf(conversationId)
+        val count = db.rawQuery("SELECT COUNT(*) FROM fact WHERE $scopeClause", scopeArgs).use {
+            if (it.moveToFirst()) it.getInt(0) else 0
+        }
         if (count <= MAX_FACTS) return
         val victims = db.rawQuery(
-            "SELECT id FROM fact WHERE style = 0 ORDER BY updated ASC LIMIT ?", arrayOf((count - MAX_FACTS).toString()),
+            "SELECT id FROM fact WHERE style = 0 AND $scopeClause ORDER BY updated ASC LIMIT ?",
+            scopeArgs + arrayOf((count - MAX_FACTS).toString()),
         ).use {
             val l = ArrayList<Long>()
             while (it.moveToNext()) l += it.getLong(0)
