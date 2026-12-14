@@ -21,6 +21,7 @@ class MemoryStoreTest {
     fun setUp() {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         store = MemoryStore.get(ctx)
+        com.jarvis.assistant.Settings(ctx).rememberTasks = true
         store.clearAll()
         store.resolveSideEffectIntent()
     }
