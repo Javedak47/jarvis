@@ -287,7 +287,12 @@ class OpenAiCompatibleSession(
         }
     }
 
-    private fun maxTokens(): Int = if (withTools) 320 else 160
+    /**
+     * The bundled Qwen model needs room for both its internal reasoning and the user-visible answer.
+     * 160/320 tokens routinely truncated even short replies and tool arguments on-device.
+     * Keep a bounded budget to protect phone memory while allowing a complete turn.
+     */
+    private fun maxTokens(): Int = if (withTools) 1024 else 768
 
     /**
      * Screen dumps are large and only the latest one matters, so older ones are shortened before
