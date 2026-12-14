@@ -688,7 +688,7 @@ class VoiceInput private constructor(
         while (asr.isReady(stream)) asr.decode(stream)
         val text = clean(stripEcho(asr.getResult(stream).text, session.echo), session.wakePhrase)
         val speechThreshold = maxOf(MIN_SPEECH_LEVEL, noiseFloor * gain * 3f)
-        if (rms(samples) * gain >= speechThreshold) {
+        if (rms(samples) >= speechThreshold) {
             session.sawSpeech = true
             session.voicedSamples += samples.size
         }
