@@ -64,11 +64,14 @@ class CommandListener(private val context: Context) {
             override fun onResults(results: Bundle?) {
                 // Take the first alternative Jarvis can act on, not just the recognizer's first guess.
                 val alternatives = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
-                deliver(
-                    AlternativePicker.pick(alternatives) { text ->
-                        FastCommandRouter.parse(text) != null || MemoryIntentParser.parse(text) != null || TaskControl.parse(text) != null
-                    },
-                )
+                val confidence = results?.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES)
+                val picked = AlternativePicker.pick(alternatives) { text ->
+                    val index = alternatives.indexOf(text)
+                    val score = confidence?.getOrNull(index)
+                    SpeechRecognitionPolicy.acceptsTranscript(text, score) &&
+                        (FastCommandRouter.parse(text) != null || MemoryIntentParser.parse(text) != null || TaskControl.parse(text) != null)
+                }
+                deliver(picked?.let(SpeechRecognitionPolicy::normalizeContextHints))
             }
             override fun onError(error: Int) = deliver(null)
             override fun onReadyForSpeech(params: Bundle?) = Unit
@@ -85,6 +88,14 @@ class CommandListener(private val context: Context) {
             // The same pause as offline listening: a breath between the steps of one request doesn't end it.
             .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, VoiceInput.END_OF_SPEECH_MS)
             .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, VoiceInput.END_OF_SPEECH_MS)
+        // Android 13+ speech providers may use these strings as decoding bias.
+        // Older providers ignore this optional extra; transcript validation remains authoritative.
+        if (Build.VERSION.SDK_INT >= 33) {
+            intent.putStringArrayListExtra(
+                "android.speech.extra.BIASING_STRINGS",
+                ArrayList(HindiSpeechModel.CONTEXT_HINTS),
+            )
+        }
         if (language != null) {
             intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, language)
                 .putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, language)

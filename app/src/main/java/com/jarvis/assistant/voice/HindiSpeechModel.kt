@@ -14,6 +14,13 @@ object HindiSpeechModel {
     const val DECODER = "tiny-decoder.int8.onnx"
     const val TOKENS = "tiny-tokens.txt"
     val KEEP_FILES = setOf(ENCODER, DECODER, TOKENS)
+    /** Common India-market app names and bilingual imperatives for recognizers supporting bias hints. */
+    val CONTEXT_HINTS = listOf(
+        "Jarvis", "YouTube", "WhatsApp", "WhatsApp Business", "Google Chrome", "Chrome",
+        "Instagram", "Google Maps", "Settings", "Bluetooth", "Torch", "Flashlight",
+        "khol do", "kholo", "chalao", "band karo", "wapas jao", "message bhejo",
+        "call karo", "search karo", "volume badhao", "volume kam karo",
+    )
     fun dir(context: Context) = File(context.filesDir, "asr-hi")
     fun isInstalled(context: Context): Boolean = isInstalled(dir(context))
     internal fun isInstalled(directory: File): Boolean = KEEP_FILES.all { name ->
@@ -25,7 +32,8 @@ object HindiSpeechModel {
             whisper = OfflineWhisperModelConfig(
                 encoder = File(directory, ENCODER).absolutePath,
                 decoder = File(directory, DECODER).absolutePath,
-                language = "hi",
+                // Empty language enables Whisper multilingual auto-detection, so Hindi + English code-switching is not forced into Hindi tokens.
+                language = "",
                 task = "transcribe",
             ),
             tokens = File(directory, TOKENS).absolutePath,

@@ -57,6 +57,7 @@ object AppMatcher {
         listOf("linkedin") to listOf("com.linkedin.android"),
         listOf("reddit") to listOf("com.reddit.frontpage"),
     )
+    private val STRICT_REJECTED_MISHEARINGS = setOf("yutub", "utube", "youtub", "watsapp", "whatsap", "whatsup", "vhatsapp", "crome")
     private val NOISE = setOf("app", "application", "the", "my")
 
     fun cleanQuery(query: String): String =
@@ -64,6 +65,34 @@ object AppMatcher {
 
     private fun norm(label: String): String =
         label.lowercase().replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
+
+    /**
+     * Launch-safe lookup: a spoken launch target must match a full installed label/package or a
+     * previously user-confirmed alias. Prefix, substring, edit-distance and sound-alike guesses
+     * are intentionally excluded because they can launch the wrong app after ASR errors.
+     */
+    fun matchExact(query: String, installed: List<AppEntry>, learned: (String) -> String? = { null }): AppMatch {
+        val q = cleanQuery(query)
+        if (q.isEmpty() || installed.isEmpty()) return AppMatch(null)
+        val byPackage = installed.associateBy { it.packageName }
+        learned(q)?.let { pkg -> byPackage[pkg]?.let { return AppMatch(it, how = "learned") } }
+        if (q !in STRICT_REJECTED_MISHEARINGS) {
+            BUILT_IN.firstOrNull { q in it.first }?.let { (names, packages) ->
+                packages.firstNotNullOfOrNull { byPackage[it] }?.let { return AppMatch(it, how = "builtin") }
+                return AppMatch(null, notInstalled = names.first())
+            }
+        }
+        val compact = q.replace(" ", "")
+        val hits = installed.filter { entry ->
+            val label = norm(entry.label)
+            label == q || label.replace(" ", "") == compact || entry.packageName.equals(query.trim(), ignoreCase = true)
+        }
+        return when {
+            hits.size == 1 -> AppMatch(hits.first(), how = "exact")
+            hits.size > 1 -> AppMatch(null, ambiguous = hits.take(3), how = "exact")
+            else -> AppMatch(null)
+        }
+    }
 
     fun match(query: String, installed: List<AppEntry>, learned: (String) -> String? = { null }): AppMatch {
         val q = cleanQuery(query)

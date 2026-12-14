@@ -441,11 +441,10 @@ class JarvisAccessibilityService : AccessibilityService() {
             .map { it.loadLabel(pm).toString() to it.activityInfo.packageName }
             .distinctBy { it.second }
         val q = name.trim().lowercase()
-        val match = apps.firstOrNull { it.first.lowercase() == q || it.second.lowercase() == q }
-            ?: apps.firstOrNull { it.first.lowercase().startsWith(q) }
-            ?: apps.firstOrNull { it.first.lowercase().contains(q) || q.contains(it.first.lowercase()) }
-            ?: return "No installed app matches '$name'. Installed apps include: " +
-                apps.map { it.first }.sorted().take(80).joinToString(", ")
+        // App launches are externally visible actions: accept only an exact installed label or
+        // package-name match. Prefix/substring matching can turn an ASR fragment into the wrong app.
+        val match = apps.firstOrNull { it.first.trim().equals(q, ignoreCase = true) || it.second.equals(q, ignoreCase = true) }
+            ?: return "No exact installed app matches '$name'. Say the full app name to open it."
         val intent = pm.getLaunchIntentForPackage(match.second)
             ?: return "'${match.first}' has no launch screen."
         // Accessibility services are allowed to start activities from the background.

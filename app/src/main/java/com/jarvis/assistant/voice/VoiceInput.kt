@@ -8,6 +8,7 @@ import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.media.audiofx.AcousticEchoCanceler
+import android.media.audiofx.NoiseSuppressor
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -396,6 +397,7 @@ class VoiceInput private constructor(
         var lastChangeAt = 0L
         var lastSpeechAt = 0L
         var sawSpeech = false
+        var voicedSamples = 0L
     }
 
     private enum class MicExit { STOPPED, NO_PERMISSION, FAILED, BLOCKED, RESTART }
@@ -468,6 +470,7 @@ class VoiceInput private constructor(
         var wakeStream: OnlineStream? = null
         var streamPhrase = ""
         var echoCanceller: AcousticEchoCanceler? = null
+        var noiseSuppressor: NoiseSuppressor? = null
         try {
             val minBuf = AudioRecord.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
             // The "voice call" source switches on the phone's echo cancellation, so Jarvis's own voice
@@ -484,7 +487,10 @@ class VoiceInput private constructor(
             )
             if (withEcho) echoCanceller = runCatching {
                 if (AcousticEchoCanceler.isAvailable()) AcousticEchoCanceler.create(record.audioSessionId)?.apply { enabled = true } else null
-            }.getOrNull()
+            }.onFailure { Log.i(TAG, "AEC unavailable; using software echo handling", it) }.getOrNull()
+            noiseSuppressor = runCatching {
+                if (NoiseSuppressor.isAvailable()) NoiseSuppressor.create(record.audioSessionId)?.apply { enabled = true } else null
+            }.onFailure { Log.i(TAG, "NoiseSuppressor unavailable; using adaptive software VAD", it) }.getOrNull()
             if (record.state != AudioRecord.STATE_INITIALIZED) return MicExit.FAILED
             record.startRecording()
             val pcm = ShortArray(SAMPLE_RATE / 10) // 100 ms
@@ -519,7 +525,7 @@ class VoiceInput private constructor(
                 val rawLevel = if (autoGain) micGain.process(samples, learn = waiting) else rms(samples)
                 val level = rawLevel * gain
                 this.level = (level * 8).coerceAtMost(1f)
-                if (level > maxOf(MIN_SPEECH_LEVEL, noiseFloor * gain * 3)) speechSinceWake = true
+                if (level > SpeechRecognitionPolicy.speechThreshold(noiseFloor, gain)) speechSinceWake = true
 
                 val (session, backlog) = synchronized(lock) {
                     val c = command
@@ -581,7 +587,8 @@ class VoiceInput private constructor(
         } finally {
             runCatching { record?.stop() }
             record?.release()
-            echoCanceller?.release()
+            runCatching { echoCanceller?.release() }
+            runCatching { noiseSuppressor?.release() }
             wakeStream?.release()
             echoStream?.release(); echoStream = null; echoFor = null
             stopStream?.release(); stopStream = null
@@ -659,25 +666,38 @@ class VoiceInput private constructor(
         val offlineStream = session.offlineStream
         if (offline != null && offlineStream != null) {
             offlineStream.acceptWaveform(samples, SAMPLE_RATE)
-            if (rms(samples) >= MIN_SPEECH_LEVEL) { session.sawSpeech = true; session.lastSpeechAt = session.samples }
+            val speechThreshold = SpeechRecognitionPolicy.speechThreshold(noiseFloor, gain)
+            if (rms(samples) >= speechThreshold) {
+                session.sawSpeech = true
+                session.voicedSamples += samples.size
+                session.lastSpeechAt = session.samples
+            }
             val quiet = ms(session.samples - session.lastSpeechAt)
             val done = !session.sawSpeech && ms(session.samples) >= session.silenceTimeoutMs ||
                 session.sawSpeech && (ms(session.samples) >= MAX_COMMAND_MS || quiet >= END_OF_SPEECH_MS)
             if (!done) return
             val text = runCatching {
                 offline.decode(offlineStream)
-                clean(stripEcho(offline.getResult(offlineStream).text, session.echo), session.wakePhrase)
+                SpeechRecognitionPolicy.normalizeContextHints(clean(stripEcho(offline.getResult(offlineStream).text, session.echo), session.wakePhrase))
             }.onFailure { Log.e(TAG, "Hindi offline decode failed; Android fallback remains available", it) }.getOrNull()
             synchronized(lock) { if (command === session) command = null }
             session.release()
-            main.post { session.onResult(text?.takeIf { it.isNotBlank() }) }
+            val accepted = text?.takeIf {
+                SpeechRecognitionPolicy.hasEnoughVoicedAudio(session.voicedSamples) && SpeechRecognitionPolicy.acceptsTranscript(it)
+            }
+            main.post { session.onResult(accepted) }
             return
         }
         val asr = recognizer ?: return
         val stream = session.stream ?: return
         stream.acceptWaveform(samples, SAMPLE_RATE)
         while (asr.isReady(stream)) asr.decode(stream)
-        val text = clean(stripEcho(asr.getResult(stream).text, session.echo), session.wakePhrase)
+        val text = SpeechRecognitionPolicy.normalizeContextHints(clean(stripEcho(asr.getResult(stream).text, session.echo), session.wakePhrase))
+        val speechThreshold = SpeechRecognitionPolicy.speechThreshold(noiseFloor, gain)
+        if (rms(samples) >= speechThreshold) {
+            session.sawSpeech = true
+            session.voicedSamples += samples.size
+        }
         if (text != session.text) { synchronized(lock) { session.text = text }; session.lastChangeAt = session.samples }
         val quiet = ms(session.samples - session.lastChangeAt)
         val done = when {
@@ -690,7 +710,10 @@ class VoiceInput private constructor(
         if (!done) return
         synchronized(lock) { if (command === session) command = null }
         session.release()
-        main.post { session.onResult(text.ifEmpty { null }) }
+        val accepted = text.takeIf {
+            session.sawSpeech && SpeechRecognitionPolicy.hasEnoughVoicedAudio(session.voicedSamples) && SpeechRecognitionPolicy.acceptsTranscript(it)
+        }
+        main.post { session.onResult(accepted) }
     }
 
     companion object {
@@ -765,7 +788,7 @@ class VoiceInput private constructor(
             return t in setOf("stop", "stop it", "stop that", "stop talking", "cancel", "cancel that", "never mind", "nevermind",
                 "shut up", "be quiet", "quiet", "enough", "that's enough", "thats enough", "okay stop", "ok stop", "wait", "hold on", "no stop")
         }
-        private const val MIN_SPEECH_LEVEL = 0.02f
+        /** At least 100 ms of voiced audio is required before decoded text may trigger an action. */
 
         private fun rms(x: FloatArray) = MicGain.rms(x)
         /** The longest command: long enough for several steps said in one go. */

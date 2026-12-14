@@ -10,7 +10,81 @@ internal enum class SpeechRecognitionRoute {
     UNAVAILABLE,
 }
 
+internal enum class SpeechIntent { APP_LAUNCH, PHONE_ACTION, AGENT_TASK, CONVERSATION, AMBIGUOUS }
+
 internal object SpeechRecognitionPolicy {
+    /**
+     * Rejects recognizer output that is too weak to trust. Android confidence is optional on some
+     * providers; when absent, conservative transcript-shape checks still apply.
+     */
+    fun acceptsTranscript(raw: String, confidence: Float? = null): Boolean {
+        val text = raw.trim()
+        if (confidence != null && confidence != UNAVAILABLE_CONFIDENCE &&
+            (!confidence.isFinite() || confidence < MIN_CONFIDENCE)) return false
+        if (text.length !in MIN_TRANSCRIPT_LENGTH..MAX_TRANSCRIPT_LENGTH) return false
+        val words = text.lowercase().split(Regex("\\s+")).filter { it.isNotBlank() }
+        if (words.isEmpty() || words.size > MAX_TRANSCRIPT_WORDS) return false
+        val meaningful = text.count { it.isLetterOrDigit() }
+        if (meaningful < MIN_MEANINGFUL_CHARACTERS) return false
+        if (words.any { it.length > MAX_WORD_LENGTH }) return false
+        // Repeated fragments are a common symptom of noise/decoder instability.
+        if (words.size >= 4 && words.distinct().size.toFloat() / words.size < MIN_UNIQUE_WORD_RATIO) return false
+        return true
+    }
+
+    private val explicitLaunch = Regex(
+        """^(?:hey\s+jarvis[, ]*)?(?:please\s+)?(?:open|launch|start|go to|switch to)\s+(?:the\s+)?[\p{L}\p{N}][\p{L}\p{N} ._-]*?(?:\s+(?:and|then|aur|phir)\b.*)?$""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val explicitHindiLaunch = Regex(
+        """^[\p{L}\p{N}][\p{L}\p{N} ._-]*?\s+(?:kholo|khol do|khol de|chalao|chala do)(?:\s+(?:aur|phir)\b.*)?$""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /** Only a complete imperative launch phrase can pass the app-launch intent gate. */
+    fun classifyIntent(raw: String, confidence: Float? = null): SpeechIntent {
+        if (!acceptsTranscript(raw, confidence)) return SpeechIntent.AMBIGUOUS
+        val text = raw.trim()
+        return when {
+            explicitLaunch.matches(text) || explicitHindiLaunch.matches(text) -> SpeechIntent.APP_LAUNCH
+            Regex("""(?i)\b(call|send|message|pay|dial)\b|कॉल|भेज|पेमेंट""").containsMatchIn(text) -> SpeechIntent.PHONE_ACTION
+            Regex("""(?i)\b(open|launch|start|tap|click|scroll|swipe|search|find|navigate|switch|press)\b|खोलो|खोल दो|दबाओ""").containsMatchIn(text) -> SpeechIntent.AGENT_TASK
+            else -> SpeechIntent.CONVERSATION
+        }
+    }
+
+    /**
+     * Small, deterministic India-market vocabulary correction after decoding. This is deliberately
+     * limited to unambiguous token spellings; it is not fuzzy app matching or a replacement for ASR.
+     */
+    fun normalizeContextHints(raw: String): String {
+        val replacements = listOf(
+            Regex("(?i)\\byou\\s+tube\\b") to "YouTube",
+            Regex("(?i)\\bwhat'?s\\s+app\\b") to "WhatsApp",
+            Regex("(?i)\\bwhats\\s+app\\b") to "WhatsApp",
+            Regex("(?i)\\binsta\\s+gram\\b") to "Instagram",
+            Regex("यूट्यूब") to "YouTube",
+            Regex("व्हाट्सएप") to "WhatsApp",
+        )
+        return replacements.fold(raw) { text, (pattern, replacement) -> pattern.replace(text, replacement) }
+    }
+
+    fun speechThreshold(noiseFloor: Float, gain: Float): Float =
+        maxOf(MIN_SPEECH_LEVEL, noiseFloor.coerceAtLeast(0f) * gain.coerceAtLeast(0f) * NOISE_MULTIPLIER)
+
+    fun hasEnoughVoicedAudio(samples: Long): Boolean = samples >= MIN_VOICED_SAMPLES
+
+    private const val MIN_SPEECH_LEVEL = 0.02f
+    private const val NOISE_MULTIPLIER = 3f
+    private const val MIN_VOICED_SAMPLES = 3_200L
+    private const val MIN_CONFIDENCE = 0.55f
+    private const val UNAVAILABLE_CONFIDENCE = -1f
+    private const val MIN_TRANSCRIPT_LENGTH = 3
+    private const val MAX_TRANSCRIPT_LENGTH = 180
+    private const val MIN_MEANINGFUL_CHARACTERS = 3
+    private const val MAX_TRANSCRIPT_WORDS = 18
+    private const val MAX_WORD_LENGTH = 28
+    private const val MIN_UNIQUE_WORD_RATIO = 0.35f
     fun select(
         aiMode: AiMode,
         language: String,

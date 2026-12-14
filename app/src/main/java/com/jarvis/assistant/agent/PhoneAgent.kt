@@ -12,6 +12,8 @@ import com.jarvis.assistant.ai.ModelGate
 import com.jarvis.assistant.ai.SettingsModelGate
 import com.jarvis.assistant.ai.TaskKind
 import com.jarvis.assistant.persona.ReplyLanguage
+import com.jarvis.assistant.voice.SpeechIntent
+import com.jarvis.assistant.voice.SpeechRecognitionPolicy
 import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -156,6 +158,24 @@ class PhoneAgent(
         )
     )
 
+    /** Extract only an explicitly spoken app-launch target; later steps may follow after and/then/aur/phir. */
+    private fun explicitOpenTarget(task: String): String? {
+        val text = task.trim()
+        if (SpeechRecognitionPolicy.classifyIntent(text) != SpeechIntent.APP_LAUNCH) return null
+        val english = Regex(
+            """^(?:hey\s+jarvis[, ]*)?(?:please\s+)?(?:open|launch|start|go to|switch to)\s+(?:the\s+)?([\p{L}\p{N}][\p{L}\p{N} ._-]*?)(?:\s+(?:and|then|aur|phir)\b.*)?$""",
+            RegexOption.IGNORE_CASE,
+        )
+        val hindi = Regex(
+            """^([\p{L}\p{N}][\p{L}\p{N} ._-]*?)\s+(?:kholo|khol do|khol de|chalao|chala do)(?:\s+(?:aur|phir)\b.*)?$""",
+            RegexOption.IGNORE_CASE,
+        )
+        val target = english.matchEntire(text)?.groupValues?.get(1)
+            ?: hindi.matchEntire(text)?.groupValues?.get(1)
+            ?: return null
+        return target.trim().removeSuffix(" app").removeSuffix(" application").trim().takeIf { it.isNotEmpty() }
+    }
+
     private fun runWith(a11y: JarvisAccessibilityService, task: String, profile: ModelProfile, config: ProviderConfig, takingOver: Boolean): Outcome {
         val name = profile.name
         compact = Endpoints.isLoopback(config.baseUrl)
@@ -218,6 +238,13 @@ class PhoneAgent(
             }
             val results = mutableListOf<ToolOutput>()
             for (call in listOf(first)) {
+                if (call.name == "open_app") {
+                    val explicitTarget = explicitOpenTarget(task)
+                    val requested = call.arguments.optString("name").trim()
+                    if (explicitTarget == null || !explicitTarget.equals(requested, ignoreCase = true)) {
+                        return Outcome.Done(AgentResult(false, "I didn't open an app because the request did not contain an exact, explicit app-launch command."))
+                    }
+                }
                 if (call.name == "finish") {
                     return Outcome.Done(AgentResult(call.arguments.optBoolean("success", true), call.arguments.optString("summary", "Done.")))
                 }
@@ -226,9 +253,18 @@ class PhoneAgent(
                 if (irreversibleActionStarted && !TaskRecoveryPolicy.mayContinueAfterSideEffect(call.name)) {
                     return Outcome.Done(AgentResult(false, "A sensitive action may already have completed. I stopped further input to prevent a duplicate. Please check the app before giving a new command."))
                 }
-                val output = execute(a11y, call)
+                val requestedApp = call.arguments.optString("name").trim()
+                val singleStepAppLaunch = call.name == "open_app" && turn.toolCalls.size == 1 &&
+                    explicitOpenTarget(task)?.equals(requestedApp, ignoreCase = true) == true
+                val output = execute(a11y, call, observeAfterAction = !singleStepAppLaunch)
                 if (!hasCurrentAccessibilitySession(a11y)) return disconnectedAccessibilityResult()
                 if (output.text == SensitiveActions.MANUAL) return Outcome.Done(AgentResult(false, SensitiveActions.MANUAL))
+                // A single, explicitly requested app launch is the whole task. Do not feed the
+                // newly opened app screen back to the model or start another Thinking step.
+                if (singleStepAppLaunch) {
+                    val opened = output.text.startsWith("Opened ", ignoreCase = true)
+                    return Outcome.Done(AgentResult(opened, output.text))
+                }
                 results += output
                 actionLog += call.name
             }
@@ -237,7 +273,7 @@ class PhoneAgent(
         return Outcome.Done(AgentResult(false, "I ran out of steps before finishing. The task may be partly done."))
     }
 
-    private fun execute(a11y: JarvisAccessibilityService, call: ToolCall): ToolOutput {
+    private fun execute(a11y: JarvisAccessibilityService, call: ToolCall, observeAfterAction: Boolean = true): ToolOutput {
         if (!hasCurrentAccessibilitySession(a11y)) {
             return ToolOutput(call.id, "Jarvis Phone Control disconnected. No phone action was executed.", isError = true)
         }
@@ -401,6 +437,9 @@ class PhoneAgent(
                 waitMs = android.os.SystemClock.elapsedRealtime() - waitStartedAt
             }
             if (host.isCancelled || message == SensitiveActions.MANUAL) return ToolOutput(call.id, message)
+            if (!observeAfterAction) {
+                return ToolOutput(call.id, message, imageJpeg = image)
+            }
             val screen = observe(a11y)
             if (sideEffectIntentWritten && TaskRecoveryPolicy.didSideEffectReturnSuccess(message) &&
                 hasCurrentAccessibilitySession(a11y) && host.resolveSideEffectIntent()) recoveryConfirmationRequired = false
