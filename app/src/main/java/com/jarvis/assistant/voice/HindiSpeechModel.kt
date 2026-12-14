@@ -25,7 +25,8 @@ object HindiSpeechModel {
             whisper = OfflineWhisperModelConfig(
                 encoder = File(directory, ENCODER).absolutePath,
                 decoder = File(directory, DECODER).absolutePath,
-                // Empty language enables Whisper multilingual auto-detection, so Hindi + English code-switching is not forced into Hindi tokens.\n                language = "",
+                // Empty language enables Whisper multilingual auto-detection, so Hindi + English code-switching is not forced into Hindi tokens.
+                language = "",
                 task = "transcribe",
             ),
             tokens = File(directory, TOKENS).absolutePath,
