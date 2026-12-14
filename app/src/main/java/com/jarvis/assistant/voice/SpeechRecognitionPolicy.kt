@@ -10,7 +10,7 @@ internal enum class SpeechRecognitionRoute {
     UNAVAILABLE,
 }
 
-internal enum class SpeechIntent { APP_LAUNCH, PHONE_ACTION, CONVERSATION, AMBIGUOUS }
+internal enum class SpeechIntent { APP_LAUNCH, PHONE_ACTION, AGENT_TASK, CONVERSATION, AMBIGUOUS }
 
 internal object SpeechRecognitionPolicy {
     /**
@@ -48,6 +48,7 @@ internal object SpeechRecognitionPolicy {
         return when {
             explicitLaunch.matches(text) || explicitHindiLaunch.matches(text) -> SpeechIntent.APP_LAUNCH
             Regex("""(?i)\b(call|send|message|pay|dial)\b|कॉल|भेज|पेमेंट""").containsMatchIn(text) -> SpeechIntent.PHONE_ACTION
+            Regex("""(?i)\b(open|launch|start|tap|click|scroll|swipe|search|find|navigate|switch|press)\b|खोलो|खोल दो|दबाओ""").containsMatchIn(text) -> SpeechIntent.AGENT_TASK
             else -> SpeechIntent.CONVERSATION
         }
     }
