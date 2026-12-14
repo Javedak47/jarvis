@@ -466,12 +466,12 @@ class PhoneAgent(
             requireFreshConfirmationForAllSideEffects: Boolean = false,
         ): String {
             val sendActionInstruction = if (requireFreshConfirmationForAllSideEffects) {
-                "- A previous side effect has an uncertain outcome. Before ANY new Send/Reply, Call, Payment, Delete, Share or other external side effect, use ask_user to obtain a new explicit yes for the exact action and target. Never reuse earlier consent or automatically repeat the prior action.\\n"
+                "- A previous side effect has an uncertain outcome. Before ANY new Send/Reply, Call, Payment, Delete, Share or other external side effect, use ask_user to obtain a new explicit yes for the exact action and target. Never reuse earlier consent or automatically repeat the prior action.\n"
             } else {
-                "- An explicit spoken command authorizes an ordinary message/email/reply: verify the exact recipient and content, then tap Send once. Ask if either is ambiguous.\\n"
+                "- An explicit spoken command authorizes an ordinary message/email/reply: verify the exact recipient and content, then tap Send once. Ask if either is ambiguous.\n"
             }
             val confirm = if (confirmSensitive || requireFreshConfirmationForAllSideEffects) {
-                "- Ask with ask_user before calls, payments, purchases, transfers, deleting data, sharing/publishing externally, sending passwords/OTPs/bank or card details/private data, or security/account changes. Confirm the exact action and target; approval is one-time and screen-bound.\\n"
+                "- Ask with ask_user before calls, payments, purchases, transfers, deleting data, sharing/publishing externally, sending passwords/OTPs/bank or card details/private data, or security/account changes. Confirm the exact action and target; approval is one-time and screen-bound.\n"
             } else ""
             if (onPhone) {
                 return """
