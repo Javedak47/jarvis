@@ -23,6 +23,10 @@ object TaskRecoveryPolicy {
     /** Side effects are never automatically replayed, even when a retryable error occurred. */
     fun mayAutoRetrySideEffect(): Boolean = false
 
+    /** Clear the durable intent only for an explicit successful Accessibility dispatch result. */
+    fun didSideEffectReturnSuccess(result: String): Boolean =
+        result.startsWith("Tapped [") || result == "Tapped point." || result == "Swiped."
+
     fun mayTryModelFallback(irreversibleActionStarted: Boolean): Boolean =
         !irreversibleActionStarted
 
