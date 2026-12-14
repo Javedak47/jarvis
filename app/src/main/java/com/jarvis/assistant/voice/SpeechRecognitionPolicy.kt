@@ -69,8 +69,16 @@ internal object SpeechRecognitionPolicy {
         return replacements.fold(raw) { text, (pattern, replacement) -> pattern.replace(text, replacement) }
     }
 
-    fun speechThreshold(noiseFloor: Float, gain: Float): Float =
-        maxOf(MIN_SPEECH_LEVEL, noiseFloor.coerceAtLeast(0f) * gain.coerceAtLeast(0f) * NOISE_MULTIPLIER)
+    /** Adaptive room-noise threshold with a bounded user sensitivity multiplier. */
+    fun speechThreshold(noiseFloor: Float, gain: Float, sensitivity: Float = 1f, adaptive: Boolean = true): Float {
+        val safeSensitivity = sensitivity.takeIf { it.isFinite() }?.coerceIn(0.5f, 2f) ?: 1f
+        val learnedFloor = if (adaptive) noiseFloor.coerceAtLeast(0f) * gain.coerceAtLeast(0f) * NOISE_MULTIPLIER else 0f
+        return (maxOf(MIN_SPEECH_LEVEL, learnedFloor) / safeSensitivity).coerceIn(0.008f, 0.12f)
+    }
+
+    /** Follow-up capture is bounded and never extends itself on silence. */
+    fun followUpWindowMs(enabled: Boolean): Long = if (enabled) FOLLOW_UP_WINDOW_MS else 0L
+    const val FOLLOW_UP_WINDOW_MS = 6_000L
 
     fun hasEnoughVoicedAudio(samples: Long): Boolean = samples >= MIN_VOICED_SAMPLES
 
