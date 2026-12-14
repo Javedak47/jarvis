@@ -158,6 +158,23 @@ class PhoneAgent(
         )
     )
 
+    /** Extract only an explicitly spoken app-launch target; later steps may follow after and/then/aur/phir. */
+    private fun explicitOpenTarget(task: String): String? {
+        val text = task.trim()
+        val english = Regex(
+            """^(?:hey\\s+jarvis[, ]*)?(?:please\\s+)?(?:open|launch|start|go to|switch to)\\s+(?:the\\s+)?([\\p{L}\\p{N}][\\p{L}\\p{N} ._-]*?)(?:\\s+(?:and|then|aur|phir)\\b.*)?$""",
+            RegexOption.IGNORE_CASE,
+        )
+        val hindi = Regex(
+            """^([\\p{L}\\p{N}][\\p{L}\\p{N} ._-]*?)\\s+(?:kholo|khol do|khol de|chalao|chala do)(?:\\s+(?:aur|phir)\\b.*)?$""",
+            RegexOption.IGNORE_CASE,
+        )
+        val target = english.matchEntire(text)?.groupValues?.get(1)
+            ?: hindi.matchEntire(text)?.groupValues?.get(1)
+            ?: return null
+        return target.trim().removeSuffix(" app").removeSuffix(" application").trim().takeIf { it.isNotEmpty() }
+    }
+
     private fun runWith(a11y: JarvisAccessibilityService, task: String, profile: ModelProfile, config: ProviderConfig, takingOver: Boolean): Outcome {
         val name = profile.name
         compact = Endpoints.isLoopback(config.baseUrl)
@@ -221,9 +238,9 @@ class PhoneAgent(
             val results = mutableListOf<ToolOutput>()
             for (call in listOf(first)) {
                 if (call.name == "open_app") {
-                    val explicit = FastCommandRouter.parse(task) as? FastCommand.OpenApp
+                    val explicitTarget = explicitOpenTarget(task)
                     val requested = call.arguments.optString("name").trim()
-                    if (explicit == null || !explicit.name.equals(requested, ignoreCase = true)) {
+                    if (explicitTarget == null || !explicitTarget.equals(requested, ignoreCase = true)) {
                         return Outcome.Done(AgentResult(false, "I didn't open an app because the request did not contain an exact, explicit app-launch command."))
                     }
                 }
