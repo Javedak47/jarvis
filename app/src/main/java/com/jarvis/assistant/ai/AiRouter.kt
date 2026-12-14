@@ -7,6 +7,8 @@ import com.jarvis.assistant.Settings
 import com.jarvis.assistant.memory.MemoryStore
 import com.jarvis.assistant.runtime.EmbeddedRuntime
 import com.jarvis.assistant.runtime.RuntimeConfig
+import com.jarvis.assistant.voice.SpeechIntent
+import com.jarvis.assistant.voice.SpeechRecognitionPolicy
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -34,6 +36,12 @@ class AiRouter(
     }
 
     override fun plan(task: String, kind: TaskKind): List<ModelProfile> {
+        // Do not send ordinary conversation or untrusted fragments into the phone-control agent.
+        // Explicit device actions (including sensitive ones) still enter the agent's confirmation gates.
+        if (kind == TaskKind.AGENT) {
+            val intent = SpeechRecognitionPolicy.classifyIntent(task)
+            if (intent == SpeechIntent.CONVERSATION || intent == SpeechIntent.AMBIGUOUS) return emptyList()
+        }
         val embedded = builtin()
         val online = Connectivity.isOnline(context)
         val saved = selectSavedProfiles(
