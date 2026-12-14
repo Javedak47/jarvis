@@ -26,6 +26,15 @@ class TaskRecoveryPolicyTest {
         assertFalse(TaskRecoveryPolicy.mayContinueAfterSideEffect("type_text"))
     }
 
+    @Test fun unresolvedDurableSideEffectRequiresFreshConfirmation() {
+        assertTrue(TaskRecoveryPolicy.requiresFreshConfirmation(pendingSideEffectIntent = true))
+        assertFalse(TaskRecoveryPolicy.requiresFreshConfirmation(pendingSideEffectIntent = false))
+    }
+
+    @Test fun sideEffectsAreNeverAutomaticallyRetried() {
+        assertFalse(TaskRecoveryPolicy.mayAutoRetrySideEffect())
+    }
+
     @Test fun retryBudgetIsBoundedAndOnlyForTransientFailures() {
         assertEquals(1, TaskRecoveryPolicy.retryBudget(RecoveryErrorKind.TRANSIENT))
         assertEquals(0, TaskRecoveryPolicy.retryBudget(RecoveryErrorKind.PERMANENT))
