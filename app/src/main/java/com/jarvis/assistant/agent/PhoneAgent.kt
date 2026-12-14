@@ -28,6 +28,12 @@ interface AgentHost {
 
     /** Called after the agent did something that cannot be taken back (a message was sent, a call placed). */
     fun onIrreversible() {}
+    /** Read from durable storage at task start; true means an earlier action has an uncertain outcome. */
+    val requiresFreshSideEffectConfirmation: Boolean get() = false
+    /** Must synchronously persist an intent before the action is dispatched. */
+    fun persistSideEffectIntent(): Boolean { onIrreversible(); return true }
+    /** Resolve the intent only after a successful post-action screen observation. */
+    fun resolveSideEffectIntent(): Boolean = true
 }
 
 data class AgentResult(val success: Boolean, val summary: String)
@@ -59,10 +65,13 @@ class PhoneAgent(
 
     /** Once a possibly irreversible action starts, model failover must not replay the task. */
     private var irreversibleActionStarted = false
+    /** Loaded once per task. A pending journal entry forces a new, screen-bound yes even for Send. */
+    private var recoveryConfirmationRequired = false
 
-    private fun markIrreversibleStarted() {
+    private fun markIrreversibleStarted(): Boolean {
+        if (!host.persistSideEffectIntent()) return false
         irreversibleActionStarted = true
-        host.onIrreversible()
+        return true
     }
 
     /** What was asked and answered just before, so follow-ups ("and tell her I'll be late") make sense. */
@@ -79,6 +88,7 @@ class PhoneAgent(
         confirmation.invalidate()
         actionLog.clear()
         irreversibleActionStarted = false
+        recoveryConfirmationRequired = host.requiresFreshSideEffectConfirmation
         earlier = if (conversation.isEmpty()) "" else
             "Earlier in this conversation (oldest first):\n" +
                 conversation.joinToString("\n") { (asked, replied) -> "- The person asked: \"$asked\". You replied: \"$replied\"" } +
@@ -150,7 +160,7 @@ class PhoneAgent(
         val name = profile.name
         compact = Endpoints.isLoopback(config.baseUrl)
         val sessionStartedAt = android.os.SystemClock.elapsedRealtime()
-        val session = Llm.newSession(config, staticPrompt(compact, settings.confirmSensitive), toolSpecs(compact, canScreenshot))
+        val session = Llm.newSession(config, staticPrompt(compact, settings.confirmSensitive || recoveryConfirmationRequired), toolSpecs(compact, canScreenshot))
         session.onStatus { host.status(it) }
         Log.i(TAG, "session_create=${android.os.SystemClock.elapsedRealtime() - sessionStartedAt}ms")
         host.attachSession(session)
@@ -241,28 +251,37 @@ class PhoneAgent(
             var settleMs = 900L
             var waitMs = 0L
             var image: ByteArray? = null
+            var sideEffectIntentWritten = false
             val message = when (call.name) {
                 "tap" -> {
                     val id = a.getInt("element_id")
                     val label = a11y.labelOf(id)
                     val kind = SensitiveActions.kindForLabel(label)
                     val approvalFingerprint = a11y.screenFingerprint()
-                    val confirmed = if (settings.confirmSensitive && kind != null) {
-                        confirmation.consume(kind, approvalFingerprint, a11y.targetDescriptor(id))
+                    val ordinarySend = SensitiveActions.isOrdinarySendLabel(label)
+                    val mustConfirm = settings.confirmSensitive && kind != null || recoveryConfirmationRequired && ordinarySend
+                    val confirmationKind = kind ?: if (recoveryConfirmationRequired && ordinarySend) SensitiveActions.ActionKind.SEND else null
+                    val confirmed = if (mustConfirm && confirmationKind != null) {
+                        confirmation.consume(confirmationKind, approvalFingerprint, a11y.targetDescriptor(id))
                     } else {
                         confirmation.invalidate()
-                        !settings.confirmSensitive
+                        !mustConfirm && !settings.confirmSensitive
                     }
-                    if (settings.confirmSensitive && kind != null && !confirmed) {
+                    if (mustConfirm && !confirmed) {
                         settleMs = 0
                         "Blocked: tapping \"$label\" needs a fresh yes for this exact action and unchanged screen. " +
                             "Prepare the recipient and content first, then use ask_user immediately before tapping."
                     } else {
-                        val mayCauseSideEffect = settings.confirmSensitive && kind != null || SensitiveActions.isOrdinarySendLabel(label)
-                        if (mayCauseSideEffect) markIrreversibleStarted()
-                        a11y.tap(id, { !host.isCancelled }, confirmed = confirmed,
-                            approvedKind = if (confirmed) kind else null,
-                            expectedScreenFingerprint = approvalFingerprint.takeIf { settings.confirmSensitive && confirmed })
+                        val mayCauseSideEffect = settings.confirmSensitive && kind != null || ordinarySend
+                        if (mayCauseSideEffect && !markIrreversibleStarted()) {
+                            settleMs = 0
+                            "Blocked: Jarvis could not safely save the action checkpoint, so no action was attempted."
+                        } else {
+                            sideEffectIntentWritten = mayCauseSideEffect
+                            a11y.tap(id, { !host.isCancelled }, confirmed = confirmed,
+                                approvedKind = if (confirmed) confirmationKind else null,
+                                expectedScreenFingerprint = approvalFingerprint.takeIf { mustConfirm && confirmed })
+                        }
                     }
                 }
                 "long_press" -> {
@@ -281,22 +300,30 @@ class PhoneAgent(
                     val label = a11y.labelAt(x, y)
                     val kind = SensitiveActions.kindForLabel(label)
                     val approvalFingerprint = a11y.screenFingerprint()
-                    val confirmed = if (settings.confirmSensitive && kind != null) {
-                        confirmation.consume(kind, approvalFingerprint, a11y.targetDescriptorAt(x, y))
+                    val ordinarySend = SensitiveActions.isOrdinarySendLabel(label)
+                    val mustConfirm = settings.confirmSensitive && kind != null || recoveryConfirmationRequired && ordinarySend
+                    val confirmationKind = kind ?: if (recoveryConfirmationRequired && ordinarySend) SensitiveActions.ActionKind.SEND else null
+                    val confirmed = if (mustConfirm && confirmationKind != null) {
+                        confirmation.consume(confirmationKind, approvalFingerprint, a11y.targetDescriptorAt(x, y))
                     } else {
                         confirmation.invalidate()
-                        !settings.confirmSensitive
+                        !mustConfirm && !settings.confirmSensitive
                     }
-                    if (settings.confirmSensitive && kind != null && !confirmed) {
+                    if (mustConfirm && !confirmed) {
                         settleMs = 0
                         "Blocked: that point needs a fresh yes for the matching action and unchanged screen. " +
                             "Use ask_user immediately before tapping."
                     } else {
-                        val mayCauseSideEffect = settings.confirmSensitive && kind != null || SensitiveActions.isOrdinarySendLabel(label)
-                        if (mayCauseSideEffect) markIrreversibleStarted()
-                        a11y.tapPoint(x, y, confirmed = confirmed,
-                            approvedKind = if (confirmed) kind else null,
-                            expectedScreenFingerprint = approvalFingerprint.takeIf { settings.confirmSensitive && confirmed })
+                        val mayCauseSideEffect = settings.confirmSensitive && kind != null || ordinarySend
+                        if (mayCauseSideEffect && !markIrreversibleStarted()) {
+                            settleMs = 0
+                            "Blocked: Jarvis could not safely save the action checkpoint, so no action was attempted."
+                        } else {
+                            sideEffectIntentWritten = mayCauseSideEffect
+                            a11y.tapPoint(x, y, confirmed = confirmed,
+                                approvedKind = if (confirmed) confirmationKind else null,
+                                expectedScreenFingerprint = approvalFingerprint.takeIf { mustConfirm && confirmed })
+                        }
                     }
                 }
                 "swipe" -> {
@@ -306,16 +333,19 @@ class PhoneAgent(
                     if (!confirmed) {
                         settleMs = 0
                         "Blocked: custom swipe cannot be approved safely yet. Use scroll for ordinary scrolling, or perform this swipe manually."
-                    } else if (a11y.swipe(
-                            a.getDouble("x1").toFloat(), a.getDouble("y1").toFloat(),
-                            a.getDouble("x2").toFloat(), a.getDouble("y2").toFloat(),
-                            a.optLong("duration_ms", 400).coerceIn(50, 3000),
-                            confirmed = true,
-                            expectedScreenFingerprint = approvalFingerprint.takeIf { settings.confirmSensitive },
-                        )) {
-                        if (settings.confirmSensitive) markIrreversibleStarted()
-                        "Swiped."
-                    } else "Swipe failed."
+                    } else if (!markIrreversibleStarted()) {
+                        settleMs = 0
+                        "Swipe blocked because its safety checkpoint could not be saved."
+                    } else {
+                        sideEffectIntentWritten = true
+                        if (a11y.swipe(
+                                a.getDouble("x1").toFloat(), a.getDouble("y1").toFloat(),
+                                a.getDouble("x2").toFloat(), a.getDouble("y2").toFloat(),
+                                a.optLong("duration_ms", 400).coerceIn(50, 3000),
+                                confirmed = true,
+                                expectedScreenFingerprint = approvalFingerprint.takeIf { settings.confirmSensitive },
+                            )) "Swiped." else "Swipe failed."
+                    }
                 }
                 "type_text" -> a11y.typeText(a.optIntOrNull("element_id"), a.getString("text"), a.optBoolean("press_enter", false))
                 "scroll" -> a11y.scroll(a.optIntOrNull("element_id"), a.optString("direction", "down"))
@@ -371,6 +401,7 @@ class PhoneAgent(
             }
             if (host.isCancelled || message == SensitiveActions.MANUAL) return ToolOutput(call.id, message)
             val screen = observe(a11y)
+            if (sideEffectIntentWritten && host.resolveSideEffectIntent()) recoveryConfirmationRequired = false
             Log.i(TAG, "tool=${call.name} action=${actionMs}ms wait=${waitMs}ms total=${android.os.SystemClock.elapsedRealtime() - toolStartedAt}ms")
             ToolOutput(call.id, "$message\n\n$screen", imageJpeg = image)
         } catch (e: Exception) {
