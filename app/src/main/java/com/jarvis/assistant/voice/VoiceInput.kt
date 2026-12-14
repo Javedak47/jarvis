@@ -133,8 +133,13 @@ class VoiceInput private constructor(
 
     // Automatic gain: a normal or quiet voice is lifted to the level the models handle well. See [MicGain].
     @Volatile var autoGain = true
+    /** User-configured threshold sensitivity; read on the audio thread. */
+    @Volatile var micSensitivity = 1.0f
+    /** Enables room-noise learning; ASR/VAD remains active when disabled. */
+    @Volatile var adaptiveNoise = true
     private val micGain = MicGain() // audio thread only
     val gain get() = if (autoGain) micGain.gain else 1f
+    private fun speechThreshold() = SpeechRecognitionPolicy.speechThreshold(noiseFloor, gain, micSensitivity, adaptiveNoise)
 
     // Command state, touched by the audio thread and main thread.
     private val lock = Any()
@@ -522,10 +527,10 @@ class VoiceInput private constructor(
                 val samples = FloatArray(n) { pcm[it] / 32768f }
                 // The room's noise is learnt only while waiting for the wake word, not from a command or Jarvis's own voice.
                 val waiting = speakingWords == null && synchronized(lock) { command == null && !capturing }
-                val rawLevel = if (autoGain) micGain.process(samples, learn = waiting) else rms(samples)
+                val rawLevel = if (autoGain) micGain.process(samples, learn = waiting && adaptiveNoise) else rms(samples)
                 val level = rawLevel * gain
                 this.level = (level * 8).coerceAtMost(1f)
-                if (level > SpeechRecognitionPolicy.speechThreshold(noiseFloor, gain)) speechSinceWake = true
+                if (level > speechThreshold()) speechSinceWake = true
 
                 val (session, backlog) = synchronized(lock) {
                     val c = command
