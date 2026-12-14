@@ -16,6 +16,12 @@ class HindiSpeechModelTest {
         assertTrue(config.modelConfig.tokens.endsWith(HindiSpeechModel.TOKENS))
         assertEquals(2, config.modelConfig.numThreads)
     }
+    @Test fun exposesIndiaMarketHinglishContextHints() {
+        assertTrue(HindiSpeechModel.CONTEXT_HINTS.contains("YouTube"))
+        assertTrue(HindiSpeechModel.CONTEXT_HINTS.contains("WhatsApp"))
+        assertTrue(HindiSpeechModel.CONTEXT_HINTS.contains("kholo"))
+        assertTrue(HindiSpeechModel.CONTEXT_HINTS.contains("message bhejo"))
+    }
     @Test fun installationRequiresEveryNonEmptyModelAsset() {
         val directory = createTempDir()
         try {
