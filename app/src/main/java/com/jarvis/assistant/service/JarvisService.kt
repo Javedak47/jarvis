@@ -35,6 +35,7 @@ import com.jarvis.assistant.agent.AgentResult
 import com.jarvis.assistant.agent.ChatSession
 import com.jarvis.assistant.agent.RateLimited
 import com.jarvis.assistant.ai.AiMode
+import com.jarvis.assistant.ai.Connectivity
 import com.jarvis.assistant.ai.AiRouter
 import com.jarvis.assistant.ai.Endpoints
 import com.jarvis.assistant.ai.LocalServerManager
@@ -590,8 +591,7 @@ class JarvisService : Service() {
         if (models.isEmpty()) {
             return AgentResult(
                 false,
-                if (settings.modelsInOrder().isEmpty()) "No AI model is set up yet."
-                else "None of your models can be used in ${settings.aiMode.name.lowercase()} mode.",
+                aiRouter.emptyPlanReason(),
             )
         }
 
@@ -604,9 +604,11 @@ class JarvisService : Service() {
                 return AgentResult(false, "Cancelled.")
             }
 
-            val config = profile.toConfig()
+            val config = profile.toConfig().copy(networkAvailable = {
+                settings.aiMode != AiMode.OFFLINE && Connectivity.isOnline(this@JarvisService)
+            })
             if (config.preset.needsKey && config.apiKey.isBlank()) {
-                note("${profile.name} has no API key")
+                note("Saved API Key पढ़ी नहीं जा सकी—कृपया Models में जाकर API Key दोबारा Save करें।")
                 continue
             }
 

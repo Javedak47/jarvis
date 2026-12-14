@@ -113,6 +113,7 @@ data class ProviderConfig(
     /** Claude only: "low" | "medium" | "high" | "xhigh" | "max" | "" (omit). */
     val effort: String,
     internal val runtimeClient: OkHttpClient? = null,
+    internal val networkAvailable: (() -> Boolean)? = null,
 )
 
 class Settings(context: Context, preferencesName: String = "jarvis") {
