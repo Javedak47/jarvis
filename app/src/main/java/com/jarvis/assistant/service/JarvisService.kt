@@ -465,9 +465,12 @@ class JarvisService : Service() {
             SpeechRecognitionRoute.BUNDLED_OFFLINE_HINDI -> {
                 voice.start()
                 voice.listenForHindiCommand(if (followUp) FOLLOW_UP_MS else 7000) { text ->
-                    if (text == null && settings.aiMode != AiMode.OFFLINE && !locked) {
+                    if (text == null) {
                         voice.stop()
-                        google.listen(googleLanguage()) { fallback -> onHeard(fallback, followUp, interrupted) }
+                        val fallback: (String?) -> Unit = { heard -> onHeard(heard, followUp, interrupted) }
+                        if (settings.aiMode == AiMode.OFFLINE) google.listenOnDevice(googleLanguage(), fallback)
+                        else if (!locked) google.listen(googleLanguage(), fallback)
+                        else fallback(null)
                     } else onHeard(text, followUp, interrupted)
                 }
                 if (promptIfQuiet) main.postDelayed({
