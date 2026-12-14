@@ -1,6 +1,13 @@
 package com.jarvis.assistant.ui
 
 import android.Manifest
+import android.content.Intent
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
+import android.os.Build
+import android.provider.Settings as AndroidSettings
+import android.net.Uri
+import java.util.Calendar
 import android.os.Bundle
 import android.text.InputFilter
 import android.text.InputType
@@ -23,12 +30,24 @@ import com.jarvis.assistant.router.FastActionExecutor
 import com.jarvis.assistant.routines.Routine
 import com.jarvis.assistant.routines.RoutineStep
 import com.jarvis.assistant.routines.RoutineStore
+import com.jarvis.assistant.routines.RoutineSchedule
+import com.jarvis.assistant.routines.RoutineScheduleStore
+import com.jarvis.assistant.routines.RoutineAlarmScheduler
 import com.jarvis.assistant.service.JarvisService
 import org.json.JSONObject
 
 class RoutinesActivity : AppCompatActivity() {
+    companion object { const val EXTRA_RUN_SCHEDULED_ROUTINE = "run_scheduled_routine" }
     private lateinit var ui: ActivityRoutinesBinding
     private val store by lazy { RoutineStore(this) }
+    private val schedules by lazy { RoutineScheduleStore(this) }
+    private var pendingSchedule: RoutineSchedule? = null
+    private val notifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        val schedule = pendingSchedule
+        pendingSchedule = null
+        if (granted && schedule != null) commitSchedule(schedule)
+        else if (schedule != null) toast(R.string.routine_notifications_needed)
+    }
     private val actions by lazy { FastActionExecutor(this, Settings(this)) { null } }
     private var draft: Routine? = null
     private var pendingRun: String? = null
@@ -53,6 +72,15 @@ class RoutinesActivity : AppCompatActivity() {
         })
         ui.toolbar.setNavigationOnClickListener { onBackPressedDispatcher.onBackPressed() }
         render()
+        intent.getStringExtra(EXTRA_RUN_SCHEDULED_ROUTINE)?.let { name ->
+            intent.removeExtra(EXTRA_RUN_SCHEDULED_ROUTINE)
+            ui.root.post { if (!isFinishing) runRoutine(name) }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        RoutineAlarmScheduler.restore(this)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -86,8 +114,27 @@ class RoutinesActivity : AppCompatActivity() {
                 row.addView(button(getString(R.string.routine_run)) { runRoutine(routine.name) }.apply {
                     contentDescription = getString(R.string.routine_run_named, routine.name)
                 })
+                row.addView(button(getString(R.string.routine_schedule)) { chooseSchedule(routine) })
                 val steps = routine.steps.joinToString("\n") { it.label(this) }
-                ui.content.addView(TextView(this).apply { text = steps; setPadding(0, 0, 0, dp(16)) })
+                ui.content.addView(TextView(this).apply { text = steps; setPadding(0, 0, 0, dp(8)) })
+                schedules.all().filter { it.routineId == routine.id }.forEach { scheduled ->
+                    val whenText = if (scheduled.daily) {
+                        getString(R.string.routine_daily_at, scheduled.hour, scheduled.minute.toString().padStart(2, '0'))
+                    } else {
+                        java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(java.util.Date(scheduled.triggerAtMillis))
+                    }
+                    val scheduleRow = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+                    scheduleRow.addView(TextView(this).apply {
+                        text = getString(R.string.routine_scheduled_label, whenText)
+                    }, LinearLayout.LayoutParams(0, -2, 1f))
+                    scheduleRow.addView(button(getString(R.string.routine_cancel_schedule)) {
+                        RoutineAlarmScheduler.cancel(this, scheduled.id)
+                        schedules.remove(scheduled.id)
+                        render()
+                    })
+                    ui.content.addView(scheduleRow)
+                }
+                ui.content.addView(TextView(this).apply { setPadding(0, 0, 0, dp(12)) })
             }
             ui.content.addView(button(getString(R.string.routine_create)) { draft = Routine.create(); render() })
             return
@@ -128,7 +175,11 @@ class RoutinesActivity : AppCompatActivity() {
             ui.content.addView(button(getString(R.string.delete)) {
                 MaterialAlertDialogBuilder(this).setMessage(getString(R.string.routine_delete_ask, item.name))
                     .setNegativeButton(R.string.cancel, null)
-                    .setPositiveButton(R.string.delete) { _, _ -> store.delete(item.id); showList() }.show()
+                    .setPositiveButton(R.string.delete) { _, _ ->
+                        RoutineAlarmScheduler.cancelRoutine(this, item.id)
+                        store.delete(item.id)
+                        showList()
+                    }.show()
             })
         }
     }
@@ -138,7 +189,10 @@ class RoutinesActivity : AppCompatActivity() {
         MaterialAlertDialogBuilder(this).setTitle(item.name).setMessage(lines.joinToString("\n"))
             .setNegativeButton(R.string.back, null)
             .setPositiveButton(R.string.save) { _, _ ->
-                if (store.save(item)) showList() else toast(R.string.routine_duplicate)
+                if (store.save(item)) {
+                    schedules.updateRoutine(item.id, item.name)
+                    showList()
+                } else toast(R.string.routine_duplicate)
             }.show()
     }
 
@@ -213,6 +267,83 @@ class RoutinesActivity : AppCompatActivity() {
                     }.show()
             }
         }.start()
+    }
+
+
+    private fun chooseSchedule(routine: Routine) {
+        MaterialAlertDialogBuilder(this).setTitle(R.string.routine_schedule)
+            .setItems(arrayOf(getString(R.string.routine_once), getString(R.string.routine_every_day))) { _, which ->
+                if (which == 0) {
+                    val now = Calendar.getInstance()
+                    DatePickerDialog(this, { _, year, month, day ->
+                        val date = Calendar.getInstance().apply {
+                            set(year, month, day, 0, 0, 0)
+                            set(Calendar.MILLISECOND, 0)
+                        }
+                        pickScheduleTime(routine, false, date)
+                    }, now.get(Calendar.YEAR), now.get(Calendar.MONTH), now.get(Calendar.DAY_OF_MONTH)).apply {
+                        datePicker.minDate = System.currentTimeMillis() - 1000
+                    }.show()
+                } else pickScheduleTime(routine, true, null)
+            }.show()
+    }
+
+    private fun pickScheduleTime(routine: Routine, daily: Boolean, date: Calendar?) {
+        val now = Calendar.getInstance()
+        val initial = if (daily) now else (date ?: now).clone() as Calendar
+        if (!daily) {
+            initial.set(Calendar.HOUR_OF_DAY, now.get(Calendar.HOUR_OF_DAY))
+            initial.set(Calendar.MINUTE, now.get(Calendar.MINUTE))
+            initial.add(Calendar.MINUTE, 5)
+        }
+        TimePickerDialog(this, { _, hour, minute ->
+            val schedule = if (daily) {
+                RoutineSchedule.daily(routine, hour, minute)
+            } else {
+                val at = (date ?: Calendar.getInstance()).apply {
+                    set(Calendar.HOUR_OF_DAY, hour)
+                    set(Calendar.MINUTE, minute)
+                    set(Calendar.SECOND, 0)
+                    set(Calendar.MILLISECOND, 0)
+                }.timeInMillis
+                if (at <= System.currentTimeMillis()) {
+                    toast(R.string.routine_choose_future_time)
+                    return@TimePickerDialog
+                }
+                RoutineSchedule.once(routine, at)
+            }
+            if (Build.VERSION.SDK_INT >= 33 &&
+                androidx.core.content.ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                pendingSchedule = schedule
+                notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else commitSchedule(schedule)
+        }, initial.get(Calendar.HOUR_OF_DAY), initial.get(Calendar.MINUTE),
+            android.text.format.DateFormat.is24HourFormat(this)).show()
+    }
+
+    private fun commitSchedule(schedule: RoutineSchedule) {
+        schedules.save(schedule)
+        RoutineAlarmScheduler.schedule(this, schedule)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            !getSystemService(android.app.AlarmManager::class.java).canScheduleExactAlarms()) {
+            MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.routine_exact_alarm_title)
+                .setMessage(R.string.routine_exact_alarm_body)
+                .setNegativeButton(R.string.routine_use_approximate) { _, _ ->
+                    toast(R.string.routine_saved_approximate)
+                    render()
+                }
+                .setPositiveButton(R.string.routine_enable_exact) { _, _ ->
+                    runCatching {
+                        startActivity(Intent(AndroidSettings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                            Uri.parse("package:$packageName")))
+                    }.onFailure { toast(R.string.routine_saved_approximate) }
+                    render()
+                }.show()
+        } else {
+            toast(R.string.routine_saved)
+            render()
+        }
     }
 
     private fun runRoutine(name: String) {

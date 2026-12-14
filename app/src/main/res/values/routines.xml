@@ -42,4 +42,23 @@
     <string name="routine_not_found">I couldn’t find that routine. Check its name in Home → Routines.</string>
     <string name="routine_voice_hint">Say the routine name or type it on Home.</string>
     <string name="routine_volume_failed">Android couldn’t set the requested media volume.</string>
+
+    <string name="routine_schedule">Schedule</string>
+    <string name="routine_once">Once</string>
+    <string name="routine_every_day">Every day</string>
+    <string name="routine_daily_at">Daily at %1$02d:%2$s</string>
+    <string name="routine_scheduled_label">Scheduled: %1$s</string>
+    <string name="routine_cancel_schedule">Cancel</string>
+    <string name="routine_choose_future_time">Choose a time in the future.</string>
+    <string name="routine_saved">Reminder scheduled.</string>
+    <string name="routine_saved_approximate">Reminder saved. Android may deliver it a little later because exact-alarm access is off.</string>
+    <string name="routine_notifications_needed">Allow Jarvis notifications to receive routine reminders.</string>
+    <string name="routine_reminder_channel">Routine reminders</string>
+    <string name="routine_reminder_title">%1$s is ready</string>
+    <string name="routine_reminder_body">Tap to open Jarvis and run this routine.</string>
+
+    <string name="routine_exact_alarm_title">Enable precise reminders?</string>
+    <string name="routine_exact_alarm_body">Android currently allows approximate alarms only. You can enable Jarvis under Settings → Alarms &amp; reminders for more accurate timing, or keep the approximate reminder.</string>
+    <string name="routine_enable_exact">Open settings</string>
+    <string name="routine_use_approximate">Use approximate</string>
 </resources>
