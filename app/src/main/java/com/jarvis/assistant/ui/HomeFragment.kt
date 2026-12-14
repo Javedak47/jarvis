@@ -13,6 +13,7 @@ import com.jarvis.assistant.CrashReporter
 import com.jarvis.assistant.R
 import com.jarvis.assistant.Settings
 import com.jarvis.assistant.memory.MemoryActivity
+import com.jarvis.assistant.memory.ChatStore
 import com.jarvis.assistant.databinding.FragmentHomeBinding
 import com.jarvis.assistant.service.JarvisService
 import com.jarvis.assistant.runtime.EmbeddedRuntime
@@ -36,7 +37,12 @@ class HomeFragment : Fragment() {
         ui.talkButton.setOnClickListener { startJarvis(JarvisService.ACTION_LISTEN) }
         ui.routinesButton.setOnClickListener { startActivity(Intent(requireContext(), RoutinesActivity::class.java)) }
         ui.historyButton.setOnClickListener {
-            startActivity(Intent(requireContext(), MemoryActivity::class.java).putExtra(MemoryActivity.EXTRA_HISTORY, true))
+            val conversationId = ChatStore.get(requireContext()).activeConversationId()
+            startActivity(
+                Intent(requireContext(), MemoryActivity::class.java)
+                    .putExtra(MemoryActivity.EXTRA_HISTORY, true)
+                    .putExtra(MemoryActivity.EXTRA_CONVERSATION_ID, conversationId)
+            )
         }
         ui.chatsButton.setOnClickListener {
             startActivity(Intent(requireContext(), ChatsActivity::class.java))
