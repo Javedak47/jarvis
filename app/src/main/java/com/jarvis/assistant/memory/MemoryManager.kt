@@ -266,15 +266,16 @@ class MemoryManager(context: Context) {
      * Builds a concise prompt context with stored preferences and facts
      * to inject into the LLM system prompt without overflowing the context.
      */
-    fun getPromptContext(): String {
-        val items = getAllMemories().take(10)
-        if (items.isEmpty()) return ""
-        val sb = StringBuilder("USER PREFERENCES & LEARNED FACTS:\n")
-        items.forEach { item ->
-            sb.append("- ").append(item.key).append(": ").append(item.value).append("\n")
-        }
-        return sb.toString().trim()
-    }
+    /**
+     * Durable memories are currently legacy/global rows with no conversation owner.
+     * Never inject them into a model prompt until callers provide an explicit,
+     * validated conversation scope and the database migration is complete.
+     *
+     * The records remain available in the Memories UI/export for user management.
+     * App aliases and speech corrections continue through their separate global
+     * command-vocabulary APIs and are not part of this prompt context.
+     */
+    fun getPromptContext(): String = ""
 
     companion object {
         private const val TAG = "MemoryManager"
