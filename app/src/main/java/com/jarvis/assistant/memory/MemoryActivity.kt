@@ -19,11 +19,16 @@ import java.util.concurrent.Executors
 import android.net.Uri
 
 /**
- * Everything Jarvis has been asked to remember: notes and taught app names. Tap a note to edit it, hold any row to
- * delete it. All of it is stored on this phone only.
+ * Memory manager. Without a conversation extra this is explicitly device-wide;
+ * with one, private facts and task history are limited to that conversation.
  */
 class MemoryActivity : AppCompatActivity() {
     private val historyOnly by lazy { intent.getBooleanExtra(EXTRA_HISTORY, false) }
+    private val conversationId by lazy {
+        if (intent.hasExtra(EXTRA_CONVERSATION_ID)) intent.getLongExtra(EXTRA_CONVERSATION_ID, -1L)
+            .takeIf { it > 0L }?.toString() else null
+    }
+    private val scoped get() = conversationId != null
     private lateinit var store: MemoryStore
     private lateinit var list: ListView
     private lateinit var empty: TextView
@@ -54,19 +59,26 @@ class MemoryActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         store = MemoryStore.get(this)
-
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(color(R.color.bg))
             setPadding(dp(18), dp(24), dp(18), dp(12))
         }
         root.addView(TextView(this).apply {
-            text = getString(if (historyOnly) R.string.task_history else R.string.memories)
+            text = when {
+                historyOnly -> getString(R.string.task_history)
+                scoped -> "Memories in this conversation"
+                else -> getString(R.string.memories) + " · This device"
+            }
             textSize = 28f
             setTextColor(color(R.color.text))
         })
         root.addView(TextView(this).apply {
-            text = getString(if (historyOnly) R.string.history_intro else R.string.memories_intro)
+            text = when {
+                scoped -> "Only notes and task history owned by this chat are shown. App aliases are shared across Jarvis."
+                historyOnly -> getString(R.string.history_intro)
+                else -> "Device-wide manager: notes from all conversations are shown together. Changes and deletion here affect this device."
+            }
             textSize = 13f
             setTextColor(color(R.color.text_dim))
             setPadding(0, dp(6), 0, dp(12))
@@ -84,38 +96,39 @@ class MemoryActivity : AppCompatActivity() {
         }
         root.addView(list)
         root.addView(TextView(this).apply {
-            text = getString(R.string.export_memories)
+            text = getString(R.string.export_memories) + if (scoped) " · This conversation" else " · Entire device"
             setTextColor(color(R.color.text))
             setPadding(0, dp(12), 0, dp(12))
             setOnClickListener { confirmExport() }
         })
         root.addView(TextView(this).apply {
-            text = getString(if (historyOnly) R.string.clear_history else R.string.delete_everything)
+            text = getString(if (historyOnly) R.string.clear_history else R.string.delete_everything) +
+                if (scoped) " · This conversation" else " · Entire device"
             setTextColor(color(R.color.danger))
             setPadding(0, dp(12), 0, dp(12))
             setOnClickListener { confirmClear() }
         })
         setContentView(root)
         root.padForSystemBars()
-
         list.setOnItemClickListener { _, _, position, _ -> edit(items[position]) }
         list.setOnItemLongClickListener { _, _, position, _ -> confirmDelete(items[position]); true }
     }
 
-    override fun onResume() {
-        super.onResume()
-        refresh()
-    }
-
-    override fun onDestroy() {
-        io.shutdown()
-        super.onDestroy()
-    }
+    override fun onResume() { super.onResume(); refresh() }
+    override fun onDestroy() { io.shutdown(); super.onDestroy() }
 
     private fun refresh() {
         if (isFinishing || isDestroyed) return
         io.execute {
-            val result = runCatching { if (historyOnly) store.history() else store.all() }
+            val result = runCatching {
+                when {
+                    scoped -> store.allForConversation(conversationId).filter {
+                        if (historyOnly) it.kind == MemoryStore.Kind.TASK else true
+                    }
+                    historyOnly -> store.history()
+                    else -> store.all()
+                }
+            }
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 val loaded = result.getOrElse {
@@ -135,42 +148,47 @@ class MemoryActivity : AppCompatActivity() {
             return
         }
         if (item.kind != MemoryStore.Kind.FACT) {
-            confirmDelete(item)
+            if (scoped) Toast.makeText(this, "App aliases are shared device-wide.", Toast.LENGTH_SHORT).show()
+            else confirmDelete(item)
             return
         }
         val input = EditText(this).apply { setText(item.title); setSelection(text.length) }
-        AlertDialog.Builder(this)
-            .setTitle(R.string.edit_note)
-            .setView(input)
+        AlertDialog.Builder(this).setTitle(R.string.edit_note).setView(input)
             .setPositiveButton(R.string.save) { _, _ ->
                 val text = input.text.toString()
-                updateStore { store.updateFact(item.id, text) }
-            }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
+                updateStore {
+                    if (scoped) store.updateFactForConversation(item.id, text, conversationId!!)
+                    else store.updateFact(item.id, text)
+                }
+            }.setNegativeButton(R.string.cancel, null).show()
     }
 
     private fun confirmDelete(item: MemoryStore.Item) {
+        if (scoped && item.kind == MemoryStore.Kind.ALIAS) {
+            Toast.makeText(this, "App aliases are shared device-wide.", Toast.LENGTH_SHORT).show()
+            return
+        }
         AlertDialog.Builder(this)
             .setMessage(getString(R.string.delete_memory, MemoryLabels.title(this, item)))
-            .setPositiveButton(R.string.delete) { _, _ -> updateStore { store.delete(item.kind, item.id) } }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
+            .setPositiveButton(R.string.delete) { _, _ ->
+                updateStore {
+                    if (scoped) store.deleteForConversation(item.kind, item.id, conversationId!!)
+                    else store.delete(item.kind, item.id)
+                }
+            }.setNegativeButton(R.string.cancel, null).show()
     }
 
     private fun confirmExport() {
-        AlertDialog.Builder(this)
-            .setTitle(R.string.export_memories)
-            .setMessage(R.string.export_memories_warning)
+        AlertDialog.Builder(this).setTitle(R.string.export_memories)
+            .setMessage(if (scoped) "Export only memories and task history from this conversation. Shared app aliases are also included." else R.string.export_memories_warning)
             .setPositiveButton(R.string.continue_export) { _, _ -> exportDocument.launch("jarvis-memory-export.json") }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
+            .setNegativeButton(R.string.cancel, null).show()
     }
 
     private fun writeExport(uri: Uri) {
         io.execute {
             val result = runCatching {
-                val json = store.exportJson(MemoryManager(this))
+                val json = store.exportJson(MemoryManager(this), conversationId)
                 contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use { it.write(json) }
                     ?: error("Could not open selected export destination")
             }
@@ -182,13 +200,20 @@ class MemoryActivity : AppCompatActivity() {
     }
 
     private fun confirmClear() {
-        AlertDialog.Builder(this)
-            .setMessage(if (historyOnly) R.string.confirm_clear_history else R.string.confirm_clear_all)
+        val message = when {
+            scoped -> "Delete all notes and task history belonging only to this conversation? Shared app aliases and other chats will remain."
+            historyOnly -> getString(R.string.confirm_clear_history)
+            else -> getString(R.string.confirm_clear_all)
+        }
+        AlertDialog.Builder(this).setMessage(message)
             .setPositiveButton(R.string.delete) { _, _ ->
-                updateStore { if (historyOnly) store.clearHistory() else store.clearAll() }
-            }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
+                updateStore {
+                    if (scoped) {
+                        store.allForConversation(conversationId).filter { it.kind != MemoryStore.Kind.ALIAS }
+                            .forEach { store.deleteForConversation(it.kind, it.id, conversationId!!) }
+                    } else if (historyOnly) store.clearHistory() else store.clearAll()
+                }
+            }.setNegativeButton(R.string.cancel, null).show()
     }
 
     private fun updateStore(change: () -> Unit) {
@@ -202,7 +227,10 @@ class MemoryActivity : AppCompatActivity() {
         }
     }
 
-    companion object { const val EXTRA_HISTORY = "task_history" }
+    companion object {
+        const val EXTRA_HISTORY = "task_history"
+        const val EXTRA_CONVERSATION_ID = "conversation_id"
+    }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
     private fun color(id: Int) = ContextCompat.getColor(this, id)
