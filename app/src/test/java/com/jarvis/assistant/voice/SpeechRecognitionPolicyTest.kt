@@ -7,6 +7,24 @@ import org.junit.Test
 class SpeechRecognitionPolicyTest {
 
     @Test
+    fun rejectsLowConfidenceTranscript() {
+        assertEquals(false, SpeechRecognitionPolicy.acceptsTranscript("open YouTube", 0.54f))
+        assertEquals(true, SpeechRecognitionPolicy.acceptsTranscript("open YouTube", 0.56f))
+    }
+
+    @Test
+    fun rejectsEmptyAndNoiseLikeTranscript() {
+        assertEquals(false, SpeechRecognitionPolicy.acceptsTranscript("..."))
+        assertEquals(false, SpeechRecognitionPolicy.acceptsTranscript("ha ha ha ha ha ha"))
+    }
+
+    @Test
+    fun allowsPlausibleTranscriptWhenProviderOmitsConfidence() {
+        assertEquals(true, SpeechRecognitionPolicy.acceptsTranscript("WhatsApp kholo"))
+        assertEquals(true, SpeechRecognitionPolicy.acceptsTranscript("वापस जाओ"))
+    }
+
+    @Test
     fun installedHindiOfflineModelUsesSherpa() {
         assertEquals(SpeechRecognitionRoute.BUNDLED_OFFLINE_HINDI, SpeechRecognitionPolicy.select(AiMode.OFFLINE, "hi", false, false, true))
     }
