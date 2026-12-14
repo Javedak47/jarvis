@@ -44,6 +44,14 @@ class SpeechRecognitionPolicyTest {
     }
 
     @Test
+    fun normalizesOnlyKnownHinglishAppSpellings() {
+        assertEquals("Open YouTube", SpeechRecognitionPolicy.normalizeContextHints("Open you tube"))
+        assertEquals("WhatsApp kholo", SpeechRecognitionPolicy.normalizeContextHints("whats app kholo"))
+        assertEquals("Open Instagram", SpeechRecognitionPolicy.normalizeContextHints("Open insta gram"))
+        assertEquals("Open Zomatto", SpeechRecognitionPolicy.normalizeContextHints("Open Zomatto"))
+    }
+
+    @Test
     fun installedHindiOfflineModelUsesSherpa() {
         assertEquals(SpeechRecognitionRoute.BUNDLED_OFFLINE_HINDI, SpeechRecognitionPolicy.select(AiMode.OFFLINE, "hi", false, false, true))
     }
