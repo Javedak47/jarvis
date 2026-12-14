@@ -198,7 +198,11 @@ class RoutineScheduleReceiver : BroadcastReceiver() {
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .build()
-        NotificationManagerCompat.from(context).notify(id.hashCode(), notification)
+        try {
+            NotificationManagerCompat.from(context).notify(id.hashCode(), notification)
+        } catch (_: SecurityException) {
+            // Notification access can be revoked between the permission check and delivery.
+        }
     }
 
     companion object {
