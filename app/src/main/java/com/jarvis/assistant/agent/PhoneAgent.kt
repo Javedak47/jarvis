@@ -252,12 +252,16 @@ class PhoneAgent(
                 if (irreversibleActionStarted && !TaskRecoveryPolicy.mayContinueAfterSideEffect(call.name)) {
                     return Outcome.Done(AgentResult(false, "A sensitive action may already have completed. I stopped further input to prevent a duplicate. Please check the app before giving a new command."))
                 }
-                val output = execute(a11y, call)
+                val requestedApp = call.arguments.optString("name").trim()
+                val singleStepAppLaunch = call.name == "open_app" && turn.toolCalls.size == 1 &&
+                    (FastCommandRouter.parse(task) as? FastCommand.OpenApp)?.name
+                        ?.equals(requestedApp, ignoreCase = true) == true
+                val output = execute(a11y, call, observeAfterAction = !singleStepAppLaunch)
                 if (!hasCurrentAccessibilitySession(a11y)) return disconnectedAccessibilityResult()
                 if (output.text == SensitiveActions.MANUAL) return Outcome.Done(AgentResult(false, SensitiveActions.MANUAL))
                 // A single, explicitly requested app launch is the whole task. Do not feed the
                 // newly opened app screen back to the model or start another Thinking step.
-                if (call.name == "open_app" && turn.toolCalls.size == 1) {
+                if (singleStepAppLaunch) {
                     val opened = output.text.startsWith("Opened ", ignoreCase = true)
                     return Outcome.Done(AgentResult(opened, output.text))
                 }
@@ -269,7 +273,7 @@ class PhoneAgent(
         return Outcome.Done(AgentResult(false, "I ran out of steps before finishing. The task may be partly done."))
     }
 
-    private fun execute(a11y: JarvisAccessibilityService, call: ToolCall): ToolOutput {
+    private fun execute(a11y: JarvisAccessibilityService, call: ToolCall, observeAfterAction: Boolean = true): ToolOutput {
         if (!hasCurrentAccessibilitySession(a11y)) {
             return ToolOutput(call.id, "Jarvis Phone Control disconnected. No phone action was executed.", isError = true)
         }
@@ -433,7 +437,7 @@ class PhoneAgent(
                 waitMs = android.os.SystemClock.elapsedRealtime() - waitStartedAt
             }
             if (host.isCancelled || message == SensitiveActions.MANUAL) return ToolOutput(call.id, message)
-            if (call.name == "open_app") {
+            if (!observeAfterAction) {
                 return ToolOutput(call.id, message, imageJpeg = image)
             }
             val screen = observe(a11y)
