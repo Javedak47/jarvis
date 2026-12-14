@@ -488,25 +488,31 @@ class MemoryStore private constructor(context: Context) :
                 .put("createdAt", item.createdAt).put("updatedAt", item.updatedAt))
         }
         root.put("learnedMemories", learnedMemories)
+        // App aliases and command corrections are device-wide, not owned by a chat.
+        // A conversation export must never disclose them.
         val learnedAliases = org.json.JSONArray()
-        learned.getAllAliases().forEach { item ->
-            learnedAliases.put(org.json.JSONObject().put("id", item.id).put("trigger", item.trigger)
-                .put("target", item.target).put("type", item.type))
+        val corrections = org.json.JSONArray()
+        if (scope == null) {
+            learned.getAllAliases().forEach { item ->
+                learnedAliases.put(org.json.JSONObject().put("id", item.id).put("trigger", item.trigger)
+                    .put("target", item.target).put("type", item.type))
+            }
+            learned.getAllCorrections().forEach { item ->
+                corrections.put(org.json.JSONObject().put("id", item.id).put("phrase", item.phrase)
+                    .put("action", item.action).put("usageCount", item.usageCount))
+            }
         }
         root.put("learnedAliases", learnedAliases)
-        val corrections = org.json.JSONArray()
-        learned.getAllCorrections().forEach { item ->
-            corrections.put(org.json.JSONObject().put("id", item.id).put("phrase", item.phrase)
-                .put("action", item.action).put("usageCount", item.usageCount))
-        }
         root.put("commandCorrections", corrections)
 
         val db = readableDatabase
         val aliases = org.json.JSONArray()
-        db.rawQuery("SELECT id, phrase, target, label, hits, updated FROM alias ORDER BY id", null).use { c ->
-            while (c.moveToNext()) aliases.put(org.json.JSONObject().put("id", c.getLong(0))
-                .put("phrase", c.getString(1)).put("target", c.getString(2)).put("label", c.getString(3))
-                .put("hits", c.getInt(4)).put("updatedAt", c.getLong(5)))
+        if (scope == null) {
+            db.rawQuery("SELECT id, phrase, target, label, hits, updated FROM alias ORDER BY id", null).use { c ->
+                while (c.moveToNext()) aliases.put(org.json.JSONObject().put("id", c.getLong(0))
+                    .put("phrase", c.getString(1)).put("target", c.getString(2)).put("label", c.getString(3))
+                    .put("hits", c.getInt(4)).put("updatedAt", c.getLong(5)))
+            }
         }
         root.put("appAliasesAndPhraseCorrections", aliases)
         val facts = org.json.JSONArray()
