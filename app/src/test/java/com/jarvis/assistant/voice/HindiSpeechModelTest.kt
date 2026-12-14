@@ -16,6 +16,17 @@ class HindiSpeechModelTest {
         assertTrue(config.modelConfig.tokens.endsWith(HindiSpeechModel.TOKENS))
         assertEquals(2, config.modelConfig.numThreads)
     }
+    @Test fun installationRequiresEveryNonEmptyModelAsset() {
+        val directory = createTempDir()
+        try {
+            HindiSpeechModel.KEEP_FILES.forEach { File(directory, it).writeText("model") }
+            assertTrue(HindiSpeechModel.isInstalled(directory))
+            File(directory, HindiSpeechModel.TOKENS).writeText("")
+            assertTrue(!HindiSpeechModel.isInstalled(directory))
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
     @Test fun usesOfficialMultilingualWhisperTinyArchive() {
         assertTrue(HindiSpeechModel.URL.endsWith("/sherpa-onnx-whisper-tiny.tar.bz2"))
         assertEquals(setOf("tiny-encoder.int8.onnx", "tiny-decoder.int8.onnx", "tiny-tokens.txt"), HindiSpeechModel.KEEP_FILES)
