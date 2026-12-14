@@ -865,7 +865,7 @@ class JarvisService : Service() {
         val id = idCounter.incrementAndGet()
         board.start(id, task, type)
         // Pin every request to the conversation active when it was heard, including instant memory actions.
-        chatForTask[id] = chatStore.activeConversationId()
+        if (memoryIntent != null || type != TaskType.INSTANT) chatForTask[id] = chatStore.activeConversationId()
         val keep = !routineRequest && !locked && settings.aiMode != AiMode.OFFLINE && memoryIntent == null && fast !is FastCommand.TypeText && fast !is FastCommand.Dial && fast !is FastCommand.CallContact
         if (keep) history.start(id, task, forContext = type != TaskType.INSTANT)
         if (type != TaskType.INSTANT) {
@@ -900,7 +900,7 @@ class JarvisService : Service() {
                             main.post { deliver(task, id, AgentResult(false, UNLOCK_PROMPT), false, "instant") }
                             return@execute
                         }
-                        fastActions.handleMemory(memoryIntent, chatForTask[id]?.toString()).also {
+                        fastActions.handleMemory(memoryIntent, chatForTask.remove(id)?.toString()).also {
                             if (memoryIntent is MemoryIntent.TeachPhrase) runCatching { phraseMap = memoryStore.phraseCorrections() }
                         }
                     } else {
