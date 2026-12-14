@@ -373,8 +373,11 @@ class MemoryStore private constructor(context: Context) :
         val scope = validConversationId(conversationId) ?: return 0
         val query = what.trim().lowercase()
         if (query.length < 3) return 0
+        // Explicit Forget also removes matching legacy rows that predate conversation IDs.
+        // Those rows are unscoped and cannot be attributed to another chat; retaining them
+        // would make a user's deletion request appear to succeed while the note survives.
         val ids = writableDatabase.rawQuery(
-            "SELECT id FROM fact WHERE conversation_id = ? AND lower(text) LIKE ?",
+            "SELECT id FROM fact WHERE (conversation_id = ? OR conversation_id IS NULL) AND lower(text) LIKE ?",
             arrayOf(scope, "%$query%"),
         ).use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.getLong(0)) } }
         ids.forEach { delete(Kind.FACT, it) }
@@ -543,7 +546,7 @@ class MemoryStore private constructor(context: Context) :
         }
         if (count <= MAX_FACTS) return
         val victims = db.rawQuery(
-            "SELECT id FROM fact WHERE style = 0 AND $scopeClause ORDER BY updated ASC LIMIT ?",
+            "SELECT id FROM fact WHERE style = 0 AND $scopeClause ORDER BY updated ASC, id ASC LIMIT ?",
             scopeArgs + arrayOf((count - MAX_FACTS).toString()),
         ).use {
             val l = ArrayList<Long>()
