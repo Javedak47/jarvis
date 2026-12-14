@@ -50,6 +50,21 @@ class MemoryManagerTest {
     }
 
     @Test
+    fun migratesLegacyLearnedMemoriesAsUnscopedRows() {
+        android.database.sqlite.SQLiteDatabase.create(null).use { db ->
+            db.execSQL("CREATE TABLE memories(id INTEGER PRIMARY KEY, category TEXT NOT NULL, key_text TEXT NOT NULL, value_text TEXT NOT NULL, confidence REAL DEFAULT 1.0, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)")
+            db.execSQL("INSERT INTO memories VALUES (1, 'fact', 'old_key', 'old_value', 1.0, 10, 11)")
+            JarvisDatabaseHelper(ApplicationProvider.getApplicationContext()).onUpgrade(db, 1, 2)
+            db.rawQuery("SELECT key_text, value_text, conversation_id FROM memories WHERE id = 1", null).use {
+                assertTrue(it.moveToFirst())
+                assertEquals("old_key", it.getString(0))
+                assertEquals("old_value", it.getString(1))
+                assertNull(it.getString(2))
+            }
+        }
+    }
+
+    @Test
     fun savesAndResolvesAliases() {
         memory.saveAlias("yt", "YouTube")
         memory.saveAlias("insta", "Instagram")

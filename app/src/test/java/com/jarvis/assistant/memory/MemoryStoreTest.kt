@@ -261,6 +261,27 @@ class MemoryStoreTest {
     }
 
     @Test
+    fun migratesV3MemoryDatabaseWithoutAssigningLegacyRowsToAConversation() {
+        android.database.sqlite.SQLiteDatabase.create(null).use { db ->
+            db.execSQL("CREATE TABLE fact(id INTEGER PRIMARY KEY, text TEXT NOT NULL, style INTEGER NOT NULL DEFAULT 0, updated INTEGER NOT NULL)")
+            db.execSQL("CREATE TABLE task(id INTEGER PRIMARY KEY, text TEXT NOT NULL, ok INTEGER NOT NULL, updated INTEGER NOT NULL, state TEXT, for_context INTEGER NOT NULL DEFAULT 1)")
+            db.execSQL("INSERT INTO fact VALUES (1, 'legacy note', 0, 10)")
+            db.execSQL("INSERT INTO task VALUES (1, 'legacy task', 1, 11, 'Completed', 1)")
+            store.onUpgrade(db, 3, 4)
+            db.rawQuery("SELECT text, conversation_id FROM fact WHERE id = 1", null).use {
+                assertTrue(it.moveToFirst())
+                assertEquals("legacy note", it.getString(0))
+                assertNull(it.getString(1))
+            }
+            db.rawQuery("SELECT text, conversation_id FROM task WHERE id = 1", null).use {
+                assertTrue(it.moveToFirst())
+                assertEquals("legacy task", it.getString(0))
+                assertNull(it.getString(1))
+            }
+        }
+    }
+
+    @Test
     fun migratesTaskRowsThatPredateReplay() {
         android.database.sqlite.SQLiteDatabase.create(null).use { db ->
             db.execSQL("CREATE TABLE task(id INTEGER PRIMARY KEY, text TEXT NOT NULL, ok INTEGER NOT NULL, updated INTEGER NOT NULL)")
@@ -350,7 +371,7 @@ class MemoryStoreTest {
         store.addTaskForConversation("alpha private address lookup task", true, "chat-alpha")
         store.addTaskForConversation("beta private address lookup task", true, "chat-beta")
 
-        assertTrue(store.updateFactForConversation(alpha, "alpha private updated note", "chat-alpha"))
+        assertTrue(store.updateFactForConversation(alpha, "alpha private address updated note", "chat-alpha"))
         assertFalse(store.updateFactForConversation(beta, "wrongly updated", "chat-alpha"))
         assertFalse(store.deleteForConversation(MemoryStore.Kind.FACT, beta, "chat-alpha"))
         assertEquals(2, store.forgetForConversation("private address", "chat-alpha"))

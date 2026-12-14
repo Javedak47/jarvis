@@ -294,7 +294,8 @@ class MemoryManager(context: Context) {
      */
     fun getPromptContext(): String = ""
 
-    fun getPromptContextForConversation(conversationId: String): String {
+    fun getPromptContextForConversation(conversationId: String, toLocal: Boolean, shareWithCloud: Boolean): String {
+        if (!toLocal && !shareWithCloud) return ""
         val items = getAllMemoriesForConversation(conversationId).take(10)
         if (items.isEmpty()) return ""
         return buildString {
