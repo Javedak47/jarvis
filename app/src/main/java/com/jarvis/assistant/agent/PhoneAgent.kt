@@ -12,6 +12,8 @@ import com.jarvis.assistant.ai.ModelGate
 import com.jarvis.assistant.ai.SettingsModelGate
 import com.jarvis.assistant.ai.TaskKind
 import com.jarvis.assistant.persona.ReplyLanguage
+import com.jarvis.assistant.router.FastCommand
+import com.jarvis.assistant.router.FastCommandRouter
 import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -218,6 +220,13 @@ class PhoneAgent(
             }
             val results = mutableListOf<ToolOutput>()
             for (call in listOf(first)) {
+                if (call.name == "open_app") {
+                    val explicit = FastCommandRouter.parse(task) as? FastCommand.OpenApp
+                    val requested = call.arguments.optString("name").trim()
+                    if (explicit == null || !explicit.name.equals(requested, ignoreCase = true)) {
+                        return Outcome.Done(AgentResult(false, "I didn't open an app because the request did not contain an exact, explicit app-launch command."))
+                    }
+                }
                 if (call.name == "finish") {
                     return Outcome.Done(AgentResult(call.arguments.optBoolean("success", true), call.arguments.optString("summary", "Done.")))
                 }
@@ -229,6 +238,12 @@ class PhoneAgent(
                 val output = execute(a11y, call)
                 if (!hasCurrentAccessibilitySession(a11y)) return disconnectedAccessibilityResult()
                 if (output.text == SensitiveActions.MANUAL) return Outcome.Done(AgentResult(false, SensitiveActions.MANUAL))
+                // A single, explicitly requested app launch is the whole task. Do not feed the
+                // newly opened app screen back to the model or start another Thinking step.
+                if (call.name == "open_app" && turn.toolCalls.size == 1) {
+                    val opened = output.text.startsWith("Opened ", ignoreCase = true)
+                    return Outcome.Done(AgentResult(opened, output.text))
+                }
                 results += output
                 actionLog += call.name
             }
@@ -401,6 +416,9 @@ class PhoneAgent(
                 waitMs = android.os.SystemClock.elapsedRealtime() - waitStartedAt
             }
             if (host.isCancelled || message == SensitiveActions.MANUAL) return ToolOutput(call.id, message)
+            if (call.name == "open_app") {
+                return ToolOutput(call.id, message, imageJpeg = image)
+            }
             val screen = observe(a11y)
             if (sideEffectIntentWritten && TaskRecoveryPolicy.didSideEffectReturnSuccess(message) &&
                 hasCurrentAccessibilitySession(a11y) && host.resolveSideEffectIntent()) recoveryConfirmationRequired = false
