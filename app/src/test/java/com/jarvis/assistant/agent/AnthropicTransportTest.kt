@@ -14,7 +14,11 @@ class AnthropicTransportTest {
 
     @Test fun messagesClassifyHttp401AsInvalidCredentials() {
         MockWebServer().use { server ->
-            server.enqueue(MockResponse().setResponseCode(401).setBody(
+            server.start()
+            server.enqueue(MockResponse().setResponseCode(401)
+                .setHeader("Content-Type", "application/json")
+                .setHeader("Connection", "close")
+                .setBody(
                 """{"error":{"type":"authentication_error","message":"invalid x-api-key"}}"""
             ))
             val client = OkHttpClient.Builder().addInterceptor { chain ->
