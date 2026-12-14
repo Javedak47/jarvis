@@ -12,6 +12,8 @@ import com.jarvis.assistant.ai.ModelGate
 import com.jarvis.assistant.ai.SettingsModelGate
 import com.jarvis.assistant.ai.TaskKind
 import com.jarvis.assistant.persona.ReplyLanguage
+import com.jarvis.assistant.router.FastCommand
+import com.jarvis.assistant.router.FastCommandRouter
 import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -236,7 +238,7 @@ class PhoneAgent(
             val results = mutableListOf<ToolOutput>()
             for (call in listOf(first)) {
                 if (call.name == "open_app") {
-                    val explicitTarget = explicitOpenTarget(task)
+                    val explicitTarget = (FastCommandRouter.parse(task) as? FastCommand.OpenApp)?.name ?: explicitOpenTarget(task)
                     val requested = call.arguments.optString("name").trim()
                     if (explicitTarget == null || !explicitTarget.equals(requested, ignoreCase = true)) {
                         return Outcome.Done(AgentResult(false, "I didn't open an app because the request did not contain an exact, explicit app-launch command."))
