@@ -671,7 +671,7 @@ class VoiceInput private constructor(
         val offlineStream = session.offlineStream
         if (offline != null && offlineStream != null) {
             offlineStream.acceptWaveform(samples, SAMPLE_RATE)
-            val speechThreshold = SpeechRecognitionPolicy.speechThreshold(noiseFloor, gain)
+            val speechThreshold = speechThreshold()
             if (rms(samples) >= speechThreshold) {
                 session.sawSpeech = true
                 session.voicedSamples += samples.size
@@ -698,7 +698,7 @@ class VoiceInput private constructor(
         stream.acceptWaveform(samples, SAMPLE_RATE)
         while (asr.isReady(stream)) asr.decode(stream)
         val text = SpeechRecognitionPolicy.normalizeContextHints(clean(stripEcho(asr.getResult(stream).text, session.echo), session.wakePhrase))
-        val speechThreshold = SpeechRecognitionPolicy.speechThreshold(noiseFloor, gain)
+        val speechThreshold = speechThreshold()
         if (rms(samples) >= speechThreshold) {
             session.sawSpeech = true
             session.voicedSamples += samples.size
