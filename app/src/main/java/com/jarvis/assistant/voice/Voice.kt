@@ -50,6 +50,13 @@ class Speaker(context: Context, private val offlineOnly: Boolean = false) {
             else -> Kokoro.lastError
         }
 
+    /** Short, language-matched clarification used instead of acting on uncertain speech. */
+    fun clarificationPrompt(): String = when (settings.speechLanguage) {
+        "hi" -> "माफ़ कीजिए, मैं ठीक से समझ नहीं पाया। कृपया दोबारा बोलें।"
+        "auto" -> "Sorry, samajh nahi aaya. Ek baar phir bolenge?"
+        else -> "Sorry, I didn't catch that. Could you say it again?"
+    }
+
     fun speak(text: String, onDone: () -> Unit = {}) {
         val config = cloudConfig()
         configurationError = null
