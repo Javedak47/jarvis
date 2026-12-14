@@ -72,11 +72,16 @@ class AiRouter(
         if (ok) breaker.success(profile.id) else breaker.failure(profile.id)
     }
 
-    override fun memoryContext(task: String, profile: ModelProfile): String = try {
-        memory()?.promptContext(task, profile.runtimeClient != null, settings.shareMemoryWithCloud).orEmpty()
-    } catch (_: RuntimeException) {
-        ""
-    }
+    /**
+     * Fail closed until conversation-scoped memory is implemented end-to-end.
+     *
+     * Both CHAT and PHONE_AGENT prompts call this gate. The current databases do not
+     * attach a conversation owner to durable facts/preferences, so returning any rows
+     * here could disclose one conversation's private memory to another conversation.
+     * Keep command aliases/corrections available through their dedicated routing APIs;
+     * this guard only disables private memory injection into model prompts.
+     */
+    override fun memoryContext(task: String, profile: ModelProfile): String = ""
 
     private fun builtinReady(hasAlternative: Boolean, status: (String) -> Unit): Boolean {
         val rt = runtime ?: return false
