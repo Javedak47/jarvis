@@ -361,12 +361,12 @@ class FastActionExecutor(
 
         val limited = results.take(3)
         val summary = limited.mapIndexed { index, item ->
-            val host = runCatching { java.net.URI(item.url).host }.getOrNull().orEmpty()
             val snippet = item.snippet.take(180)
+            // Keep the canonical URL in the visible reply: it is the citation users can open or copy.
             "${index + 1}. ${item.title.take(110)}" +
                 (if (snippet.isNotBlank()) " — $snippet" else "") +
-                (if (host.isNotBlank()) " (Source: $host)" else "")
-        }.joinToString("\n")
+                "\nSource: ${item.url}"
+        }.joinToString("\n\n")
         val analysisContext = limited.joinToString("\n\n") { item ->
             "Title: ${item.title.take(110)}\nSnippet: ${item.snippet.take(180)}\nSource: ${item.url}"
         }.take(10_000)
