@@ -5,6 +5,10 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 
 object Connectivity {
+    const val NETWORK_RECHECK_DELAY_MS = 1_000L
+    internal fun shouldRetryCloudCall(isLocal: Boolean, cancelled: Boolean, validatedInternet: Boolean, attempts: Int): Boolean =
+        !isLocal && !cancelled && validatedInternet && attempts == 0
+
     /** Unknown connectivity must never authorize cloud routing. */
     internal fun isValidatedInternet(managerAvailable: Boolean, capabilities: NetworkCapabilities?): Boolean =
         isValidatedInternet(
