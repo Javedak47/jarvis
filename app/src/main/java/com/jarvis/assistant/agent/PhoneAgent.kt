@@ -371,13 +371,14 @@ class PhoneAgent(
                     val screen = a11y.screenFingerprint()
                     val answer = host.ask(question)
                     if (settings.confirmSensitive || recoveryConfirmationRequired) {
-                        val kind = SensitiveActions.kindForQuestion(question)
+                        val kind = if (recoveryConfirmationRequired && SensitiveActions.isOrdinarySendLabel(question)) SensitiveActions.ActionKind.SEND
+                            else SensitiveActions.kindForQuestion(question)
                         val target = when (kind) {
                             SensitiveActions.ActionKind.GESTURE -> "gesture"
                             null -> null
                             else -> a11y.uniqueSensitiveTargetDescriptor(kind)
                         }
-                        confirmation.grant(question, answer, screen, target)
+                        confirmation.grant(question, answer, screen, target, allowOrdinarySend = recoveryConfirmationRequired)
                     } else confirmation.invalidate()
                     answer?.let { "The user said: \"$it\"" } ?: "The user did not answer."
                 }
