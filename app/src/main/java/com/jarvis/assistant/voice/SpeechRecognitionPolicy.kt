@@ -10,6 +10,8 @@ internal enum class SpeechRecognitionRoute {
     UNAVAILABLE,
 }
 
+internal enum class SpeechIntent { APP_LAUNCH, PHONE_ACTION, CONVERSATION, AMBIGUOUS }
+
 internal object SpeechRecognitionPolicy {
     /**
      * Rejects recognizer output that is too weak to trust. Android confidence is optional on some
@@ -30,6 +32,34 @@ internal object SpeechRecognitionPolicy {
         return true
     }
 
+    private val explicitLaunch = Regex(
+        """^(?:hey\s+jarvis[, ]*)?(?:please\s+)?(?:open|launch|start|go to|switch to)\s+(?:the\s+)?[\p{L}\p{N}][\p{L}\p{N} ._-]*$""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val explicitHindiLaunch = Regex(
+        """^[\p{L}\p{N}][\p{L}\p{N} ._-]*\s+(?:kholo|khol do|khol de|chalao|chala do)$""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /** Only a complete imperative launch phrase can pass the app-launch intent gate. */
+    fun classifyIntent(raw: String, confidence: Float? = null): SpeechIntent {
+        if (!acceptsTranscript(raw, confidence)) return SpeechIntent.AMBIGUOUS
+        val text = raw.trim()
+        return when {
+            explicitLaunch.matches(text) || explicitHindiLaunch.matches(text) -> SpeechIntent.APP_LAUNCH
+            Regex("""(?i)\b(call|send|message|pay|dial)\b|कॉल|भेज|पेमेंट""").containsMatchIn(text) -> SpeechIntent.PHONE_ACTION
+            else -> SpeechIntent.CONVERSATION
+        }
+    }
+
+    fun speechThreshold(noiseFloor: Float, gain: Float): Float =
+        maxOf(MIN_SPEECH_LEVEL, noiseFloor.coerceAtLeast(0f) * gain.coerceAtLeast(0f) * NOISE_MULTIPLIER)
+
+    fun hasEnoughVoicedAudio(samples: Long): Boolean = samples >= MIN_VOICED_SAMPLES
+
+    private const val MIN_SPEECH_LEVEL = 0.02f
+    private const val NOISE_MULTIPLIER = 3f
+    private const val MIN_VOICED_SAMPLES = 16_000L
     private const val MIN_CONFIDENCE = 0.55f
     private const val UNAVAILABLE_CONFIDENCE = -1f
     private const val MIN_TRANSCRIPT_LENGTH = 3
