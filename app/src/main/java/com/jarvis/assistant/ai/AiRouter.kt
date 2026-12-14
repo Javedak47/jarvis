@@ -134,6 +134,17 @@ class AiRouter(
     /** Whether the on-device model is the one that will answer first, so loading it ahead of time pays off. */
     fun localFirst(): Boolean = settings.aiMode == AiMode.OFFLINE || !Connectivity.isOnline(context) || !hasCloudModel()
 
+    fun emptyPlanReason(): String {
+        val profiles = settings.modelsInOrder()
+        return routingFailureMessage(
+            hasProfiles = profiles.isNotEmpty(),
+            hasMissingKey = profiles.any { it.preset.needsKey && it.toConfig().apiKey.isBlank() },
+            validatedInternet = Connectivity.isOnline(context),
+            localAvailable = profiles.any { Endpoints.isLocal(it.baseUrl) } || builtin() != null,
+            offlineMode = settings.aiMode == AiMode.OFFLINE,
+        )
+    }
+
     /** Why the local model could not be used, for the spoken error message. */
     fun localFailureHint(): String {
         val rt = runtime
@@ -156,4 +167,12 @@ internal fun selectSavedProfiles(
     val localOnly = mode == AiMode.OFFLINE || !online
     val eligible = if (localOnly) profiles.filter { Endpoints.isLocal(it.baseUrl) } else profiles
     return if (fallbackEnabled) eligible else eligible.take(1)
+}
+
+
+internal fun routingFailureMessage(hasProfiles: Boolean, hasMissingKey: Boolean, validatedInternet: Boolean, localAvailable: Boolean, offlineMode: Boolean): String = when {
+    !hasProfiles -> "कोई AI मॉडल Save नहीं किया गया है—Models में जाकर Save दबाएं।"
+    !offlineMode && !validatedInternet && !localAvailable -> "इंटरनेट उपलब्ध नहीं है (Unvalidated Network), इसलिए Cloud AI काम नहीं कर सकता।"
+    hasMissingKey -> "Saved API Key पढ़ी नहीं जा सकी—कृपया Models में जाकर API Key दोबारा Save करें।"
+    else -> "इस मोड में कोई उपलब्ध AI मॉडल नहीं है। Models और AI Mode की सेटिंग जाँचें।"
 }
