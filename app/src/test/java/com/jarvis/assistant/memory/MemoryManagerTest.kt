@@ -74,6 +74,22 @@ class MemoryManagerTest {
     }
 
     @Test
+    fun learnedMemoriesAreIsolatedAndForgetIsConversationScoped() {
+        memory.saveFactForConversation("project", "Falcon", "chat-alpha")
+        memory.saveFactForConversation("project", "Falcon", "chat-beta")
+        memory.savePreferenceForConversation("reply_style", "concise", "chat-alpha")
+        memory.saveFactForConversation("invalid", "must not save", "  ")
+        assertEquals(2, memory.getAllMemoriesForConversation("chat-alpha").size)
+        assertEquals(1, memory.getAllMemoriesForConversation("chat-beta").size)
+        assertTrue(memory.getAllMemoriesForConversation("chat-alpha").none { it.value == "must not save" })
+        val alpha = memory.getAllMemoriesForConversation("chat-alpha").first { it.key == "project" }
+        assertTrue(!memory.deleteMemoryForConversation(alpha.id, "chat-beta"))
+        assertEquals(1, memory.forgetForConversation("Falcon", "chat-alpha"))
+        assertTrue(memory.getAllMemoriesForConversation("chat-alpha").none { it.value == "Falcon" })
+        assertEquals(1, memory.getAllMemoriesForConversation("chat-beta").size)
+    }
+
+    @Test
     fun savesAndRetrievesCorrections() {
         memory.saveCorrection("launch yt", "open YouTube")
         val action = memory.findCorrection("launch yt")

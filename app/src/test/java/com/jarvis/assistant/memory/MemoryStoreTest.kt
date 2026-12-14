@@ -204,16 +204,60 @@ class MemoryStoreTest {
         val settings = com.jarvis.assistant.Settings(ctx)
         val history = com.jarvis.assistant.tasks.TaskHistory(ctx)
         settings.rememberTasks = false
-        history.start(1, "private request", false)
+        history.start(1, "private request", false, conversationId = "chat-test")
         history.step(1, "Private step.")
         history.finish(1, "Completed")
         settings.rememberTasks = true
-        history.start(2, "next request", false)
+        history.start(2, "next request", false, conversationId = "chat-test")
         history.finish(2, "Completed")
         val end = System.nanoTime() + 5_000_000_000L
         while (store.history().none { it.detail.startsWith("Completed") } && System.nanoTime() < end) Thread.sleep(10)
         assertEquals(listOf("next request"), store.history().map { it.title })
         assertEquals(listOf("Received the command.", "Completed"), store.steps(store.history().single().id))
+    }
+
+    @Test
+    fun taskHistoryWriterKeepsTasksInTheirOriginatingConversation() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val settings = com.jarvis.assistant.Settings(ctx)
+        settings.rememberTasks = true
+        val history = com.jarvis.assistant.tasks.TaskHistory(ctx)
+        history.start(101, "alpha private task", true, "chat-alpha")
+        history.start(102, "beta private task", true, "chat-beta")
+        history.finish(101, "Completed")
+        history.finish(102, "Completed")
+        val deadline = System.nanoTime() + 5_000_000_000L
+        var alpha = emptyList<MemoryStore.Item>()
+        var beta = emptyList<MemoryStore.Item>()
+        while (System.nanoTime() < deadline) {
+            alpha = store.allForConversation("chat-alpha").filter { it.kind == MemoryStore.Kind.TASK }
+            beta = store.allForConversation("chat-beta").filter { it.kind == MemoryStore.Kind.TASK }
+            if (alpha.isNotEmpty() && beta.isNotEmpty()) break
+            Thread.sleep(10)
+        }
+        assertEquals(listOf("alpha private task"), alpha.map { it.title })
+        assertEquals(listOf("beta private task"), beta.map { it.title })
+        history.start(103, "missing scope must not persist", true)
+        history.finish(103, "Completed")
+        Thread.sleep(100)
+        assertTrue(store.all().none { it.title == "missing scope must not persist" })
+    }
+
+    @Test
+    fun conversationScopedExportExcludesOtherChatsAndLegacyPrivateRows() {
+        store.addFactForConversation("alpha private fact", false, "chat-alpha")
+        store.addFactForConversation("beta private fact", false, "chat-beta")
+        store.addFact("legacy unscoped fact", false)
+        val learned = MemoryManager(ApplicationProvider.getApplicationContext())
+        learned.clearAll()
+        learned.saveFactForConversation("alpha learned", "alpha secret", "chat-alpha")
+        learned.saveFactForConversation("beta learned", "beta secret", "chat-beta")
+        val exported = store.exportJson(learned, "chat-alpha")
+        assertTrue(exported.contains("alpha private fact"))
+        assertTrue(exported.contains("alpha secret"))
+        assertFalse(exported.contains("beta private fact"))
+        assertFalse(exported.contains("beta secret"))
+        assertFalse(exported.contains("legacy unscoped fact"))
     }
 
     @Test

@@ -445,13 +445,15 @@ class MemoryStore private constructor(context: Context) :
 
 
     /** Exports every locally stored memory source. Called only after explicit user consent. */
-    fun exportJson(learned: MemoryManager): String {
+    fun exportJson(learned: MemoryManager, conversationId: String? = null): String {
+        val scope = if (conversationId == null) null else validConversationId(conversationId) ?: return "{}"
         val root = org.json.JSONObject()
             .put("schemaVersion", 1)
             .put("exportedAt", System.currentTimeMillis())
             .put("app", "Jarvis")
+            .put("exportScope", scope ?: "all-user-data")
         val learnedMemories = org.json.JSONArray()
-        learned.getAllMemories().forEach { item ->
+        (if (scope == null) learned.getAllMemories() else learned.getAllMemoriesForConversation(scope)).forEach { item ->
             learnedMemories.put(org.json.JSONObject()
                 .put("id", item.id).put("category", item.category).put("key", item.key)
                 .put("value", item.value).put("confidence", item.confidence)
@@ -480,13 +482,19 @@ class MemoryStore private constructor(context: Context) :
         }
         root.put("appAliasesAndPhraseCorrections", aliases)
         val facts = org.json.JSONArray()
-        db.rawQuery("SELECT id, text, style, updated FROM fact ORDER BY id", null).use { c ->
+        db.rawQuery(
+            "SELECT id, text, style, updated FROM fact" + (scope?.let { " WHERE conversation_id = ?" } ?: "") + " ORDER BY id",
+            scope?.let { arrayOf(it) },
+        ).use { c ->
             while (c.moveToNext()) facts.put(org.json.JSONObject().put("id", c.getLong(0))
                 .put("text", c.getString(1)).put("isStyle", c.getInt(2) == 1).put("updatedAt", c.getLong(3)))
         }
         root.put("notes", facts)
         val tasks = org.json.JSONArray()
-        db.rawQuery("SELECT id, text, ok, state, updated, for_context FROM task ORDER BY id", null).use { c ->
+        db.rawQuery(
+            "SELECT id, text, ok, state, updated, for_context FROM task" + (scope?.let { " WHERE conversation_id = ?" } ?: "") + " ORDER BY id",
+            scope?.let { arrayOf(it) },
+        ).use { c ->
             while (c.moveToNext()) {
                 val taskId = c.getLong(0)
                 val stepsJson = org.json.JSONArray()

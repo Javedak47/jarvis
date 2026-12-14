@@ -867,7 +867,9 @@ class JarvisService : Service() {
         // Pin every request to the conversation active when it was heard, including instant memory actions.
         if (memoryIntent != null || type != TaskType.INSTANT) chatForTask[id] = chatStore.activeConversationId()
         val keep = !routineRequest && !locked && settings.aiMode != AiMode.OFFLINE && memoryIntent == null && fast !is FastCommand.TypeText && fast !is FastCommand.Dial && fast !is FastCommand.CallContact
-        if (keep) history.start(id, task, forContext = type != TaskType.INSTANT)
+        if (keep) history.start(
+            id, task, forContext = type != TaskType.INSTANT, conversationId = chatForTask[id]?.toString(),
+        )
         if (type != TaskType.INSTANT) {
             taskId = id
             cancelled = false
