@@ -174,7 +174,9 @@ class RoutineScheduleReceiver : BroadcastReceiver() {
         val store = RoutineScheduleStore(context)
         val schedule = store.get(id) ?: return
         val notificationsAllowed = RoutineAlarmScheduler.notificationsAllowed(context)
-        if (!schedule.daily && !notificationsAllowed) return
+        val routine = RoutineStore(context).all().firstOrNull { it.id == schedule.routineId }
+        val safeAutoRun = routine != null && RoutineExecutionPolicy.canAutoExecute(routine)
+        if (!notificationsAllowed && !safeAutoRun) return
         val windowKey = if (schedule.daily) java.time.LocalDate.now().toString() else "once:${schedule.id}"
         if (!store.claimExecutionWindow(schedule.id, windowKey)) return
         if (schedule.daily) {
@@ -188,6 +190,12 @@ class RoutineScheduleReceiver : BroadcastReceiver() {
             store.remove(id)
         }
 
+        val autoExecuted = safeAutoRun && routine!!.steps.all { step ->
+            val result = FastActionExecutor(context, Settings(context)) { null }.execute(step.command())
+            result.handled && result.success
+        }
+
+        if (!notificationsAllowed) return
         val manager = context.getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
             manager.getNotificationChannel(CHANNEL_ID) == null) {
@@ -195,14 +203,6 @@ class RoutineScheduleReceiver : BroadcastReceiver() {
                 CHANNEL_ID, context.getString(R.string.routine_reminder_channel), NotificationManager.IMPORTANCE_HIGH,
             ))
         }
-        if (!notificationsAllowed) return
-
-        val routine = RoutineStore(context).all().firstOrNull { it.id == schedule.routineId }
-        val autoExecuted = routine != null && RoutineExecutionPolicy.canAutoExecute(routine) &&
-            routine.steps.all { step ->
-                val result = FastActionExecutor(context, Settings(context)) { null }.execute(step.command())
-                result.handled && result.success
-            }
         val open = Intent(context, RoutinesActivity::class.java)
             .putExtra(RoutinesActivity.EXTRA_RUN_SCHEDULED_ROUTINE, schedule.routineName)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
