@@ -132,8 +132,19 @@ class JarvisService : Service() {
             thermalThrottled = ThermalInferencePolicy.shouldThrottle(status)
         }
         thermalListener = listener
-        manager.addThermalStatusListener(ContextCompat.getMainExecutor(this), listener)
-        thermalThrottled = ThermalInferencePolicy.shouldThrottle(manager.currentThermalStatus)
+        // Thermal callbacks are optional platform support. Some Android builds and test
+        // environments expose PowerManager but do not implement this API; service startup
+        // must remain reliable when thermal monitoring is unavailable.
+        val registered = runCatching {
+            manager.addThermalStatusListener(ContextCompat.getMainExecutor(this), listener)
+            thermalThrottled = ThermalInferencePolicy.shouldThrottle(manager.currentThermalStatus)
+        }.isSuccess
+        if (!registered) {
+            runCatching { manager.removeThermalStatusListener(listener) }
+            thermalListener = null
+            thermalPowerManager = null
+            thermalThrottled = false
+        }
     }
 
     private fun unregisterThermalListener() {
