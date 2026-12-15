@@ -127,7 +127,8 @@ class PhoneAgent(
                     return outcome.result
                 }
                 is Outcome.ModelFailed -> {
-                    gate.report(profile, false)
+                    if (outcome.authenticationFailure) gate.reportAuthenticationFailure(profile)
+                    else gate.report(profile, false)
                     // A model/network failure after a send/call/payment is ambiguous: do not hand
                     // the same task to another model, which could repeat the side effect.
                     if (!TaskRecoveryPolicy.mayTryModelFallback(irreversibleActionStarted)) {
@@ -144,7 +145,11 @@ class PhoneAgent(
 
     private sealed interface Outcome {
         data class Done(val result: AgentResult) : Outcome
-        data class ModelFailed(val message: String, val limited: Boolean = false) : Outcome
+        data class ModelFailed(
+            val message: String,
+            val limited: Boolean = false,
+            val authenticationFailure: Boolean = false,
+        ) : Outcome
     }
 
 
@@ -213,8 +218,14 @@ class PhoneAgent(
                     return Outcome.Done(AgentResult(false, "Okay, I stopped."))
                 }
                 Log.e(TAG, "model call failed", e)
-                return if (e is RateLimited) Outcome.ModelFailed(e.message.orEmpty(), limited = true)
-                else Outcome.ModelFailed("$name: ${e.message?.take(200)}")
+                return when (e) {
+                    is RateLimited -> Outcome.ModelFailed(e.message.orEmpty(), limited = true)
+                    is ProviderAuthenticationException -> Outcome.ModelFailed(
+                        "$name: ${e.message?.take(200)}",
+                        authenticationFailure = true,
+                    )
+                    else -> Outcome.ModelFailed("$name: ${e.message?.take(200)}")
+                }
             }
             Log.i(TAG, "step=$step model=${android.os.SystemClock.elapsedRealtime() - modelStartedAt}ms tool_calls=${turn.toolCalls.size}")
             if (!hasCurrentAccessibilitySession(a11y)) return disconnectedAccessibilityResult()
