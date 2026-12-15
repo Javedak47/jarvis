@@ -118,7 +118,7 @@ internal class PhoneWebReader(
             .replace(Regex("(?i)</(p|div|br|li|h[1-6]|tr|section|article)>"), "\\n")
             .replace(Regex("(?s)<[^>]+>"), " ")
             .replace("&nbsp;", " ").replace("&#160;", " ")
-            .replace("&amp;", "&").replace("&quot;", "\\"")
+            .replace("&amp;", "&").replace("&quot;", "\"")
             .replace("&#39;", "'").replace("&lt;", "<").replace("&gt;", ">")
             .replace(Regex("[ \\t\\x0B\\f\\r]+"), " ")
             .replace(Regex(" *\\n *"), "\\n")
