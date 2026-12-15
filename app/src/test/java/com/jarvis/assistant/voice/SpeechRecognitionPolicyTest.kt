@@ -7,6 +7,21 @@ import org.junit.Test
 class SpeechRecognitionPolicyTest {
 
     @Test
+    fun androidFallbackKeepsOrdinaryConversationForChatRouting() {
+        assertEquals("How are you today?", SpeechRecognitionPolicy.selectTranscript(listOf("...", "How are you today?")))
+        assertEquals("Mujhe ek kahani sunao", SpeechRecognitionPolicy.selectTranscript(listOf("Mujhe ek kahani sunao")))
+        assertEquals("मुझे मौसम समझाओ", SpeechRecognitionPolicy.selectTranscript(listOf("मुझे मौसम समझाओ")))
+    }
+
+    @Test
+    fun androidFallbackSkipsLowConfidenceAlternative() {
+        assertEquals(
+            "Open YouTube",
+            SpeechRecognitionPolicy.selectTranscript(listOf("Open YouTube", "Open YouTube"), floatArrayOf(0.2f, 0.9f)),
+        )
+    }
+
+    @Test
     fun rejectsLowConfidenceTranscript() {
         assertEquals(false, SpeechRecognitionPolicy.acceptsTranscript("open YouTube", 0.54f))
         assertEquals(true, SpeechRecognitionPolicy.acceptsTranscript("open YouTube", 0.56f))
