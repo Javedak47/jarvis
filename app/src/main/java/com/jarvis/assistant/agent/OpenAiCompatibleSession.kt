@@ -252,6 +252,24 @@ class OpenAiCompatibleSession(
                 if (cancelled.get() || config.networkAvailable?.invoke() != true) throw error
                 continue
             }
+            if (gemini && response.code == 404) {
+                val compatibilityError = runCatching { response.peekBody(64 * 1024).string() }.getOrDefault("")
+                if (GeminiModels.isModelUnavailableError(compatibilityError)) {
+                    val unavailableModel = model
+                    GeminiModels.markUnavailable(config, unavailableModel)
+                    val replacement = runCatching { GeminiModels.alternative(http, config, unavailableModel) }.getOrNull()
+                    if (replacement != null && switches < MAX_MODEL_SWITCHES) {
+                        response.close()
+                        Log.w("JarvisAPI", "Gemini compatibility endpoint reports $unavailableModel unavailable; trying $replacement")
+                        status?.invoke("$unavailableModel is unavailable, trying $replacement…")
+                        model = replacement
+                        switches++
+                        continue
+                    }
+                    response.close()
+                    throw IOException("Gemini model '$unavailableModel' is not available for this API key/project. Check model access and retry.")
+                }
+            }
             if (gemini && response.code in setOf(400, 404)) {
                 response.close()
                 status?.invoke("Switching to Google's native Gemini API…")

@@ -33,16 +33,16 @@ class SavedModelKeysTest {
 
     @Test
     fun openAiUsesTheCurrentSupportedChatCompletionsDefault() {
-        assertEquals("gpt-6.2-sol", PROVIDERS.first { it.id == "openai" }.defaultModel)
+        assertEquals("gpt-4o-mini", PROVIDERS.first { it.id == "openai" }.defaultModel)
     }
 
     @Test
     fun retiredOpenAiModelsMigrateAndCustomIdsStayUntouched() {
-        assertEquals("gpt-6.2-sol", ModelProfile.migrateModelId("openai", "gpt-5"))
-        assertEquals("gpt-6.2-sol", ModelProfile.migrateModelId("openai", "gpt-5-2025-08-07"))
-        assertEquals("gpt-6.1-terra", ModelProfile.migrateModelId("openai", "gpt-5-mini"))
-        assertEquals("gpt-6-luna", ModelProfile.migrateModelId("openai", "gpt-5-nano"))
-        assertEquals("gpt-6.2-sol", ModelProfile.migrateModelId("openai", "gpt-5-pro"))
+        assertEquals("gpt-4o-mini", ModelProfile.migrateModelId("openai", "gpt-5"))
+        assertEquals("gpt-4o-mini", ModelProfile.migrateModelId("openai", "gpt-5-2025-08-07"))
+        assertEquals("gpt-4o-mini", ModelProfile.migrateModelId("openai", "gpt-5-mini"))
+        assertEquals("gpt-4o-mini", ModelProfile.migrateModelId("openai", "gpt-5-nano"))
+        assertEquals("gpt-4o-mini", ModelProfile.migrateModelId("openai", "gpt-5-pro"))
         assertEquals("gpt-5.5", ModelProfile.migrateModelId("openai", "gpt-5.5"))
         assertEquals("gpt-5", ModelProfile.migrateModelId("custom", "gpt-5"))
     }
@@ -56,8 +56,8 @@ class SavedModelKeysTest {
 
     @Test
     fun retiredGroqModelsMigrateToCurrentProductionModels() {
-        assertEquals("openai/gpt-oss-120b", ModelProfile.migrateModelId("groq", "llama-3.3-70b-versatile"))
-        assertEquals("openai/gpt-oss-20b", ModelProfile.migrateModelId("groq", "llama-3.1-8b-instant"))
+        assertEquals("llama-3.3-70b-versatile", ModelProfile.migrateModelId("groq", "openai/gpt-oss-120b"))
+        assertEquals("llama-3.3-70b-versatile", ModelProfile.migrateModelId("groq", "openai/gpt-oss-20b"))
         assertEquals("groq/compound", ModelProfile.migrateModelId("groq", "groq/compound"))
         assertEquals("groq/compound-mini", ModelProfile.migrateModelId("groq", "groq/compound-mini"))
         assertEquals("qwen/qwen3.8-27b", ModelProfile.migrateModelId("groq", "qwen/qwen3.6-27b"))
@@ -65,7 +65,15 @@ class SavedModelKeysTest {
     }
 
     @Test
+    fun claudeAndOpenRouterUseCurrentProviderDefaults() {
+        assertEquals("claude-sonnet-4-6", PROVIDERS.first { it.id == "anthropic" }.defaultModel)
+        assertEquals("openrouter/free", PROVIDERS.first { it.id == "openrouter" }.defaultModel)
+        assertEquals("claude-sonnet-4-6", ModelProfile.migrateModelId("anthropic", "claude-opus-5"))
+        assertEquals("openrouter/free", ModelProfile.migrateModelId("openrouter", "anthropic/claude-opus-5-5"))
+    }
+
+    @Test
     fun groqDefaultUsesCurrentProductionModel() {
-        assertEquals("openai/gpt-oss-120b", PROVIDERS.first { it.id == "groq" }.defaultModel)
+        assertEquals("llama-3.3-70b-versatile", PROVIDERS.first { it.id == "groq" }.defaultModel)
     }
 }
