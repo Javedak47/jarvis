@@ -23,14 +23,15 @@ data class ProviderPreset(
 )
 
 val PROVIDERS = listOf(
-    ProviderPreset("anthropic", "Claude (Anthropic)", ApiKind.ANTHROPIC, "https://api.anthropic.com", "claude-opus-5", true),
-    ProviderPreset("openai", "OpenAI", ApiKind.OPENAI_COMPATIBLE, "https://api.openai.com/v1", "gpt-6.2-sol", true),
+    ProviderPreset("anthropic", "Claude (Anthropic)", ApiKind.ANTHROPIC, "https://api.anthropic.com", "claude-sonnet-4-6", true),
+    ProviderPreset("openai", "OpenAI", ApiKind.OPENAI_COMPATIBLE, "https://api.openai.com/v1", "gpt-4o-mini", true),
     ProviderPreset("lmstudio", "LM Studio (local)", ApiKind.OPENAI_COMPATIBLE, "https://192.168.1.100:1234/v1", "local-model", false),
     ProviderPreset("ollama", "Ollama (local)", ApiKind.OPENAI_COMPATIBLE, "https://192.168.1.100:11434/v1", "qwen2.5:14b", false),
     ProviderPreset("openrouter", "OpenRouter", ApiKind.OPENAI_COMPATIBLE, "https://openrouter.ai/api/v1", "openrouter/free", true),
     // "auto": Jarvis picks the newest supported Gemini model for the key (see GeminiModels); a model ID can still be typed.
     ProviderPreset("gemini", "Google Gemini", ApiKind.OPENAI_COMPATIBLE, "https://generativelanguage.googleapis.com/v1beta/openai", "auto", true),
-    ProviderPreset("groq", "Groq", ApiKind.OPENAI_COMPATIBLE, "https://api.groq.com/openai/v1", "openai/gpt-oss-120b", true),
+    ProviderPreset("groq", "Groq", ApiKind.OPENAI_COMPATIBLE, "https://api.groq.com/openai/v1", "llama-3.3-70b-versatile", true),
+    ProviderPreset("nvidia", "NVIDIA NIM", ApiKind.OPENAI_COMPATIBLE, "https://integrate.api.nvidia.com/v1", "meta/llama-3.3-70b-instruct", true),
     ProviderPreset("custom", "Custom (OpenAI-compatible)", ApiKind.OPENAI_COMPATIBLE, "https://localhost:8080/v1", "", false),
 )
 
@@ -73,24 +74,19 @@ data class ModelProfile(
             return when (providerId) {
                 "gemini" -> if (id == "gemini-4-argon") "auto" else model
                 "openai" -> when (id) {
-                    "gpt-5", "gpt-5-2025-08-07" -> "gpt-6.2-sol"
-                    "gpt-5-mini", "gpt-5-mini-2025-08-07" -> "gpt-6.1-terra"
-                    "gpt-5-nano", "gpt-5-nano-2025-08-07" -> "gpt-6-luna"
-                    "gpt-5-pro", "gpt-5-pro-2025-10-06" -> "gpt-6.2-sol"
+                    "gpt-6.2-sol", "gpt-6.1-terra", "gpt-6-luna",
+                    "gpt-5", "gpt-5-2025-08-07", "gpt-5-mini", "gpt-5-mini-2025-08-07",
+                    "gpt-5-nano", "gpt-5-nano-2025-08-07", "gpt-5-pro", "gpt-5-pro-2025-10-06" -> "gpt-4o-mini"
                     else -> model
                 }
                 "anthropic" -> when (id) {
-                    "claude-opus-5-5" -> "claude-opus-5"
-                    "claude-sonnet-5-5" -> "claude-sonnet-5"
-                    "claude-fable-5-1" -> "claude-fable-5"
+                    "claude-opus-5", "claude-opus-5-5", "claude-sonnet-5", "claude-sonnet-5-5",
+                    "claude-fable-5", "claude-fable-5-1" -> "claude-sonnet-4-6"
                     else -> model
                 }
                 "openrouter" -> if (id == "anthropic/claude-opus-5-5") "openrouter/free" else model
                 "groq" -> when (id) {
-                    "llama-3.3-70b-versatile" -> "openai/gpt-oss-120b"
-                    "llama-3.1-8b-instant" -> "openai/gpt-oss-20b"
-                    // Groq lists no direct replacement for Compound; preserve the user's selection
-                    // so Jarvis does not silently substitute a model with different capabilities.
+                    "openai/gpt-oss-120b", "openai/gpt-oss-20b", "llama-3.1-8b-instant" -> "llama-3.3-70b-versatile"
                     "qwen/qwen3.6-27b" -> "qwen/qwen3.8-27b"
                     else -> model
                 }
