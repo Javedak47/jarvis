@@ -87,6 +87,11 @@ class AppFlowTest {
         // Add a Claude model.
         ActivityScenario.launch(ModelEditActivity::class.java).use { scenario ->
             scenario.onActivity { a ->
+                // New model setup defaults to Gemini; select Claude explicitly for this scenario.
+                val chips = a.findViewById<ChipGroup>(R.id.providerChips)
+                (0 until chips.childCount).map { chips.getChildAt(it) as Chip }
+                    .first { it.tag == "anthropic" }.performClick()
+                ShadowLooper.idleMainLooper()
                 a.findViewById<android.widget.EditText>(R.id.apiKey).setText("sk-test")
                 a.findViewById<android.view.View>(R.id.saveButton).performClick()
             }
