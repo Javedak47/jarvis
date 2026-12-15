@@ -14,6 +14,8 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.jarvis.assistant.R
+import com.jarvis.assistant.Settings
+import com.jarvis.assistant.router.FastActionExecutor
 import com.jarvis.assistant.ui.RoutinesActivity
 import org.json.JSONArray
 import org.json.JSONObject
@@ -92,6 +94,14 @@ class RoutineScheduleStore(context: Context) {
         write(all().map { if (it.routineId == routineId) it.copy(routineName = name) else it })
     }
 
+    /** Atomically claims a schedule window so duplicate alarm deliveries cannot execute twice. */
+    @Synchronized fun claimExecutionWindow(scheduleId: String, windowKey: String): Boolean {
+        val keys = JSONObject(prefs.getString("lastExecutedWindowKey", "{}") ?: "{}")
+        if (keys.optString(scheduleId) == windowKey) return false
+        keys.put(scheduleId, windowKey)
+        return prefs.edit().putString("lastExecutedWindowKey", keys.toString()).commit()
+    }
+
     private fun write(items: List<RoutineSchedule>) {
         val array = JSONArray()
         items.forEach { array.put(it.json()) }
@@ -164,6 +174,8 @@ class RoutineScheduleReceiver : BroadcastReceiver() {
         val store = RoutineScheduleStore(context)
         val schedule = store.get(id) ?: return
         val notificationsAllowed = RoutineAlarmScheduler.notificationsAllowed(context)
+        val windowKey = if (schedule.daily) java.time.LocalDate.now().toString() else "once:${schedule.id}"
+        if (!store.claimExecutionWindow(schedule.id, windowKey)) return
         if (!schedule.daily && !notificationsAllowed) return
         if (schedule.daily) {
             val next = RoutineSchedule.daily(
@@ -185,6 +197,12 @@ class RoutineScheduleReceiver : BroadcastReceiver() {
         }
         if (!notificationsAllowed) return
 
+        val routine = RoutineStore(context).all().firstOrNull { it.id == schedule.routineId }
+        val autoExecuted = routine != null && RoutineExecutionPolicy.canAutoExecute(routine) &&
+            routine.steps.all { step ->
+                val result = FastActionExecutor(context, Settings(context)) { null }.execute(step.command())
+                result.handled && result.success
+            }
         val open = Intent(context, RoutinesActivity::class.java)
             .putExtra(RoutinesActivity.EXTRA_RUN_SCHEDULED_ROUTINE, schedule.routineName)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
@@ -192,8 +210,8 @@ class RoutineScheduleReceiver : BroadcastReceiver() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_mic)
-            .setContentTitle(context.getString(R.string.routine_reminder_title, schedule.routineName))
-            .setContentText(context.getString(R.string.routine_reminder_body))
+             .setContentTitle(if (autoExecuted) "Routine completed" else context.getString(R.string.routine_reminder_title, schedule.routineName))
+            .setContentText(if (autoExecuted) "Safe routine steps were executed." else "Review and confirm this routine in Jarvis before running it.")
             .setContentIntent(content)
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
