@@ -17,7 +17,6 @@ class AnthropicTransportTest {
             server.start()
             server.enqueue(MockResponse().setResponseCode(401)
                 .setHeader("Content-Type", "application/json")
-                .setHeader("Connection", "close")
                 .setBody(
                 """{"error":{"type":"authentication_error","message":"invalid x-api-key"}}"""
             ))
