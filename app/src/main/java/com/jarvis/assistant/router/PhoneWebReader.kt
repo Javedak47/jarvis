@@ -32,9 +32,18 @@ internal class PhoneWebReader(
             val checkedAddresses = publicAddresses(url.host) ?: return null
             // Pin the exact DNS answers that were checked, preventing a second lookup from
             // resolving the same hostname to a private address between validation and connect.
-            val pinnedClient = client.newBuilder().dns { host ->
-                if (host.equals(url.host, ignoreCase = true)) checkedAddresses else Dns.SYSTEM.lookup(host)
-            }.build()
+            val validatedHost = url.host
+            val pinnedClient = client.newBuilder()
+                .dns(object : Dns {
+                    override fun lookup(hostname: String): List<InetAddress> {
+                        return if (hostname.equals(validatedHost, ignoreCase = true)) {
+                            checkedAddresses
+                        } else {
+                            Dns.SYSTEM.lookup(hostname)
+                        }
+                    }
+                })
+                .build()
             val request = Request.Builder().url(url)
                 .header("User-Agent", "JarvisAndroid/0.2 (text-only web reader)")
                 .header("Accept", "text/html,text/plain;q=0.9")
