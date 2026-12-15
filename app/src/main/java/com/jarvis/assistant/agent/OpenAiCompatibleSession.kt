@@ -12,6 +12,8 @@ import okhttp3.Call
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Protocol
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
@@ -96,6 +98,7 @@ class OpenAiCompatibleSession(
         }
 
         val requestStartedAt = SystemClock.elapsedRealtime()
+        val gemini = GeminiModels.isGemini(config)
         val json = try {
             val response = execute(stream = false)
             val headersAt = SystemClock.elapsedRealtime()
@@ -105,7 +108,7 @@ class OpenAiCompatibleSession(
                 if (!resp.isSuccessful) {
                     Log.e("JarvisAPI", "HTTP ${resp.code} from ${config.preset.label}")
                     if (resp.code == 401 || resp.code == 403) throw ProviderAuthenticationException(config.preset.label, text.take(500), resp.code)
-                    throw IOException("HTTP ${resp.code} from ${config.preset.label}: ${text.take(500)}")
+                    throw IOException(if (gemini) "HTTP ${resp.code} from ${config.preset.label}: ${text.take(500)}" else "HTTP ${resp.code} from ${config.preset.label}: ${text.take(500)}")
                 }
                 val parsed = JSONObject(text)
                 val parsedAt = SystemClock.elapsedRealtime()
@@ -173,7 +176,7 @@ class OpenAiCompatibleSession(
     /** Plain chat streams: [onText] gets each piece as it arrives, so speech can start with the first sentence. */
     override fun send(userText: String?, toolOutputs: List<ToolOutput>, onText: (String) -> Unit): AssistantTurn {
         // A reply with tool calls is only usable whole, so anything involving tools is not streamed.
-        if (tools.length() > 0 || toolOutputs.isNotEmpty() || userText == null) return super.send(userText, toolOutputs, onText)
+        if (GeminiModels.isGemini(config) || tools.length() > 0 || toolOutputs.isNotEmpty() || userText == null) return super.send(userText, toolOutputs, onText)
         messages += JSONObject().put("role", "user").put("content", userText)
 
         val startedAt = SystemClock.elapsedRealtime()
@@ -185,7 +188,7 @@ class OpenAiCompatibleSession(
                     val err = resp.body?.string().orEmpty()
                     Log.e("JarvisAPI", "HTTP ${resp.code}: $err")
                     if (resp.code == 401 || resp.code == 403) throw ProviderAuthenticationException(config.preset.label, err.take(500), resp.code)
-                    throw IOException("HTTP ${resp.code} from ${config.preset.label}: ${err.take(500)}")
+                    throw IOException(if (GeminiModels.isGemini(config)) "HTTP ${resp.code} from ${config.preset.label}: ${err.take(500)}" else "HTTP ${resp.code} from ${config.preset.label}: ${err.take(500)}")
                 }
                 val reader = (resp.body ?: throw IOException("Empty response")).byteStream().bufferedReader()
                 while (true) {
@@ -220,7 +223,7 @@ class OpenAiCompatibleSession(
         else if (gemini && (GeminiModels.isLimited(config, model) || GeminiModels.isUnavailable(config, model))) {
             val previous = model
             val next = runCatching { GeminiModels.alternative(http, config, previous) }.getOrNull()
-                ?: throw RateLimited("No other usable Gemini model is available right now. Your available models may be rate-limited or inaccessible; check quota/model access and retry later.")
+                ?: throw RateLimited("No other usable free-tier model is available right now. Your available Gemini models may be rate-limited or inaccessible; check quota/model access and retry later.")
             model = next
         }
         var switches = 0
@@ -249,26 +252,48 @@ class OpenAiCompatibleSession(
                 if (cancelled.get() || config.networkAvailable?.invoke() != true) throw error
                 continue
             }
-            if (response.code == 404 && gemini) {
-                val errorBody = runCatching { response.peekBody(64 * 1024).string() }.getOrDefault("")
-                if (GeminiModels.isModelUnavailableError(errorBody)) {
+            if (gemini && response.code == 404) {
+                val compatibilityError = runCatching { response.peekBody(64 * 1024).string() }.getOrDefault("")
+                if (GeminiModels.isModelUnavailableError(compatibilityError)) {
                     val unavailableModel = model
                     GeminiModels.markUnavailable(config, unavailableModel)
                     val replacement = runCatching { GeminiModels.alternative(http, config, unavailableModel) }.getOrNull()
                     if (replacement != null && switches < MAX_MODEL_SWITCHES) {
                         response.close()
-                        Log.w("JarvisAPI", "Gemini model $unavailableModel is listed but generation is unavailable; trying $replacement")
-                        status?.invoke("$unavailableModel is unavailable for generation, trying $replacement…")
+                        Log.w("JarvisAPI", "Gemini compatibility endpoint reports $unavailableModel unavailable; trying $replacement")
+                        status?.invoke("$unavailableModel is unavailable, trying $replacement…")
                         model = replacement
                         switches++
                         continue
                     }
                     response.close()
-                    throw IOException(
-                        "Gemini listed model '$unavailableModel', but this API key/project cannot generate with it (HTTP 404). " +
-                            "No other usable free-tier model is available right now. Check model access and quota, then retry."
-                    )
+                    throw IOException("Gemini model '$unavailableModel' is not available for this API key/project. No other usable free-tier model is available; check model access and retry.")
                 }
+            }
+            if (gemini && response.code in setOf(400, 404)) {
+                response.close()
+                status?.invoke("Switching to Google's native Gemini API…")
+                val nativeResponse = executeNativeGemini()
+                if (nativeResponse.isSuccessful) return nativeResponse
+                if (nativeResponse.code == 404) {
+                    val nativeError = runCatching { nativeResponse.peekBody(64 * 1024).string() }.getOrDefault("")
+                    if (GeminiModels.isModelUnavailableError(nativeError)) {
+                        val unavailableModel = model
+                        GeminiModels.markUnavailable(config, unavailableModel)
+                        val replacement = runCatching { GeminiModels.alternative(http, config, unavailableModel) }.getOrNull()
+                        if (replacement != null && switches < MAX_MODEL_SWITCHES) {
+                            nativeResponse.close()
+                            Log.w("JarvisAPI", "Gemini native generation does not support $unavailableModel; trying $replacement")
+                            status?.invoke("$unavailableModel is unavailable, trying $replacement…")
+                            model = replacement
+                            switches++
+                            continue
+                        }
+                        nativeResponse.close()
+                        throw IOException("Gemini model '$unavailableModel' is not available for native generateContent with this API key/project. No other usable free-tier model is available; check model access and retry.")
+                    }
+                }
+                return nativeResponse
             }
             if (response.code == 429) {
                 val body = runCatching { response.peekBody(64 * 1024).string() }.getOrDefault("")
@@ -302,6 +327,164 @@ class OpenAiCompatibleSession(
             }
             return response
         }
+    }
+
+
+    private fun executeNativeGemini(): okhttp3.Response {
+        if (config.apiKey.isBlank()) throw ProviderAuthenticationException(config.preset.label, "Missing Google API key", 401)
+        val base = config.baseUrl.trimEnd('/').removeSuffix("/openai")
+        val pathModel = model.removePrefix("models/")
+        val url = "$base/models/$pathModel:generateContent"
+        val payload = nativeGeminiRequestBody(buildBody(stream = false))
+        val request = Request.Builder().url(url).header("x-goog-api-key", config.apiKey)
+            .post(payload.toString().toRequestBody("application/json".toMediaType())).build()
+        if (cancelled.get()) throw IOException("Cancelled")
+        val call = http.newCall(request)
+        activeCall.set(call)
+        if (cancelled.get()) call.cancel()
+        val response = call.execute()
+        val raw = response.body?.string().orEmpty()
+        if (!response.isSuccessful) {
+            return response.newBuilder().body(raw.toResponseBody("application/json; charset=utf-8".toMediaType())).build()
+        }
+        val converted = nativeGeminiResponseToOpenAi(JSONObject(raw))
+        response.close()
+        return okhttp3.Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+            .body(converted.toString().toResponseBody("application/json; charset=utf-8".toMediaType())).build()
+    }
+
+    internal fun nativeGeminiRequestBody(openAi: JSONObject): JSONObject {
+        val source = openAi.optJSONArray("messages") ?: JSONArray()
+        val contents = JSONArray()
+        val toolNames = mutableMapOf<String, String>()
+        var systemText = ""
+        for (i in 0 until source.length()) {
+            val message = source.getJSONObject(i)
+            when (message.optString("role")) {
+                "system" -> systemText = listOf(systemText, message.optString("content")).filter { it.isNotBlank() }.joinToString("\n")
+                "assistant" -> {
+                    val parts = JSONArray()
+                    if (!message.isNull("content") && message.optString("content").isNotBlank()) parts.put(JSONObject().put("text", message.optString("content")))
+                    val calls = message.optJSONArray("tool_calls")
+                    if (calls != null) for (j in 0 until calls.length()) {
+                        val call = calls.getJSONObject(j)
+                        val fn = call.optJSONObject("function") ?: continue
+                        val id = call.optString("id")
+                        val name = fn.optString("name")
+                        if (id.isNotBlank()) toolNames[id] = name
+                        val args = when (val value = fn.opt("arguments")) {
+                            is JSONObject -> value
+                            is String -> runCatching { JSONObject(value) }.getOrDefault(JSONObject())
+                            else -> JSONObject()
+                        }
+                        parts.put(JSONObject().put("functionCall", JSONObject().put("name", name).put("args", args)))
+                    }
+                    if (parts.length() > 0) contents.put(JSONObject().put("role", "model").put("parts", parts))
+                }
+                "user" -> {
+                    val parts = JSONArray()
+                    when (val content = message.opt("content")) {
+                        is JSONArray -> for (j in 0 until content.length()) {
+                            val part = content.optJSONObject(j) ?: continue
+                            if (part.optString("type") == "text") parts.put(JSONObject().put("text", part.optString("text")))
+                            else if (part.optString("type") == "image_url") {
+                                val image = part.optJSONObject("image_url")?.optString("url").orEmpty()
+                                val comma = image.indexOf(',')
+                                if (image.startsWith("data:") && comma > 0) {
+                                    val mime = image.substringAfter("data:").substringBefore(';')
+                                    parts.put(JSONObject().put("inlineData", JSONObject().put("mimeType", mime).put("data", image.substring(comma + 1))))
+                                }
+                            }
+                        }
+                        else -> parts.put(JSONObject().put("text", content?.toString().orEmpty()))
+                    }
+                    if (parts.length() > 0) contents.put(JSONObject().put("role", "user").put("parts", parts))
+                }
+                "tool" -> {
+                    val name = toolNames[message.optString("tool_call_id")].orEmpty()
+                    if (name.isNotBlank()) {
+                        val output = message.optString("content")
+                        val response = if (output.startsWith("ERROR: ")) JSONObject().put("error", output.removePrefix("ERROR: ")) else JSONObject().put("result", output)
+                        contents.put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject()
+                            .put("functionResponse", JSONObject().put("name", name).put("response", response)))))
+                    }
+                }
+            }
+        }
+        val result = JSONObject().put("contents", contents)
+        if (systemText.isNotBlank()) result.put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", systemText))))
+        val generation = JSONObject()
+        if (openAi.has("max_tokens")) generation.put("maxOutputTokens", openAi.optInt("max_tokens"))
+        if (openAi.has("temperature")) generation.put("temperature", openAi.optDouble("temperature"))
+        if (generation.length() > 0) result.put("generationConfig", generation)
+        val openAiTools = openAi.optJSONArray("tools")
+        if (openAiTools != null && openAiTools.length() > 0) {
+            val declarations = JSONArray()
+            for (i in 0 until openAiTools.length()) {
+                val fn = openAiTools.optJSONObject(i)?.optJSONObject("function") ?: continue
+                declarations.put(JSONObject().put("name", fn.optString("name")).put("description", fn.optString("description"))
+                    .put("parameters", normalizeGeminiSchema(fn.optJSONObject("parameters") ?: JSONObject().put("type", "object"))))
+            }
+            if (declarations.length() > 0) {
+                result.put("tools", JSONArray().put(JSONObject().put("functionDeclarations", declarations)))
+                result.put("toolConfig", JSONObject().put("functionCallingConfig", JSONObject().put("mode", "AUTO")))
+            }
+        }
+        return result
+    }
+
+    private fun normalizeGeminiSchema(schema: JSONObject): JSONObject {
+        val normalized = JSONObject(schema.toString())
+        if (normalized.has("type")) {
+            val type = normalized.optString("type").lowercase()
+            normalized.put("type", when (type) {
+                "object" -> "OBJECT"
+                "array" -> "ARRAY"
+                "string" -> "STRING"
+                "number" -> "NUMBER"
+                "integer" -> "INTEGER"
+                "boolean" -> "BOOLEAN"
+                else -> normalized.optString("type")
+            })
+        }
+        val properties = normalized.optJSONObject("properties")
+        if (properties != null) {
+            val keys = properties.keys()
+            val copy = JSONObject()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                val value = properties.optJSONObject(key)
+                copy.put(key, if (value != null) normalizeGeminiSchema(value) else properties.opt(key))
+            }
+            normalized.put("properties", copy)
+        }
+        normalized.optJSONObject("items")?.let { normalized.put("items", normalizeGeminiSchema(it)) }
+        return normalized
+    }
+
+    internal fun nativeGeminiResponseToOpenAi(native: JSONObject): JSONObject {
+        val candidates = native.optJSONArray("candidates") ?: JSONArray()
+        if (candidates.length() == 0) throw IOException("Gemini returned no response candidates.")
+        val candidate = candidates.getJSONObject(0)
+        val parts = candidate.optJSONObject("content")?.optJSONArray("parts") ?: JSONArray()
+        val message = JSONObject().put("role", "assistant")
+        val text = StringBuilder()
+        val calls = JSONArray()
+        for (i in 0 until parts.length()) {
+            val part = parts.optJSONObject(i) ?: continue
+            if (part.has("text")) text.append(part.optString("text"))
+            val fn = part.optJSONObject("functionCall")
+            if (fn != null) calls.put(JSONObject().put("id", "call_" + UUID.randomUUID().toString().take(12)).put("type", "function")
+                .put("function", JSONObject().put("name", fn.optString("name")).put("arguments", (fn.optJSONObject("args") ?: JSONObject()).toString())))
+        }
+        message.put("content", text.toString())
+        if (calls.length() > 0) message.put("tool_calls", calls)
+        val finish = when (candidate.optString("finishReason")) {
+            "MAX_TOKENS" -> "length"
+            "SAFETY", "RECITATION" -> "content_filter"
+            else -> if (calls.length() > 0) "tool_calls" else "stop"
+        }
+        return JSONObject().put("choices", JSONArray().put(JSONObject().put("index", 0).put("message", message).put("finish_reason", finish)))
     }
 
     @Volatile private var status: ((String) -> Unit)? = null

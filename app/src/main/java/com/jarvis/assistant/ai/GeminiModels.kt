@@ -27,32 +27,34 @@ object GeminiModels {
     )
 
     /**
-     * Auto mode deliberately stays on documented free-tier Flash models.
-     * Gemini 4 Argon is not available on the Free tier and is deprecated; Google's pricing docs say
-     * requests will route to paid-only Carbon starting December 15, 2026. Do not auto-select it.
-     * A model typed manually is still honored; this allowlist applies only to auto selection.
+     * Select only live Flash-family models returned by ListModels with generateContent support.
+     * Model IDs are not allowlisted: Google can add or retire versions without an app release.
      */
-    private val AUTO_MODEL_PRIORITY = listOf(
-        "gemini-3.8-flash",
-        "gemini-3.5-flash",
-        "gemini-3.1-flash-lite",
-        "gemini-3-flash-preview",
-    )
+    fun pick(ids: List<String>): String? = ids.asSequence()
+        .map { it.removePrefix("models/").trim() }
+        .filter { id -> id.startsWith("gemini-") && "flash" in id.lowercase() }
+        .filterNot { id -> NOT_FOR_CHAT.any { it in id.lowercase() } || "deprecated" in id.lowercase() }
+        .distinct()
+        .sortedWith(Comparator { left, right ->
+            val versionOrder = compareVersions(right, left)
+            if (versionOrder != 0) versionOrder
+            else compareValuesBy(left, right, { tier(it) }, { "preview" in it })
+        })
+        .firstOrNull()
 
-    /**
-     * Picks a current free-tier chat model for auto mode. The order favors the strongest free-tier option first.
-     * Models list can contain models unavailable to a given tier, so numeric "newest wins" is not safe here.
-     */
-    fun pick(ids: List<String>): String? {
-        val usable = ids.asSequence()
-            .map { it.removePrefix("models/").trim() }
-            .filter { it in AUTO_MODEL_PRIORITY }
-            .toSet()
-        return AUTO_MODEL_PRIORITY.firstOrNull { it in usable }
+    /** Compare each numeric version component independently (so 3.10 correctly sorts after 3.9). */
+    private fun compareVersions(first: String, second: String): Int {
+        fun parts(id: String): List<Int> =
+            Regex("""^gemini-(\d+(?:\.\d+)*)""").find(id)?.groupValues?.get(1)
+                ?.split('.')?.mapNotNull { it.toIntOrNull() }.orEmpty()
+        val a = parts(first)
+        val b = parts(second)
+        for (index in 0 until maxOf(a.size, b.size)) {
+            val comparison = a.getOrElse(index) { 0 }.compareTo(b.getOrElse(index) { 0 })
+            if (comparison != 0) return comparison
+        }
+        return 0
     }
-
-    private fun version(id: String): Double =
-        Regex("""^gemini-(\d+(?:\.\d+)?)""").find(id)?.groupValues?.get(1)?.toDoubleOrNull() ?: 0.0
 
     private fun tier(id: String): Int = when {
         "flash-lite" in id -> 2
@@ -186,7 +188,7 @@ object GeminiModels {
         .distinct()
         .sortedWith(
             compareBy<String> { if ("preview" in it) 1 else 0 }
-                .thenByDescending { version(it) }
+                .thenComparator { first, second -> compareVersions(second, first) }
                 .thenBy { tier(it) },
         )
         .firstOrNull()

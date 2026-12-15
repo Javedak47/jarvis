@@ -15,7 +15,9 @@ class ModelEditHelpersTest {
     @Test fun geminiKeyPatternIsRecognizedWithoutAcceptingOtherProviders() {
         val key = "AIza" + "A".repeat(32)
         assertTrue(isRecognizedFreeKey("gemini", key))
-        assertTrue(isRecognizedFreeKey("gemini", "  $key  "))
+        assertTrue(isRecognizedFreeKey("gemini", "  \"$key\"\n"))
+        assertTrue(isRecognizedFreeKey("gemini", "AQ." + "A".repeat(40)))
+        assertEquals(key, sanitizeApiKey("  \"$key\"\r\n"))
         assertFalse(isRecognizedFreeKey("groq", key))
         assertFalse(isRecognizedFreeKey("gemini", "not-a-key"))
     }

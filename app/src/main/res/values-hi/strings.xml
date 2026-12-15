@@ -278,4 +278,5 @@
     <string name="hindi_offline_model_installed_restart">इंस्टॉल हो गया। नया रिकग्नाइज़र लोड करने के लिए Jarvis रीस्टार्ट करें।</string>
     <string name="hindi_offline_model_downloaded">मॉडल डाउनलोड हो गया</string>
     <string name="hindi_offline_model_failed">हिंदी मॉडल डाउनलोड विफल: %1$s। मौजूदा voice recognition सुरक्षित है।</string>
+    <string name="help_nvidia_nim">NVIDIA NIM: build.nvidia.com से API key लें। Jarvis, OpenAI-compatible NIM endpoint के ज़रिए NVIDIA के मॉडल से जुड़ता है।</string>
 </resources>
