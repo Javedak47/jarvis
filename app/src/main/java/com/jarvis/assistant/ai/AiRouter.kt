@@ -90,7 +90,7 @@ class AiRouter(
         if (ok) breaker.success(profile.id) else breaker.failure(profile.id)
     }
 
-    fun reportAuthenticationFailure(profile: ModelProfile) {
+    override fun reportAuthenticationFailure(profile: ModelProfile) {
         breaker.authenticationFailure(profile.id)
     }
 
