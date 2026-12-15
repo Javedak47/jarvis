@@ -2,6 +2,7 @@ package com.jarvis.assistant.router
 
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.Dns
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.ByteArrayOutputStream
@@ -28,12 +29,17 @@ internal class PhoneWebReader(
     fun read(rawUrl: String): Page? {
         var url = rawUrl.trim().take(2048).toHttpUrlOrNullSafe() ?: return null
         repeat(MAX_REDIRECTS + 1) { hop ->
-            if (!isPublicHost(url.host)) return null
+            val checkedAddresses = publicAddresses(url.host) ?: return null
+            // Pin the exact DNS answers that were checked, preventing a second lookup from
+            // resolving the same hostname to a private address between validation and connect.
+            val pinnedClient = client.newBuilder().dns { host ->
+                if (host.equals(url.host, ignoreCase = true)) checkedAddresses else Dns.SYSTEM.lookup(host)
+            }.build()
             val request = Request.Builder().url(url)
                 .header("User-Agent", "JarvisAndroid/0.2 (text-only web reader)")
                 .header("Accept", "text/html,text/plain;q=0.9")
                 .get().build()
-            client.newCall(request).execute().use { response ->
+            pinnedClient.newCall(request).execute().use { response ->
                 if (response.code in REDIRECT_CODES) {
                     if (hop == MAX_REDIRECTS) return null
                     val location = response.header("Location") ?: return null
@@ -80,15 +86,17 @@ internal class PhoneWebReader(
                 ?.takeIf { it.scheme == "http" || it.scheme == "https" }
 
         /** Resolve every address and reject private, loopback, link-local and special-use hosts. */
-        internal fun isPublicHost(host: String): Boolean {
+        internal fun isPublicHost(host: String): Boolean = publicAddresses(host) != null
+
+        private fun publicAddresses(host: String): List<InetAddress>? {
             val normalized = host.trimEnd('.').lowercase()
             if (normalized.isBlank() || normalized == "localhost" ||
                 normalized.endsWith(".localhost") || normalized.endsWith(".local") ||
                 normalized.endsWith(".internal")
-            ) return false
-            val addresses = runCatching { InetAddress.getAllByName(normalized) }.getOrNull() ?: return false
-            if (addresses.isEmpty()) return false
-            return addresses.all { address ->
+            ) return null
+            val addresses = runCatching { InetAddress.getAllByName(normalized).toList() }.getOrNull() ?: return null
+            if (addresses.isEmpty()) return null
+            val allPublic = addresses.all { address ->
                 val bytes = address.address.map { it.toInt() and 0xff }
                 val ipv4 = bytes.size == 4
                 val specialV4 = ipv4 && (
@@ -109,6 +117,7 @@ internal class PhoneWebReader(
                     !address.isLinkLocalAddress && !address.isSiteLocalAddress &&
                     !address.isMulticastAddress && !specialV4 && !specialV6
             }
+            return addresses.takeIf { allPublic }
         }
 
         /** Extract readable text only; scripts, styles and markup are never executed or rendered. */
