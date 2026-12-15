@@ -223,7 +223,7 @@ class OpenAiCompatibleSession(
         else if (gemini && (GeminiModels.isLimited(config, model) || GeminiModels.isUnavailable(config, model))) {
             val previous = model
             val next = runCatching { GeminiModels.alternative(http, config, previous) }.getOrNull()
-                ?: throw RateLimited("No other usable Gemini model is available right now. Your available models may be rate-limited or inaccessible; check quota/model access and retry later.")
+                ?: throw RateLimited("No other usable free-tier model is available right now. Your available Gemini models may be rate-limited or inaccessible; check quota/model access and retry later.")
             model = next
         }
         var switches = 0
