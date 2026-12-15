@@ -29,20 +29,17 @@ class ReplyLanguageTest {
     }
 
     @Test
-    fun everyReplyModeRequestsNaturalHinglishNotEnglishOnlyOrFormalHindiOnly() {
-        val englishModePrompt = JarvisService.chatPrompt("en")
-        val hindiModePrompt = JarvisService.chatPrompt("hi")
+    fun repliesFollowTheLatestUserLanguageInsteadOfForcingHinglish() {
+        val english = ReplyLanguage.instruction("en")
+        val hindi = ReplyLanguage.instruction("hi")
+        val automatic = ReplyLanguage.instruction("auto")
 
-        listOf(englishModePrompt, hindiModePrompt).forEach { prompt ->
-            assertTrue(prompt.contains("natural Hinglish"))
-            assertTrue(prompt.contains("Roman script"))
-            assertTrue(prompt.contains("English-only"))
-            assertFalse(prompt.contains("Always answer in English"))
-        }
-
-        assertTrue(hindiModePrompt.contains("Hinglish only"))
-        assertTrue(hindiModePrompt.contains("Do not reply in English-only"))
-        assertTrue(hindiModePrompt.contains("formal Hindi-only"))
-        assertFalse(hindiModePrompt.contains("Devanagari"))
+        assertTrue(english.contains("Prefer natural English"))
+        assertTrue(english.contains("never force Hinglish"))
+        assertTrue(hindi.contains("Prefer natural Hindi"))
+        assertTrue(hindi.contains("if the user switches to English"))
+        assertTrue(automatic.contains("Automatically detect"))
+        assertTrue(automatic.contains("same language and script"))
+        listOf(english, hindi, automatic).forEach { assertFalse(it.contains("Hinglish only")) }
     }
-}
+}}
