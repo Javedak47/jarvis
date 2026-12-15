@@ -267,7 +267,7 @@ class OpenAiCompatibleSession(
                         continue
                     }
                     response.close()
-                    throw IOException("Gemini model '$unavailableModel' is not available for this API key/project. Check model access and retry.")
+                    throw IOException("Gemini model '$unavailableModel' is not available for this API key/project. No other usable free-tier model is available; check model access and retry.")
                 }
             }
             if (gemini && response.code in setOf(400, 404)) {
@@ -290,7 +290,7 @@ class OpenAiCompatibleSession(
                             continue
                         }
                         nativeResponse.close()
-                        throw IOException("Gemini model '$unavailableModel' is not available for native generateContent with this API key/project. Check model access and retry.")
+                        throw IOException("Gemini model '$unavailableModel' is not available for native generateContent with this API key/project. No other usable free-tier model is available; check model access and retry.")
                     }
                 }
                 return nativeResponse

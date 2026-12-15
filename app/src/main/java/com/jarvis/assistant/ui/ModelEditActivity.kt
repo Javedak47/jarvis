@@ -296,6 +296,7 @@ class ModelEditActivity : AppCompatActivity() {
             "openrouter" to R.string.help_openrouter,
             "gemini" to R.string.help_gemini,
             "groq" to R.string.help_groq,
+            "nvidia" to R.string.help_nvidia_nim,
             "custom" to R.string.help_custom,
         )
     }

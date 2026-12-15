@@ -35,11 +35,26 @@ object GeminiModels {
         .filter { id -> id.startsWith("gemini-") && "flash" in id.lowercase() }
         .filterNot { id -> NOT_FOR_CHAT.any { it in id.lowercase() } || "deprecated" in id.lowercase() }
         .distinct()
-        .sortedWith(compareByDescending<String> { version(it) }.thenBy { tier(it) }.thenBy { "preview" in it })
+        .sortedWith(Comparator { left, right ->
+            val versionOrder = compareVersions(right, left)
+            if (versionOrder != 0) versionOrder
+            else compareValuesBy(left, right, { tier(it) }, { "preview" in it })
+        })
         .firstOrNull()
 
-    private fun version(id: String): Double =
-        Regex("""^gemini-(\d+(?:\.\d+)?)""").find(id)?.groupValues?.get(1)?.toDoubleOrNull() ?: 0.0
+    /** Compare each numeric version component independently (so 3.10 correctly sorts after 3.9). */
+    private fun compareVersions(first: String, second: String): Int {
+        fun parts(id: String): List<Int> =
+            Regex("""^gemini-(\d+(?:\.\d+)*)""").find(id)?.groupValues?.get(1)
+                ?.split('.')?.mapNotNull { it.toIntOrNull() }.orEmpty()
+        val a = parts(first)
+        val b = parts(second)
+        for (index in 0 until maxOf(a.size, b.size)) {
+            val comparison = a.getOrElse(index) { 0 }.compareTo(b.getOrElse(index) { 0 })
+            if (comparison != 0) return comparison
+        }
+        return 0
+    }
 
     private fun tier(id: String): Int = when {
         "flash-lite" in id -> 2

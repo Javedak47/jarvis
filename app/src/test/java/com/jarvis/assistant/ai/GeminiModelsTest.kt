@@ -38,6 +38,18 @@ class GeminiModelsTest {
     }
 
     @Test
+    fun autoSortsSemanticNumericVersionsCorrectly() {
+        assertEquals(
+            "gemini-4.0-flash",
+            GeminiModels.pick(listOf("gemini-3.9-flash", "gemini-3.10-flash", "gemini-4.0-flash")),
+        )
+        assertEquals(
+            "gemini-3.10-flash",
+            GeminiModels.pick(listOf("gemini-3.9-flash", "gemini-3.10-flash")),
+        )
+    }
+
+    @Test
     fun autoReturnsNoModelWhenOnlyPaidProModelsAreListed() {
         assertNull(
             GeminiModels.pick(listOf("models/gemini-4-carbon-pro", "models/gemini-3.9-pro")),
