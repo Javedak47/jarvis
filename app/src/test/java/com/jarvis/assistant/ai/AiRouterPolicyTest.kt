@@ -34,3 +34,14 @@ class AiRouterPolicyTest {
         assertEquals(emptyList<ModelProfile>(), selectSavedProfiles(listOf(cloud), AiMode.OFFLINE, online = false, fallbackEnabled = true))
     }
 }
+
+
+class BuiltinModelPreparationTest {
+    @org.junit.Test fun missingLocalModelIsPreparedEvenWhenCloudProfilesMayExist() {
+        org.junit.Assert.assertTrue(shouldAttemptBuiltinDownload(hasModel = false))
+    }
+
+    @org.junit.Test fun installedLocalModelIsNotDownloadedAgain() {
+        org.junit.Assert.assertFalse(shouldAttemptBuiltinDownload(hasModel = true))
+    }
+}

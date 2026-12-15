@@ -9,16 +9,18 @@ object Connectivity {
     internal fun shouldRetryCloudCall(isLocal: Boolean, cancelled: Boolean, validatedInternet: Boolean, attempts: Int): Boolean =
         !isLocal && !cancelled && validatedInternet && attempts == 0
 
-    internal fun shouldUseAutoSoftFallback(mode: AiMode, hasInternet: Boolean, validated: Boolean): Boolean =
-        mode == AiMode.AUTO && hasInternet && !validated
+    /**
+     * Cloud routing follows Android's INTERNET capability, not VALIDATED. Mobile carriers can
+     * temporarily withhold VALIDATED on an otherwise active 4G/5G data network; the provider
+     * request itself is the authoritative reachability check. OFFLINE remains an unconditional
+     * no-cloud gate.
+     */
+    internal fun hasInternetForCloudRouting(mode: AiMode, hasInternetCapability: Boolean): Boolean =
+        mode != AiMode.OFFLINE && hasInternetCapability
 
+    @Suppress("UNUSED_PARAMETER")
     fun canUseCloud(context: Context, mode: AiMode, recheckSoftFallback: Boolean = true): Boolean {
-        if (mode == AiMode.OFFLINE) return false
-        if (isOnline(context)) return true
-        if (!shouldUseAutoSoftFallback(mode, hasInternetCapability(context), validated = false)) return false
-        // ConnectivityManager is queried synchronously but never waits/sleeps on the
-        // caller thread. Unknown or unvalidated networks remain local-only.
-        return isOnline(context)
+        return hasInternetForCloudRouting(mode, hasInternetCapability(context))
     }
 
     private fun hasInternetCapability(context: Context): Boolean {

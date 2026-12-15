@@ -7,10 +7,6 @@ import android.os.Bundle
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
-import com.jarvis.assistant.router.AlternativePicker
-import com.jarvis.assistant.router.FastCommandRouter
-import com.jarvis.assistant.router.MemoryIntentParser
-import com.jarvis.assistant.tasks.TaskControl
 
 /** One-shot transcription of what the user says after the wake word. Must be used on the main thread. */
 class CommandListener(private val context: Context) {
@@ -65,12 +61,9 @@ class CommandListener(private val context: Context) {
                 // Take the first alternative Jarvis can act on, not just the recognizer's first guess.
                 val alternatives = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
                 val confidence = results?.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES)
-                val picked = AlternativePicker.pick(alternatives) { text ->
-                    val index = alternatives.indexOf(text)
-                    val score = confidence?.getOrNull(index)
-                    SpeechRecognitionPolicy.acceptsTranscript(text, score) &&
-                        (FastCommandRouter.parse(text) != null || MemoryIntentParser.parse(text) != null || TaskControl.parse(text) != null)
-                }
+                // Do not require a fast-command parse here: this recognizer also captures ordinary
+                // Hindi/English conversation. runTask applies the separate chat/phone safety routing.
+                val picked = SpeechRecognitionPolicy.selectTranscript(alternatives, confidence)
                 deliver(picked?.let(SpeechRecognitionPolicy::normalizeContextHints))
             }
             override fun onError(error: Int) = deliver(null)

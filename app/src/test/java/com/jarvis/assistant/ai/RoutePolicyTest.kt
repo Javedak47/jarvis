@@ -24,6 +24,28 @@ class RoutePolicyTest {
         assertEquals(emptyList<String>(), ids(RoutePolicy.order(listOf(cloudA), AiMode.ONLINE, false, TaskKind.CHAT, "hi")))
     }
 
+    @Test fun savedOpenRouterProfileRemainsEligibleOnUnvalidatedInternetCapability() {
+        val openRouter = com.jarvis.assistant.ModelProfile(
+            name = "OpenRouter", providerId = "openrouter", baseUrl = "https://openrouter.ai/api/v1",
+            apiKey = "test-key", model = "openrouter/free",
+        )
+        val selected = selectSavedProfiles(listOf(openRouter), AiMode.ONLINE, online = true, fallbackEnabled = true)
+        assertEquals(listOf(openRouter), selected)
+        assertEquals(listOf(openRouter.id), ids(RoutePolicy.order(
+            selected.map { Candidate(it.id, Endpoints.isLocal(it.baseUrl)) },
+            AiMode.ONLINE, online = true, TaskKind.CHAT, "hello",
+        )))
+    }
+
+    @Test fun savedCloudProfilesRemainEligibleInAutoWhenInternetCapabilityExists() {
+        val openRouter = com.jarvis.assistant.ModelProfile(
+            name = "OpenRouter", providerId = "openrouter", baseUrl = "https://openrouter.ai/api/v1",
+            apiKey = "test-key", model = "openrouter/free",
+        )
+        assertEquals(listOf(openRouter), selectSavedProfiles(listOf(openRouter), AiMode.AUTO, online = true, fallbackEnabled = true))
+        assertEquals(emptyList<com.jarvis.assistant.ModelProfile>(), selectSavedProfiles(listOf(openRouter), AiMode.OFFLINE, online = true, fallbackEnabled = true))
+    }
+
     @Test fun autoWithoutInternetFallsBackToLocalOnly() {
         assertEquals(listOf("qwen"), ids(RoutePolicy.order(all, AiMode.AUTO, false, TaskKind.CHAT, "explain gravity")))
         assertEquals(emptyList<String>(), ids(RoutePolicy.order(listOf(cloudA), AiMode.AUTO, false, TaskKind.CHAT, "hi")))

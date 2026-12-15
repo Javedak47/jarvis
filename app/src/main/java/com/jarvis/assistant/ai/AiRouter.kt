@@ -121,8 +121,10 @@ class AiRouter(
                 status("Download the on-device model in Settings to use Offline mode.")
                 return false
             }
-            // Only download it unasked when it is the only brain Jarvis has; as a fallback it waits until it is wanted.
-            if (!hasCloudModel()) {
+            // Prepare the local fallback even when a cloud profile is saved: a saved profile may have
+            // an expired/decryption-failed key, be rate-limited, or be unreachable when the user goes offline.
+            // startDownloadIfNeeded enforces connectivity and the user's mobile-data preference.
+            if (shouldAttemptBuiltinDownload(hasModel = false)) {
                 rt.startDownloadIfNeeded(settings.downloadModelOnMobile)
                 status(rt.status.detail.ifBlank { "The on-device model is still downloading." })
             }
@@ -153,7 +155,7 @@ class AiRouter(
         return routingFailureMessage(
             hasProfiles = profiles.isNotEmpty(),
             hasMissingKey = profiles.any { it.preset.needsKey && it.toConfig().apiKey.isBlank() },
-            validatedInternet = Connectivity.isOnline(context),
+            validatedInternet = Connectivity.canUseCloud(context, settings.aiMode),
             localAvailable = profiles.any { Endpoints.isLocal(it.baseUrl) } || builtin() != null,
             offlineMode = settings.aiMode == AiMode.OFFLINE,
         )
@@ -182,6 +184,10 @@ internal fun selectSavedProfiles(
     val eligible = if (localOnly) profiles.filter { Endpoints.isLocal(it.baseUrl) } else profiles
     return if (fallbackEnabled) eligible else eligible.take(1)
 }
+
+
+/** Local fallback preparation is independent of saved cloud profiles. */
+internal fun shouldAttemptBuiltinDownload(hasModel: Boolean): Boolean = !hasModel
 
 
 internal fun routingFailureMessage(hasProfiles: Boolean, hasMissingKey: Boolean, validatedInternet: Boolean, localAvailable: Boolean, offlineMode: Boolean): String = when {

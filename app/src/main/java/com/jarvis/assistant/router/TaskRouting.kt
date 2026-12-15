@@ -18,7 +18,7 @@ object TaskRouting {
     /** Words that point at something on the phone: such a request needs phone control even when phrased as a question. */
     /** Hindi/English request endings that commonly introduce an explanation rather than a phone action. */
     private val CONVERSATION_CUES = setOf(
-        "batao", "samjhao", "explain", "define", "describe", "translate", "summarize", "summarise", "calculate",
+        "batao", "samjhao", "sunao", "suno", "explain", "define", "describe", "translate", "summarize", "summarise", "calculate",
     )
 
     private val PHONE_WORDS = setOf(
