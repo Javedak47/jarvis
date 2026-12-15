@@ -55,7 +55,7 @@ object GeminiModels {
                     .thenByDescending { version(it) }
                     .thenBy { it },
             ).firstOrNull()
-            ?: "gemini-2.5-flash"
+            ?: null
     }
 
     private fun version(id: String): Double =
