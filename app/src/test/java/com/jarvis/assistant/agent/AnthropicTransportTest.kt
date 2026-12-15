@@ -15,11 +15,13 @@ class AnthropicTransportTest {
     @Test fun messagesClassifyHttp401AsInvalidCredentials() {
         MockWebServer().use { server ->
             server.start()
-            server.enqueue(MockResponse().setResponseCode(401)
-                .setHeader("Content-Type", "application/json")
-                .setBody(
-                """{"error":{"type":"authentication_error","message":"invalid x-api-key"}}"""
-            ))
+            // The Anthropic SDK may retry authentication failures; keep a response queued
+            // for each attempt so the test observes the intended 401 instead of timing out.
+            repeat(3) {
+                server.enqueue(MockResponse().setResponseCode(401)
+                    .setHeader("Content-Type", "application/json")
+                    .setBody("""{"error":{"type":"authentication_error","message":"invalid x-api-key"}}"""))
+            }
             val client = OkHttpClient.Builder().addInterceptor { chain ->
                 val request = chain.request()
                 chain.proceed(request.newBuilder().url(server.url(request.url.encodedPath)).build())
