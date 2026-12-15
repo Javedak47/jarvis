@@ -20,6 +20,9 @@ interface ModelGate {
     /** Called after each attempt so repeated failures can be skipped for a while. */
     fun report(profile: ModelProfile, ok: Boolean) {}
 
+    /** Authentication failures use a longer cooldown than transient network failures. */
+    fun reportAuthenticationFailure(profile: ModelProfile) { report(profile, false) }
+
     /** Notes the user asked Jarvis to keep that are safe to give [profile] (empty if none). */
     fun memoryContext(task: String, profile: ModelProfile, conversationId: String? = null): String = ""
 }
