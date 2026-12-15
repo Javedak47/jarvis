@@ -119,6 +119,44 @@ class JarvisService : Service() {
     /** Serializes background runtime attachment with service teardown. */
     private val runtimeLifecycleLock = Any()
 
+    @Volatile private var thermalThrottled = false
+    private var thermalPowerManager: PowerManager? = null
+    private var thermalListener: PowerManager.OnThermalStatusChangedListener? = null
+
+    private fun registerThermalListener() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+        val manager = getSystemService(PowerManager::class.java) ?: return
+        thermalPowerManager = manager
+        val listener = PowerManager.OnThermalStatusChangedListener { status ->
+            // Moderate and above defer new local-model work; existing requests finish normally.
+            thermalThrottled = ThermalInferencePolicy.shouldThrottle(status)
+        }
+        thermalListener = listener
+        // Thermal callbacks are optional platform support. Some Android builds and test
+        // environments expose PowerManager but do not implement this API; service startup
+        // must remain reliable when thermal monitoring is unavailable.
+        val registered = runCatching {
+            manager.addThermalStatusListener(ContextCompat.getMainExecutor(this), listener)
+            thermalThrottled = ThermalInferencePolicy.shouldThrottle(manager.currentThermalStatus)
+        }.isSuccess
+        if (!registered) {
+            runCatching { manager.removeThermalStatusListener(listener) }
+            thermalListener = null
+            thermalPowerManager = null
+            thermalThrottled = false
+        }
+    }
+
+    private fun unregisterThermalListener() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            thermalListener?.let { listener ->
+                runCatching { thermalPowerManager?.removeThermalStatusListener(listener) }
+            }
+        }
+        thermalListener = null
+        thermalPowerManager = null
+    }
+
     /** The user spoke to Jarvis while a task was running. The task goes on unless a new command is actually heard. */
     @Volatile private var interruptedWork = false
 
@@ -205,6 +243,7 @@ class JarvisService : Service() {
     override fun onCreate() {
         super.onCreate()
         settings = Settings(this)
+        registerThermalListener()
         speaker = Speaker(this)
         voice = VoiceInput(this) { onWakeWord() }
         voice.customWakePhrase = settings.customWakePhrase
@@ -322,6 +361,7 @@ class JarvisService : Service() {
     override fun onDestroy() {
         destroyed = true
         unregisterReceiver(screenOff)
+        unregisterThermalListener()
         privacyPrefs.unregisterOnSharedPreferenceChangeListener(modeChanged)
         running = false
         phase = Phase.OFF
@@ -587,7 +627,9 @@ class JarvisService : Service() {
         searchContext: String? = null,
     ): AgentResult {
         // Which models, in which order, depends on the mode (auto / online / offline) and on what is reachable right now.
-        val models = aiRouter.plan(task, TaskKind.CHAT)
+        val plannedModels = aiRouter.plan(task, TaskKind.CHAT)
+        // Thermal changes apply only when a new task is planned; an in-flight model call is never cancelled.
+        val models = if (thermalThrottled) plannedModels.filterNot { Endpoints.isLocal(it.baseUrl) } else plannedModels
         if (models.isEmpty()) {
             return AgentResult(
                 false,
@@ -1468,4 +1510,11 @@ class JarvisService : Service() {
             if (Settings(context).switchedOn) start(context)
         }
     }
+}
+
+
+/** Thermal throttling is applied only when selecting a new inference route. */
+internal object ThermalInferencePolicy {
+    fun shouldThrottle(status: Int): Boolean =
+        status >= PowerManager.THERMAL_STATUS_MODERATE
 }

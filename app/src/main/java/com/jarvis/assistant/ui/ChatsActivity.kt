@@ -1,6 +1,11 @@
 package com.jarvis.assistant.ui
 
 import android.os.Bundle
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.widget.EditText
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
@@ -41,6 +46,26 @@ class ChatsActivity : AppCompatActivity() {
             setTextColor(getColor(com.jarvis.assistant.R.color.text_dim))
             setPadding(0, 0, 0, dp(14))
         })
+        val search = EditText(this).apply {
+            hint = "Search all chats"
+            setSingleLine(true)
+            addTextChangedListener(object : android.text.TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { renderSearch(s?.toString().orEmpty()) }
+                override fun afterTextChanged(s: android.text.Editable?) = Unit
+            })
+        }
+        root.addView(search)
+        root.addView(Button(this).apply {
+            text = "Delete all chat history"
+            setOnClickListener {
+                AlertDialog.Builder(this@ChatsActivity).setTitle("Delete all chats?")
+                    .setMessage("This permanently removes every saved conversation on this device.")
+                    .setNegativeButton("Cancel", null)
+                    .setPositiveButton("Delete all") { _, _ -> store.deleteAllConversations(); render() }
+                    .show()
+            }
+        })
         root.addView(Button(this).apply {
             text = "+ New chat"
             setOnClickListener {
@@ -55,6 +80,21 @@ class ChatsActivity : AppCompatActivity() {
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
         render()
+    }
+
+    private fun renderSearch(query: String) {
+        if (query.isBlank()) { render(); return }
+        list.removeAllViews()
+        store.searchMessages(query).forEach { message ->
+            val title = store.conversations().firstOrNull { it.id == message.conversationId }?.title ?: "Chat"
+            list.addView(TextView(this).apply {
+                text = title + " · " + message.role + ":\n" + message.text
+                textSize = 14f
+                setTextColor(getColor(com.jarvis.assistant.R.color.text))
+                setPadding(dp(8), dp(10), dp(8), dp(10))
+                setOnClickListener { store.setActiveConversation(message.conversationId); finish() }
+            })
+        }
     }
 
     private fun render() {
@@ -111,19 +151,35 @@ class ChatsActivity : AppCompatActivity() {
     private fun showOptions(id: Long, title: String) {
         AlertDialog.Builder(this)
             .setTitle(title)
-            .setItems(arrayOf("View transcript", "Continue this chat", "Delete chat")) { _, which ->
+            .setItems(arrayOf("View transcript", "Continue this chat", "Export / Share", "Delete chat")) { _, which ->
                 when (which) {
                     0 -> showTranscript(id, title)
                     1 -> {
                         store.setActiveConversation(id)
                         finish()
                     }
-                    2 -> AlertDialog.Builder(this)
+                    2 -> exportConversation(id, title)
+                    3 -> AlertDialog.Builder(this)
                         .setTitle("Delete this chat?")
                         .setMessage("Its saved messages will be deleted from this device.")
                         .setNegativeButton("Cancel", null)
                         .setPositiveButton("Delete") { _, _ -> store.deleteConversation(id); render() }
                         .show()
+                }
+            }.show()
+    }
+
+    private fun exportConversation(id: Long, title: String) {
+        val text = store.exportConversation(id) ?: return
+        AlertDialog.Builder(this).setTitle("Export chat")
+            .setItems(arrayOf("Share", "Copy")) { _, which ->
+                if (which == 0) startActivity(Intent.createChooser(
+                    Intent(Intent.ACTION_SEND).setType("text/plain")
+                        .putExtra(Intent.EXTRA_SUBJECT, title).putExtra(Intent.EXTRA_TEXT, text), "Share chat"
+                )) else {
+                    (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
+                        .setPrimaryClip(ClipData.newPlainText(title, text))
+                    Toast.makeText(this, "Chat copied", Toast.LENGTH_SHORT).show()
                 }
             }.show()
     }

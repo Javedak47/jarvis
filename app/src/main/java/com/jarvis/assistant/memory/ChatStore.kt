@@ -160,6 +160,60 @@ class ChatStore private constructor(context: Context) :
         return true
     }
 
+    /** Searches every conversation using a parameterized, case-insensitive substring query. */
+    @Synchronized
+    fun searchMessages(keyword: String, limit: Int = 200): List<Message> {
+        val query = keyword.trim()
+        if (query.isEmpty()) return emptyList()
+        return readableDatabase.rawQuery(
+            """SELECT m.id, m.conversation_id, m.role, m.body, m.created_at
+               FROM messages m JOIN conversations c ON c.id = m.conversation_id
+               WHERE instr(lower(m.body), lower(?)) > 0
+               ORDER BY c.updated_at DESC, m.id DESC LIMIT ?""".trimIndent(),
+            arrayOf(query, limit.coerceIn(1, 1000).toString())
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) add(Message(
+                    cursor.getLong(0), cursor.getLong(1), cursor.getString(2),
+                    cursor.getString(3), cursor.getLong(4)
+                ))
+            }
+        }
+    }
+
+    /** Plain-text export stays on-device until the caller explicitly shares or copies it. */
+    @Synchronized
+    fun exportConversation(conversationId: Long): String? {
+        val conversation = conversations().firstOrNull { it.id == conversationId } ?: return null
+        val transcript = messages(conversationId).joinToString("\n\n") { message ->
+            (if (message.role == "user") "You" else "Jarvis") + ":\n" + message.text
+        }
+        return buildString {
+            append(conversation.title).append('\n')
+            append("=".repeat(conversation.title.length.coerceAtLeast(1))).append("\n\n")
+            append(transcript)
+        }
+    }
+
+    /** Removes every conversation and transcript in one transaction, then starts a clean Jarvis chat. */
+    @Synchronized
+    fun deleteAllConversations(): Int {
+        val count = readableDatabase.rawQuery("SELECT COUNT(*) FROM conversations", null).use {
+            if (it.moveToFirst()) it.getInt(0) else 0
+        }
+        writableDatabase.beginTransaction()
+        try {
+            writableDatabase.delete("messages", null, null)
+            writableDatabase.delete("conversations", null, null)
+            writableDatabase.setTransactionSuccessful()
+        } finally {
+            writableDatabase.endTransaction()
+        }
+        state.edit().remove(KEY_ACTIVE).commit()
+        createConversation("Jarvis")
+        return count
+    }
+
     private fun insertMessage(conversationId: Long, role: String, text: String, time: Long) {
         val values = ContentValues().apply {
             put("conversation_id", conversationId)

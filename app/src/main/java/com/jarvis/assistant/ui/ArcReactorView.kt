@@ -36,6 +36,15 @@ class ArcReactorView @JvmOverloads constructor(
     /** Disable animation for screenshots and deterministic UI tests. */
     var animate = true
 
+    @Volatile private var lifecycleRunning = true
+
+    /** Stops the frame loop immediately while the containing screen is not visible. */
+    fun setAnimationRunning(running: Boolean) {
+        if (lifecycleRunning == running) return
+        lifecycleRunning = running
+        if (running && isAttachedToWindow) postInvalidateOnAnimation() else invalidate()
+    }
+
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -51,7 +60,8 @@ class ArcReactorView @JvmOverloads constructor(
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val elapsed = (System.nanoTime() - startedAt) / 1_000_000_000f
-        val time = if (animate) elapsed else 0.42f
+        val activeAnimation = animate && lifecycleRunning && isShown
+        val time = if (activeAnimation) elapsed else 0.42f
         val cx = width / 2f
         val cy = height / 2f
         val size = min(width, height).toFloat()
@@ -93,7 +103,7 @@ class ArcReactorView @JvmOverloads constructor(
 
         // Precision angular tick marks, with major indices every fifth division.
         canvas.save()
-        canvas.rotate(if (animate && active) time * if (mode == Mode.WORKING) -16f else 4.5f else 0f, cx, cy)
+        canvas.rotate(if (activeAnimation && active) time * if (mode == Mode.WORKING) -16f else 4.5f else 0f, cx, cy)
         for (i in 0 until 72) {
             val angle = Math.toRadians(i * 5.0)
             val major = i % 6 == 0
@@ -121,7 +131,7 @@ class ArcReactorView @JvmOverloads constructor(
         bounds.set(cx - railRadius, cy - railRadius, cx + railRadius, cy + railRadius)
         ring.strokeWidth = size * 0.019f
         ring.color = alpha(primary, if (active) 185 else 60)
-        val spin = if (animate) time * if (mode == Mode.WORKING) 132f else 25f else 26f
+        val spin = if (activeAnimation) time * if (mode == Mode.WORKING) 132f else 25f else 26f
         canvas.drawArc(bounds, spin, 72f, false, ring)
         canvas.drawArc(bounds, spin + 102f, 34f, false, ring)
         canvas.drawArc(bounds, spin + 184f, 56f, false, ring)
@@ -162,7 +172,7 @@ class ArcReactorView @JvmOverloads constructor(
         }
 
         // Reactor lens and two-colour plasma core.
-        val breathe = if (mode == Mode.IDLE && animate) 1f + 0.035f * sin(time * 1.65f) else 1f
+        val breathe = if (mode == Mode.IDLE && activeAnimation) 1f + 0.035f * sin(time * 1.65f) else 1f
         val coreRadius = core * breathe
         fill.shader = RadialGradient(
             cx, cy, coreRadius * 2.0f,
@@ -193,7 +203,7 @@ class ArcReactorView @JvmOverloads constructor(
             canvas.drawCircle(cx + cos(angle) * radius, cy + sin(angle) * radius, size * 0.014f, fill)
         }
 
-        if (animate && isAttachedToWindow) postInvalidateOnAnimation()
+        if (activeAnimation && isAttachedToWindow) postInvalidateOnAnimation()
     }
 
     private fun alpha(color: Int, value: Int) =
