@@ -226,12 +226,12 @@ class PhoneAgent(
                     return Outcome.Done(AgentResult(false, "Okay, I stopped."))
                 }
                 Log.e(TAG, "model call failed", e)
-                return when (e) {
-                    is RateLimited -> Outcome.ModelFailed(e.message.orEmpty(), limited = true)
-                    is ProviderAuthenticationException -> Outcome.ModelFailed(
+                return when {
+                    PhoneAgentAuthPolicy.isAuthenticationFailure(e) -> Outcome.ModelFailed(
                         "$name: ${e.message?.take(200)}",
                         authenticationFailure = true,
                     )
+                    e is RateLimited -> Outcome.ModelFailed(e.message.orEmpty(), limited = true)
                     else -> Outcome.ModelFailed("$name: ${e.message?.take(200)}")
                 }
             }
