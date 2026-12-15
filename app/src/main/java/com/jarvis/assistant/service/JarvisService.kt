@@ -1459,6 +1459,7 @@ class JarvisService : Service() {
         private const val FOLLOW_UP_MS = SpeechRecognitionPolicy.FOLLOW_UP_WINDOW_MS
         /** The same sentence starting again within this time of the first is one request heard twice (a double wake-up or an echo). */
         private const val DUPLICATE_WINDOW_MS = 1200L
+        private const val RECENT_ECHO_WINDOW_MS = 5_000L
         /** A new screen task waits this long for the one it replaces to let go of the screen. */
         private const val UI_LOCK_WAIT_MS = 5000L
         /** The longest a phone task keeps the screen on. */
