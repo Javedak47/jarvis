@@ -401,6 +401,7 @@ class JarvisService : Service() {
     /** What to do when the current speech ends naturally (also run if it's stopped from the island). */
     private var afterSpeech: (() -> Unit)? = null
     private var speechId = 0
+    @Volatile private var lastSpokenText = ""
     /** Increases with every task; a result from a task that was interrupted is never spoken. */
     @Volatile private var taskId = 0
     @Volatile private var activeSession: ChatSession? = null
@@ -420,12 +421,13 @@ class JarvisService : Service() {
     private fun say(text: String, interruptible: Boolean = false, public: Boolean = false, then: () -> Unit = {}) {
         if (locked && !public && text != UNLOCK_PROMPT) { main.post(then); return }
         val id = ++speechId
-        val bargeIn = interruptible && settings.interruptByTalking && voice.canTranscribe && voice.isListening
-        if (bargeIn) voice.listenWhileSpeaking(text) { stop -> onBargeIn(stop) } else voice.muted = true
+        lastSpokenText = text
+        // TTS is a strict echo gate: VoiceInput keeps only the loud wake-word detector active.
+        // Normal command ASR is resumed after the post-speech cooldown.
+        voice.listenWhileSpeaking(text) { stop -> onBargeIn(stop) }
         afterSpeech = {
             voice.stopListeningWhileSpeaking()
-            // After muted speech, let the speaker's echo die away before listening again.
-            main.postDelayed({ voice.muted = false; then() }, if (bargeIn) 0L else 150L)
+            main.postDelayed({ voice.muted = false; then() }, POST_TTS_ECHO_COOLDOWN_MS)
         }
         island { it.speaking(text) { speaker.level() } }
         speaker.speak(text) { if (id == speechId) finishSpeech() }
@@ -586,6 +588,12 @@ class JarvisService : Service() {
 
     private fun onHeard(text: String?, followUp: Boolean = false, interrupted: Boolean = false) {
         if (state != State.LISTENING_COMMAND) return
+        if (text != null && !SpeechRecognitionPolicy.acceptsTranscript(text, recentlySpoken = lastSpokenText)) {
+            state = State.IDLE
+            island { it.hide() }
+            resumeListening()
+            return
+        }
         when {
             // A one-word interruption is almost always "stop", "wait" or "no", often half drowned out
             // by Jarvis's voice. Don't act on it; just listen for what comes next.
