@@ -427,7 +427,7 @@ class JarvisService : Service() {
         voice.listenWhileSpeaking(text) { stop -> onBargeIn(stop) }
         afterSpeech = {
             voice.stopListeningWhileSpeaking()
-            main.postDelayed({ voice.muted = false; then() }, POST_TTS_ECHO_COOLDOWN_MS)
+            main.postDelayed({ voice.muted = false; then() }, SpeechRecognitionPolicy.POST_TTS_ECHO_COOLDOWN_MS)
         }
         island { it.speaking(text) { speaker.level() } }
         speaker.speak(text) { if (id == speechId) finishSpeech() }
