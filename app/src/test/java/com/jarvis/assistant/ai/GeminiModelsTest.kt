@@ -33,6 +33,11 @@ class GeminiModelsTest {
     }
 
     @Test
+    fun autoDynamicallySelectsNewFlashVersionsWithoutHardcodedIds() {
+        assertEquals("gemini-9.2-flash", GeminiModels.pick(listOf("models/gemini-9.2-flash", "models/gemini-8.1-flash-lite", "models/gemini-9.1-pro")))
+    }
+
+    @Test
     fun autoReturnsNoModelWhenOnlyPaidProModelsAreListed() {
         assertNull(
             GeminiModels.pick(listOf("models/gemini-4-carbon-pro", "models/gemini-3.9-pro")),
