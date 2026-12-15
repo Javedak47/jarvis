@@ -35,4 +35,22 @@ class ChatStoreInstrumentedTest {
         assertNotEquals(first, store.activeConversationId())
         assertTrue(store.recentExchanges(second).contains("Keep this separate" to "Second reply"))
     }
+    @Test
+    fun globalSearchExportAndClearAllAreSafe() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        context.deleteDatabase(ChatStore.DATABASE_NAME)
+        context.getSharedPreferences("jarvis_chat_state", Context.MODE_PRIVATE).edit().clear().commit()
+        val store = ChatStore.get(context)
+        val first = store.createConversation("Project notes")
+        store.addExchange(first, "Find the thermal policy", "Thermal policy is saved locally")
+        val second = store.createConversation("Travel")
+        store.addExchange(second, "Book a train", "No booking was made")
+
+        assertEquals(2, store.searchMessages("thermal").size.coerceAtMost(2))
+        assertTrue(store.exportConversation(first)?.contains("Thermal policy is saved locally") == true)
+        assertEquals(2, store.deleteAllConversations())
+        assertTrue(store.conversations().all { it.messageCount == 0 })
+        assertTrue(store.searchMessages("thermal").isEmpty())
+    }
+
 }
