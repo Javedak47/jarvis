@@ -38,6 +38,12 @@ class CircuitBreaker(
         states.remove(id)
     }
 
+    /** Clear stale backoff after the user replaces a provider credential. */
+    @Synchronized
+    fun reset(id: String) {
+        states.remove(id)
+    }
+
     companion object {
         const val AUTH_FAILURE_COOLDOWN_MS = 900_000L
     }
