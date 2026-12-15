@@ -27,29 +27,16 @@ object GeminiModels {
     )
 
     /**
-     * Auto mode deliberately stays on documented free-tier Flash models.
-     * Gemini 4 Argon is not available on the Free tier and is deprecated; Google's pricing docs say
-     * requests will route to paid-only Carbon starting December 15, 2026. Do not auto-select it.
-     * A model typed manually is still honored; this allowlist applies only to auto selection.
+     * Select only live Flash-family models returned by ListModels with generateContent support.
+     * Model IDs are not allowlisted: Google can add or retire versions without an app release.
      */
-    private val AUTO_MODEL_PRIORITY = listOf(
-        "gemini-3.8-flash",
-        "gemini-3.5-flash",
-        "gemini-3.1-flash-lite",
-        "gemini-3-flash-preview",
-    )
-
-    /**
-     * Picks a current free-tier chat model for auto mode. The order favors the strongest free-tier option first.
-     * Models list can contain models unavailable to a given tier, so numeric "newest wins" is not safe here.
-     */
-    fun pick(ids: List<String>): String? {
-        val usable = ids.asSequence()
-            .map { it.removePrefix("models/").trim() }
-            .filter { it in AUTO_MODEL_PRIORITY }
-            .toSet()
-        return AUTO_MODEL_PRIORITY.firstOrNull { it in usable }
-    }
+    fun pick(ids: List<String>): String? = ids.asSequence()
+        .map { it.removePrefix("models/").trim() }
+        .filter { id -> id.startsWith("gemini-") && "flash" in id.lowercase() }
+        .filterNot { id -> NOT_FOR_CHAT.any { it in id.lowercase() } || "deprecated" in id.lowercase() }
+        .distinct()
+        .sortedWith(compareByDescending<String> { version(it) }.thenBy { tier(it) }.thenBy { "preview" in it })
+        .firstOrNull()
 
     private fun version(id: String): Double =
         Regex("""^gemini-(\d+(?:\.\d+)?)""").find(id)?.groupValues?.get(1)?.toDoubleOrNull() ?: 0.0
