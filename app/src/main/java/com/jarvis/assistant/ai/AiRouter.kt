@@ -186,6 +186,10 @@ internal fun selectSavedProfiles(
 }
 
 
+/** Local fallback preparation is independent of saved cloud profiles. */
+internal fun shouldAttemptBuiltinDownload(hasModel: Boolean): Boolean = !hasModel
+
+
 internal fun routingFailureMessage(hasProfiles: Boolean, hasMissingKey: Boolean, validatedInternet: Boolean, localAvailable: Boolean, offlineMode: Boolean): String = when {
     !hasProfiles -> "कोई AI मॉडल Save नहीं किया गया है—Models में जाकर Save दबाएं।"
     !offlineMode && !validatedInternet && !localAvailable -> "इंटरनेट उपलब्ध नहीं है (Unvalidated Network), इसलिए Cloud AI काम नहीं कर सकता।"
