@@ -105,3 +105,10 @@ data class RoutineRun(val routine: Routine, val next: Int = 0, val skipped: Int 
         else Result(false, context.resources.getQuantityString(R.plurals.routine_partial, skipped, routine.name, skipped))
     }
 }
+
+
+/** Background execution is deliberately restricted to reversible volume changes. */
+internal object RoutineExecutionPolicy {
+    fun canAutoExecute(routine: Routine): Boolean =
+        routine.steps.isNotEmpty() && routine.steps.all { it is RoutineStep.Volume }
+}
