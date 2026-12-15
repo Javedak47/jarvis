@@ -26,7 +26,13 @@ internal object SpeechRecognitionPolicy {
         if (words.isEmpty() || words.size > MAX_TRANSCRIPT_WORDS) return false
         if (recentlySpoken?.let { isEchoTranscript(text, it) } == true) return false
         if (words.size == 1 && words[0].length <= 4 && words[0] !in KNOWN_SINGLE_WORD_COMMANDS) return false
-        val meaningful = text.count { it.isLetterOrDigit() }
+        val meaningful = text.count { ch ->
+            ch.isLetterOrDigit() || Character.getType(ch) in setOf(
+                Character.NON_SPACING_MARK.toInt(),
+                Character.COMBINING_SPACING_MARK.toInt(),
+                Character.ENCLOSING_MARK.toInt(),
+            )
+        }
         if (meaningful < MIN_MEANINGFUL_CHARACTERS) return false
         if (words.any { it.length > MAX_WORD_LENGTH }) return false
         // Repeated fragments are a common symptom of noise/decoder instability.
