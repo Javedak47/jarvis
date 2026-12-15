@@ -32,6 +32,12 @@ internal object SpeechRecognitionPolicy {
         return true
     }
 
+    /** Selects any reliable utterance, including ordinary conversation; task routing decides what may act on the phone. */
+    fun selectTranscript(alternatives: List<String>, confidenceScores: FloatArray? = null): String? =
+        alternatives.withIndex().firstOrNull { (index, text) ->
+            acceptsTranscript(text, confidenceScores?.getOrNull(index))
+        }?.value
+
     private val explicitLaunch = Regex(
         """^(?:hey\s+jarvis[, ]*)?(?:please\s+)?(?:open|launch|start|go to|switch to)\s+(?:the\s+)?[\p{L}\p{N}][\p{L}\p{N} ._-]*?(?:\s+(?:and|then|aur|phir)\b.*)?$""",
         RegexOption.IGNORE_CASE,
