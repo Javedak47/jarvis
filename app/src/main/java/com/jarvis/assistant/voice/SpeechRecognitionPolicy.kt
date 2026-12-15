@@ -57,6 +57,9 @@ internal object SpeechRecognitionPolicy {
         "रुको", "बंद", "हाँ", "नहीं", "मदद", "खोलो", "चलाओ"
     )
     private const val ECHO_OVERLAP_THRESHOLD = 0.8f
+    internal const val POST_TTS_ECHO_COOLDOWN_MS = 700L
+    internal const val TTS_WAKE_MIN_RMS = 0.08f
+    internal fun isTtsWakeCandidate(rms: Float): Boolean = rms.isFinite() && rms >= TTS_WAKE_MIN_RMS
 
     private val explicitLaunch = Regex(
         """^(?:hey\s+jarvis[, ]*)?(?:please\s+)?(?:open|launch|start|go to|switch to)\s+(?:the\s+)?[\p{L}\p{N}][\p{L}\p{N} ._-]*?(?:\s+(?:and|then|aur|phir)\b.*)?$""",
