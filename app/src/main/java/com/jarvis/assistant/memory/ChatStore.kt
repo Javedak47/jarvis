@@ -168,10 +168,9 @@ class ChatStore private constructor(context: Context) :
         return readableDatabase.rawQuery(
             """SELECT m.id, m.conversation_id, m.role, m.body, m.created_at
                FROM messages m JOIN conversations c ON c.id = m.conversation_id
-               WHERE m.body LIKE ? ESCAPE '\\'
+               WHERE instr(lower(m.body), lower(?)) > 0
                ORDER BY c.updated_at DESC, m.id DESC LIMIT ?""".trimIndent(),
-            arrayOf("%" + query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%",
-                limit.coerceIn(1, 1000).toString())
+            arrayOf(query, limit.coerceIn(1, 1000).toString())
         ).use { cursor ->
             buildList {
                 while (cursor.moveToNext()) add(Message(
