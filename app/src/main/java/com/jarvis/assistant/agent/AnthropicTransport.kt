@@ -53,7 +53,7 @@ internal class AnthropicTransport(private val key: String, client: OkHttpClient 
             response.close()
             active.compareAndSet(call, null)
             val reason = if (status == 401) "invalid or revoked API key" else "access denied; check account permissions and model access"
-            throw ProviderAuthenticationException("Anthropic", "Anthropic authentication failed: $reason (HTTP $status).")
+            throw ProviderAuthenticationException("Anthropic", reason, status)
         }
         return object : HttpResponse {
             override fun statusCode() = response.code
