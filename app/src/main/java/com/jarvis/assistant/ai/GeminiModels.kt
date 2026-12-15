@@ -47,6 +47,7 @@ object GeminiModels {
         val usable = ids.asSequence()
             .map { it.removePrefix("models/").trim() }
             .filter { it.startsWith("gemini-") && NOT_FOR_CHAT.none { blocked -> blocked in it } }
+            .filter { "flash" in it || "pro" in it }
             .toSet()
         return AUTO_MODEL_PRIORITY.firstOrNull { it in usable }
             ?: usable.sortedWith(
@@ -54,6 +55,7 @@ object GeminiModels {
                     .thenByDescending { version(it) }
                     .thenBy { it },
             ).firstOrNull()
+            ?: "gemini-2.5-flash"
     }
 
     private fun version(id: String): Double =
