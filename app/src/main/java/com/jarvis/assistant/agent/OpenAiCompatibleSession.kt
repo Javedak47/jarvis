@@ -98,6 +98,7 @@ class OpenAiCompatibleSession(
         }
 
         val requestStartedAt = SystemClock.elapsedRealtime()
+        val gemini = GeminiModels.isGemini(config)
         val json = try {
             val response = execute(stream = false)
             val headersAt = SystemClock.elapsedRealtime()
@@ -315,7 +316,8 @@ class OpenAiCompatibleSession(
     private fun executeNativeGemini(): okhttp3.Response {
         if (config.apiKey.isBlank()) throw ProviderAuthenticationException(config.preset.label, "Missing Google API key", 401)
         val base = config.baseUrl.trimEnd('/').removeSuffix("/openai")
-        val url = "$base/models/\${model.removePrefix("models/")}:generateContent"
+        val pathModel = model.removePrefix("models/")
+        val url = "$base/models/$pathModel:generateContent"
         val payload = nativeGeminiRequestBody(buildBody(stream = false))
         val request = Request.Builder().url(url).header("x-goog-api-key", config.apiKey)
             .post(payload.toString().toRequestBody("application/json".toMediaType())).build()
