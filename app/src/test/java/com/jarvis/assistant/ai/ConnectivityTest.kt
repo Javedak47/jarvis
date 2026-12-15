@@ -5,7 +5,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ConnectivityTest {
-    @Test fun unknownOrUnvalidatedNetworkFailsClosed() {
+    @Test fun cloudRoutingAcceptsInternetCapabilityBeforeAndroidValidation() {
+        assertTrue(Connectivity.hasInternetForCloudRouting(managerAvailable = true, hasInternetCapability = true))
+    }
+
+    @Test fun cloudRoutingRejectsMissingManagerOrInternetCapability() {
+        assertFalse(Connectivity.hasInternetForCloudRouting(managerAvailable = false, hasInternetCapability = true))
+        assertFalse(Connectivity.hasInternetForCloudRouting(managerAvailable = true, hasInternetCapability = false))
+    }
+
+    @Test fun unknownOrUnvalidatedNetworkFailsClosedForValidatedStatus() {
         assertFalse(Connectivity.isValidatedInternet(
             managerAvailable = false,
             hasInternetCapability = false,
