@@ -15,16 +15,12 @@ object Connectivity {
      * request itself is the authoritative reachability check. OFFLINE remains an unconditional
      * no-cloud gate.
      */
-    internal fun hasInternetForCloudRouting(mode: AiMode, managerAvailable: Boolean, hasInternetCapability: Boolean): Boolean =
-        mode != AiMode.OFFLINE && managerAvailable && hasInternetCapability
+    internal fun hasInternetForCloudRouting(mode: AiMode, hasInternetCapability: Boolean): Boolean =
+        mode != AiMode.OFFLINE && hasInternetCapability
 
     @Suppress("UNUSED_PARAMETER")
     fun canUseCloud(context: Context, mode: AiMode, recheckSoftFallback: Boolean = true): Boolean {
-        return hasInternetForCloudRouting(
-            mode = mode,
-            managerAvailable = hasInternetCapability(context, requireManager = true),
-            hasInternetCapability = hasInternetCapability(context),
-        )
+        return hasInternetForCloudRouting(mode, hasInternetCapability(context))
     }
 
     private fun hasInternetCapability(context: Context): Boolean {
