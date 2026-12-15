@@ -91,4 +91,17 @@ class RoutineSchedulingTest {
         assertTrue(updated.daily)
         assertEquals(daily.id, updated.id)
     }
+    @Test fun executionWindowIsClaimedOnlyOnceAndSafePolicyIsConservative() {
+        val schedule = RoutineSchedule.daily(Routine.study, 23, 59)
+        store.save(schedule)
+        assertTrue(store.claimExecutionWindow(schedule.id, "2026-12-15"))
+        assertFalse(store.claimExecutionWindow(schedule.id, "2026-12-15"))
+        assertTrue(store.claimExecutionWindow(schedule.id, "2026-12-16"))
+
+        val safe = Routine("safe", "Quiet volume", listOf(RoutineStep.Volume(25)))
+        val reviewRequired = Routine("review", "Study", listOf(RoutineStep.Volume(25), RoutineStep.Timer(20)))
+        assertTrue(RoutineExecutionPolicy.canAutoExecute(safe))
+        assertFalse(RoutineExecutionPolicy.canAutoExecute(reviewRequired))
+    }
+
 }
