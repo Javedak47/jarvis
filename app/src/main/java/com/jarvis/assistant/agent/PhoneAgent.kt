@@ -475,6 +475,7 @@ class PhoneAgent(
         return buildString {
             append("Current date/time: $now.\n")
             append(ReplyLanguage.instruction(settings.speechLanguage)).append(" This applies to finish summaries and ask_user questions.\n")
+            if (profile.runtimeClient != null) append("You are running on the phone's small Qwen 1.5B model. It is useful for simple offline commands but has limited reasoning and may not reliably complete long multi-step tasks. Never pretend a complex task is complete; explain the limitation and ask the user to switch to Online mode for reliable multi-step control.\n")
             if (notes.isNotEmpty()) append("User notes:\n$notes\n")
             if (memory.isNotEmpty()) append(memory).append('\n')
             append('\n')
