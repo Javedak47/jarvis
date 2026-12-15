@@ -252,31 +252,30 @@ class OpenAiCompatibleSession(
                 if (cancelled.get() || config.networkAvailable?.invoke() != true) throw error
                 continue
             }
-            if (response.code == 404 && gemini) {
-                val errorBody = runCatching { response.peekBody(64 * 1024).string() }.getOrDefault("")
-                if (GeminiModels.isModelUnavailableError(errorBody)) {
-                    val unavailableModel = model
-                    GeminiModels.markUnavailable(config, unavailableModel)
-                    val replacement = runCatching { GeminiModels.alternative(http, config, unavailableModel) }.getOrNull()
-                    if (replacement != null && switches < MAX_MODEL_SWITCHES) {
-                        response.close()
-                        Log.w("JarvisAPI", "Gemini model $unavailableModel is listed but generation is unavailable; trying $replacement")
-                        status?.invoke("$unavailableModel is unavailable for generation, trying $replacement…")
-                        model = replacement
-                        switches++
-                        continue
-                    }
-                    response.close()
-                    throw IOException(
-                        "Gemini listed model '$unavailableModel', but this API key/project cannot generate with it (HTTP 404). " +
-                            "No other usable free-tier model is available right now. Check model access and quota, then retry."
-                    )
-                }
-            }
             if (gemini && response.code in setOf(400, 404)) {
                 response.close()
                 status?.invoke("Switching to Google's native Gemini API…")
-                return executeNativeGemini()
+                val nativeResponse = executeNativeGemini()
+                if (nativeResponse.isSuccessful) return nativeResponse
+                if (nativeResponse.code == 404) {
+                    val nativeError = runCatching { nativeResponse.peekBody(64 * 1024).string() }.getOrDefault("")
+                    if (GeminiModels.isModelUnavailableError(nativeError)) {
+                        val unavailableModel = model
+                        GeminiModels.markUnavailable(config, unavailableModel)
+                        val replacement = runCatching { GeminiModels.alternative(http, config, unavailableModel) }.getOrNull()
+                        if (replacement != null && switches < MAX_MODEL_SWITCHES) {
+                            nativeResponse.close()
+                            Log.w("JarvisAPI", "Gemini native generation does not support $unavailableModel; trying $replacement")
+                            status?.invoke("$unavailableModel is unavailable, trying $replacement…")
+                            model = replacement
+                            switches++
+                            continue
+                        }
+                        nativeResponse.close()
+                        throw IOException("Gemini model '$unavailableModel' is not available for native generateContent with this API key/project. Check model access and retry.")
+                    }
+                }
+                return nativeResponse
             }
             if (response.code == 429) {
                 val body = runCatching { response.peekBody(64 * 1024).string() }.getOrDefault("")
