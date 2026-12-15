@@ -84,6 +84,15 @@
                 android:textSize="13sp"
                 tools:text="Get a key at console.anthropic.com." />
 
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/freeKeyButton"
+                style="@style/Widget.Material3.Button.TonalButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Get Free Key"
+                android:visibility="gone"
+                tools:ignore="HardcodedText" />
+
             <TextView
                 style="@style/Jarvis.Section"
                 android:layout_width="wrap_content"
@@ -129,6 +138,15 @@
                             android:layout_height="wrap_content"
                             android:inputType="textPassword" />
                     </com.google.android.material.textfield.TextInputLayout>
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/pasteKeyButton"
+                        style="@style/Widget.Material3.Button.TonalButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Paste Key"
+                        android:visibility="gone"
+                        tools:ignore="HardcodedText" />
 
                     <com.google.android.material.textfield.TextInputLayout
                         style="@style/Jarvis.Field"

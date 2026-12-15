@@ -46,6 +46,24 @@ class RoutePolicyTest {
         assertEquals(emptyList<com.jarvis.assistant.ModelProfile>(), selectSavedProfiles(listOf(openRouter), AiMode.OFFLINE, online = true, fallbackEnabled = true))
     }
 
+    @Test fun missingCloudCredentialsAreExcludedBeforeAutoSelection() {
+        val geminiWithoutKey = com.jarvis.assistant.ModelProfile(
+            name = "Gemini", providerId = "gemini",
+            baseUrl = "https://generativelanguage.googleapis.com/v1beta/openai",
+            apiKey = "", model = "auto",
+        )
+        val localProfile = com.jarvis.assistant.ModelProfile(
+            name = "Local", providerId = "custom", baseUrl = "http://127.0.0.1:8080/v1",
+            apiKey = "", model = "qwen",
+        )
+        assertEquals(listOf(localProfile), selectSavedProfiles(
+            listOf(geminiWithoutKey, localProfile), AiMode.AUTO, online = true, fallbackEnabled = true,
+        ))
+        assertEquals(emptyList<com.jarvis.assistant.ModelProfile>(), selectSavedProfiles(
+            listOf(geminiWithoutKey), AiMode.AUTO, online = true, fallbackEnabled = true,
+        ))
+    }
+
     @Test fun autoWithoutInternetFallsBackToLocalOnly() {
         assertEquals(listOf("qwen"), ids(RoutePolicy.order(all, AiMode.AUTO, false, TaskKind.CHAT, "explain gravity")))
         assertEquals(emptyList<String>(), ids(RoutePolicy.order(listOf(cloudA), AiMode.AUTO, false, TaskKind.CHAT, "hi")))
