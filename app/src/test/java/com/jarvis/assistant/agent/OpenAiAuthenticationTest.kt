@@ -4,7 +4,6 @@ import com.jarvis.assistant.ModelProfile
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
-import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -39,7 +38,7 @@ class OpenAiAuthenticationTest {
                 else session.send("hello", emptyList())
                 fail("Expected HTTP $status to become ProviderAuthenticationException")
             } catch (error: ProviderAuthenticationException) {
-                assertTrue(error.message.orEmpty().contains("HTTP $status"))
+                org.junit.Assert.assertTrue(error.message.orEmpty().contains("HTTP $status"))
             }
         }
     }
