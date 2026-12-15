@@ -678,7 +678,12 @@ class JarvisService : Service() {
                     return AgentResult(false, "Okay, I stopped.")
                 }
                 dropStreamer()
-                aiRouter.report(profile, false)
+                if (e is com.jarvis.assistant.agent.ProviderAuthenticationException) {
+                    aiRouter.reportAuthenticationFailure(profile)
+                    note("${profile.name} की API Key अमान्य है (HTTP 401)। Models में सही API Key अपडेट करें; Jarvis अब बैकअप मॉडल आज़माएगा।")
+                } else {
+                    aiRouter.report(profile, false)
+                }
                 Log.e(TAG, "chat failed with ${profile.name}", e)
                 if (e is RateLimited) limitMessage = e.message
                 note(e.message ?: "Connection failed")

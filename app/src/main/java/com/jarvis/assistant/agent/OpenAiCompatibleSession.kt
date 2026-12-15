@@ -104,6 +104,7 @@ class OpenAiCompatibleSession(
                 val bodyReadAt = SystemClock.elapsedRealtime()
                 if (!resp.isSuccessful) {
                     Log.e("JarvisAPI", "HTTP ${resp.code} from ${config.preset.label}")
+                    if (resp.code == 401 || resp.code == 403) throw ProviderAuthenticationException(config.preset.label, text.take(500), resp.code)
                     throw IOException("HTTP ${resp.code} from ${config.preset.label}: ${text.take(500)}")
                 }
                 val parsed = JSONObject(text)
@@ -183,6 +184,7 @@ class OpenAiCompatibleSession(
                 if (!resp.isSuccessful) {
                     val err = resp.body?.string().orEmpty()
                     Log.e("JarvisAPI", "HTTP ${resp.code}: $err")
+                    if (resp.code == 401 || resp.code == 403) throw ProviderAuthenticationException(config.preset.label, err.take(500), resp.code)
                     throw IOException("HTTP ${resp.code} from ${config.preset.label}: ${err.take(500)}")
                 }
                 val reader = (resp.body ?: throw IOException("Empty response")).byteStream().bufferedReader()
@@ -243,7 +245,7 @@ class OpenAiCompatibleSession(
                 val mayRetry = Connectivity.shouldRetryCloudCall(onPhone, cancelled.get(), config.networkAvailable?.invoke() == true, networkRetries)
                 if (!mayRetry) throw error
                 networkRetries++
-                Thread.sleep(Connectivity.NETWORK_RECHECK_DELAY_MS)
+                // Recheck the validated network immediately; never block the caller with a sleep.
                 if (cancelled.get() || config.networkAvailable?.invoke() != true) throw error
                 continue
             }

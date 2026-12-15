@@ -48,6 +48,11 @@ internal class AnthropicTransport(private val key: String, client: OkHttpClient 
         active.set(call)
         if (cancelled.get()) call.cancel()
         val response = try { call.execute() } finally { request.body?.close() }
+        if (response.code == 401) {
+            response.close()
+            active.compareAndSet(call, null)
+            throw ProviderAuthenticationException("Anthropic", "The provider rejected the saved API key.")
+        }
         return object : HttpResponse {
             override fun statusCode() = response.code
             override fun headers() = Headers.builder().apply {

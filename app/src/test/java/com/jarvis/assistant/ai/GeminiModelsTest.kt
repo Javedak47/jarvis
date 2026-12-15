@@ -10,14 +10,15 @@ class GeminiModelsTest {
     @Test
     fun autoPrefersDocumentedGeminiApiFreeTierModelOverPaidAndDeprecatedModels() {
         assertEquals(
-            "gemini-3.8-flash",
+            "gemini-3-flash-preview",
             GeminiModels.pick(
                 listOf(
                     "models/gemini-4-argon",
                     "models/gemini-4-carbon",
                     "models/gemini-4-neon",
-                    "models/gemini-3.8-flash",
-                    "models/gemini-3.6-flash",
+                    "models/gemini-3-flash-preview",
+                    "models/gemini-3.1-flash-lite-preview",
+                    "models/gemini-2.5-flash",
                 ),
             ),
         )
@@ -26,18 +27,18 @@ class GeminiModelsTest {
     @Test
     fun autoFallsBackThroughDocumentedFreeTierFlashModels() {
         assertEquals(
-            "gemini-3.8-flash",
-            GeminiModels.pick(listOf("gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite")),
+            "gemini-3-flash-preview",
+            GeminiModels.pick(listOf("gemini-3-flash-preview", "gemini-3.1-flash-lite-preview", "gemini-2.5-flash")),
         )
         assertEquals(
-            "gemini-3.6-flash",
-            GeminiModels.pick(listOf("gemini-3.6-flash", "gemini-3.5-flash-lite")),
+            "gemini-3.1-flash-lite-preview",
+            GeminiModels.pick(listOf("gemini-3.1-flash-lite-preview", "gemini-2.5-flash")),
         )
-        assertEquals("gemini-3.5-flash-lite", GeminiModels.pick(listOf("gemini-3.5-flash-lite")))
+        assertEquals("gemini-2.5-flash", GeminiModels.pick(listOf("gemini-2.5-flash")))
     }
 
     @Test
-    fun autoDoesNotSelectPremiumOrUnsupportedModelsWhenNoFreeModelIsListed() {
+    fun autoReturnsNoModelWhenCatalogHasNoSupportedFreeTierFlashOrProModel() {
         assertNull(
             GeminiModels.pick(listOf("models/gemini-4-argon", "models/gemini-4-carbon", "models/gemini-4-neon", "models/gemini-4-hydrogen")),
         )

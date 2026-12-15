@@ -21,6 +21,7 @@ import com.jarvis.assistant.runtime.RuntimeSocketFactory
 import com.jarvis.assistant.service.JarvisService
 import com.jarvis.assistant.tasks.TaskControl
 import org.junit.Assert.*
+import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -31,6 +32,7 @@ import org.robolectric.annotation.Config
 import java.io.IOException
 import java.net.InetSocketAddress
 import java.time.Duration
+import javax.crypto.spec.SecretKeySpec
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -40,12 +42,15 @@ class PrivacyBoundaryTest {
     private val memory = MemoryStore.get(app)
 
     @Before fun reset() {
+        SecretStore.setTestKey(SecretKeySpec(ByteArray(16) { 7 }, "AES"))
         app.getSharedPreferences("jarvis", Context.MODE_PRIVATE).edit().clear().commit()
         memory.clearAll()
         JarvisService.resetForTest()
         shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO)
         settings.embeddedRuntimeEnabled = false
     }
+
+    @After fun clearTestKey() { SecretStore.setTestKey(null) }
 
     private fun request(service: JarvisService, task: String) = service.onStartCommand(
         Intent().setAction(JarvisService.ACTION_RUN).putExtra(JarvisService.EXTRA_TASK, task), 0, 1)
@@ -82,7 +87,7 @@ class PrivacyBoundaryTest {
 
     @Test fun offlineAllowsOnlyLocalServersAndNeverCloudServers() {
         for (url in listOf("https://localhost/v1", "https://192.168.1.6/v1", "https://model.example/v1")) {
-            settings.saveProfile(ModelProfile(name = url, providerId = "custom", baseUrl = url, apiKey = "", model = "test"))
+            settings.saveProfile(ModelProfile(name = url, providerId = "custom", baseUrl = url, apiKey = "test-key", model = "test"))
         }
         settings.aiMode = AiMode.OFFLINE
         val router = AiRouter(app, settings, LocalServerManager(app, settings), { memory })

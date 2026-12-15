@@ -23,6 +23,7 @@ class AiRouter(
     private val runtime: EmbeddedRuntime? = null,
 ) : ModelGate {
     private val breaker = CircuitBreaker(SystemClock::elapsedRealtime)
+    private val credentialFingerprints = HashMap<String, Int>()
     private val startingInBackground = AtomicBoolean(false)
 
     /** The model server that ships inside the app, as a profile. It is tried before the user's own local profiles. */
@@ -43,9 +44,18 @@ class AiRouter(
             if (intent == SpeechIntent.CONVERSATION || intent == SpeechIntent.AMBIGUOUS) return emptyList()
         }
         val embedded = builtin()
-        val online = Connectivity.isOnline(context)
+        val online = Connectivity.canUseCloud(context, settings.aiMode)
+        val configuredProfiles = settings.modelsInOrder().filter { it.id != RuntimeConfig.BUILTIN_PROFILE_ID }
+        synchronized(credentialFingerprints) {
+            configuredProfiles.forEach { profile ->
+                val fingerprint = profile.apiKey.hashCode()
+                val previous = credentialFingerprints.put(profile.id, fingerprint)
+                if (previous != null && previous != fingerprint) breaker.reset(profile.id)
+            }
+            credentialFingerprints.keys.retainAll(configuredProfiles.map { it.id }.toSet())
+        }
         val saved = selectSavedProfiles(
-            settings.modelsInOrder().filter { it.id != RuntimeConfig.BUILTIN_PROFILE_ID },
+            configuredProfiles,
             settings.aiMode,
             online,
             settings.fallbackEnabled,
@@ -64,7 +74,7 @@ class AiRouter(
         val local = Endpoints.isLocal(baseUrl)
         // Offline mode must not reach cloud endpoints. Plain HTTP is allowed only on loopback;
         // local-network endpoints must use HTTPS so credentials are not sent in cleartext.
-        if ((settings.aiMode == AiMode.OFFLINE || !Connectivity.isOnline(context)) && !local) {
+        if (!Connectivity.canUseCloud(context, settings.aiMode, recheckSoftFallback = false) && !local) {
             status("Without internet, Jarvis can use only this phone or a local-network model.")
             return false
         }
@@ -78,6 +88,10 @@ class AiRouter(
 
     override fun report(profile: ModelProfile, ok: Boolean) {
         if (ok) breaker.success(profile.id) else breaker.failure(profile.id)
+    }
+
+    fun reportAuthenticationFailure(profile: ModelProfile) {
+        breaker.authenticationFailure(profile.id)
     }
 
     /**

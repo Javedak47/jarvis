@@ -5,6 +5,7 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.TextView
 import androidx.fragment.app.Fragment
 import com.jarvis.assistant.R
 import com.jarvis.assistant.Settings
@@ -42,6 +43,19 @@ class ModelsFragment : Fragment() {
         val primaryId = settings.primaryId
         ui.list.removeAllViews()
         ui.empty.visibility = if (models.isEmpty()) View.VISIBLE else View.GONE
+        if (settings.credentialDecryptionFailed) {
+            val warning = TextView(ctx).apply {
+                text = "Saved API Key could not be decrypted. Tap here to enter the API Key again."
+                setTextColor(ctx.getColor(R.color.danger))
+                textSize = 14f
+                setPadding(16, 14, 16, 14)
+                setBackgroundResource(R.drawable.bg_command)
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { startActivity(Intent(ctx, ModelEditActivity::class.java)) }
+            }
+            ui.list.addView(warning)
+        }
         for (profile in models) {
             val row = ItemModelBinding.inflate(layoutInflater, ui.list, true)
             val isPrimary = profile.id == primaryId

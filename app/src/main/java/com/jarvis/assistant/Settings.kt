@@ -104,6 +104,9 @@ data class ModelProfile(
     }
 }
 
+internal fun customRemoteKeyMissing(profile: ModelProfile): Boolean =
+    profile.providerId == "custom" && !Endpoints.isLoopback(profile.baseUrl) && profile.apiKey.isBlank()
+
 /** Resolved settings for the provider the agent should talk to. */
 data class ProviderConfig(
     val preset: ProviderPreset,
@@ -119,6 +122,11 @@ data class ProviderConfig(
 class Settings(context: Context, preferencesName: String = "jarvis") {
     private val prefs = context.applicationContext.getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
     private val secrets = SecretStore()
+
+    /** True when any encrypted credential could not be opened with the current Android Keystore key. */
+    var credentialDecryptionFailed: Boolean
+        get() = prefs.getBoolean("credential_decryption_failed", false)
+        private set(value) { prefs.edit().putBoolean("credential_decryption_failed", value).apply() }
 
     init {
         // One-time migration to the single Ultron-inspired voice profile.
@@ -241,10 +249,12 @@ class Settings(context: Context, preferencesName: String = "jarvis") {
     }
 
     fun saveProfile(profile: ModelProfile) {
+        require(!customRemoteKeyMissing(profile)) { "Remote Custom servers require an API key." }
         val all = profiles().toMutableList()
         val i = all.indexOfFirst { it.id == profile.id }
         if (i >= 0) all[i] = profile else all += profile
         writeProfiles(all)
+        if (profile.apiKey.isNotBlank()) credentialDecryptionFailed = false
         if (all.size == 1) primaryId = profile.id
     }
 
@@ -283,6 +293,7 @@ class Settings(context: Context, preferencesName: String = "jarvis") {
         secrets.decrypt(value)
     } catch (e: Exception) {
         Log.e("JarvisSettings", "Stored $purpose credential could not be decrypted; re-enter it in Settings.", e)
+        credentialDecryptionFailed = true
         ""
     }
 

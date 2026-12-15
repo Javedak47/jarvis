@@ -99,7 +99,8 @@ class HomeFragment : Fragment() {
             val capabilities = DeviceCapabilities.detect(
                 requireContext(), settings, EmbeddedRuntime.get(requireContext())
             )
-            val needsModel = !capabilities.chatConfigured && !capabilities.localModelReady
+            val needsModel = settings.credentialDecryptionFailed ||
+                (!capabilities.chatConfigured && !capabilities.localModelReady)
             (activity as? MainActivity)?.goTo(if (needsModel) R.id.nav_models else R.id.nav_settings)
         }
         return ui.root
@@ -364,8 +365,12 @@ class HomeFragment : Fragment() {
 
         val missing = Setup.remaining(ctx).filter { it.required }.map { getString(it.title).lowercase() } +
             (if (!capabilities.chatConfigured && !capabilities.localModelReady) listOf(getString(R.string.setup_needs_model)) else emptyList())
-        ui.setupBanner.visibility = if (missing.isEmpty()) View.GONE else View.VISIBLE
-        ui.setupBannerText.text = getString(R.string.setup_banner, missing.joinToString(", "))
+        ui.setupBanner.visibility = if (settings.credentialDecryptionFailed || missing.isNotEmpty()) View.VISIBLE else View.GONE
+        ui.setupBannerText.text = if (settings.credentialDecryptionFailed) {
+            "Saved API Key could not be decrypted. Open Models and enter the API Key again."
+        } else {
+            getString(R.string.setup_banner, missing.joinToString(", "))
+        }
         refreshTelemetry()
     }
 
