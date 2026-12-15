@@ -127,6 +127,20 @@ class RoutePolicyTest {
         assertFalse(b.isOpen("a"))
     }
 
+    @Test fun authenticationFailureUsesFifteenMinuteCooldownAndRecovers() {
+        var now = 0L
+        val breaker = CircuitBreaker({ now })
+        breaker.authenticationFailure("anthropic")
+        assertTrue(breaker.isOpen("anthropic"))
+        now = CircuitBreaker.AUTH_FAILURE_COOLDOWN_MS - 1
+        assertTrue(breaker.isOpen("anthropic"))
+        now += 1
+        assertFalse(breaker.isOpen("anthropic"))
+        breaker.authenticationFailure("anthropic")
+        breaker.success("anthropic")
+        assertFalse(breaker.isOpen("anthropic"))
+    }
+
     @Test fun startThrottleStopsRestartStorms() {
         var now = 0L
         val t = StartThrottle({ now }, cooldownMs = 1000, maxStarts = 2, windowMs = 10_000)
