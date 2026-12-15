@@ -13,6 +13,16 @@ class TaskRoutingTest {
     }
 
     @Test
+    fun HindiAndHinglishConversationAndPhoneRequestsRouteSeparately() {
+        for (text in listOf("मुझे मौसम समझाओ", "मुझे एक कहानी सुनाओ", "Mujhe ek kahani sunao")) {
+            assertTrue(text, TaskRouting.isConversation(text))
+        }
+        for (text in listOf("यूट्यूब पर CCNA कोर्स खोजो", "WhatsApp पर Rahul को message भेजो")) {
+            assertFalse(text, TaskRouting.isConversation(text))
+        }
+    }
+
+    @Test
     fun anythingToDoOnThePhoneGoesToPhoneControl() {
         // These went to a chat model that cannot touch the phone, because they don't start with a listed verb.
         for (t in listOf("Find a CCNA course on YouTube", "Message mum that I'm late", "Check my notifications",
