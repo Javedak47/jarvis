@@ -129,11 +129,11 @@ class JarvisService : Service() {
         thermalPowerManager = manager
         val listener = PowerManager.OnThermalStatusChangedListener { status ->
             // Moderate and above defer new local-model work; existing requests finish normally.
-            thermalThrottled = status >= PowerManager.THERMAL_STATUS_MODERATE
+            thermalThrottled = ThermalInferencePolicy.shouldThrottle(status)
         }
         thermalListener = listener
         manager.addThermalStatusListener(ContextCompat.getMainExecutor(this), listener)
-        thermalThrottled = manager.currentThermalStatus >= PowerManager.THERMAL_STATUS_MODERATE
+        thermalThrottled = ThermalInferencePolicy.shouldThrottle(manager.currentThermalStatus)
     }
 
     private fun unregisterThermalListener() {
@@ -1499,4 +1499,11 @@ class JarvisService : Service() {
             if (Settings(context).switchedOn) start(context)
         }
     }
+}
+
+
+/** Thermal throttling is applied only when selecting a new inference route. */
+internal object ThermalInferencePolicy {
+    fun shouldThrottle(status: Int): Boolean =
+        status >= PowerManager.THERMAL_STATUS_MODERATE
 }
