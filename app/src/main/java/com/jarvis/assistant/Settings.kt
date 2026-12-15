@@ -79,7 +79,12 @@ data class ModelProfile(
                     "gpt-5-pro", "gpt-5-pro-2025-10-06" -> "gpt-6.2-sol"
                     else -> model
                 }
-                "anthropic" -> if (id == "claude-opus-5-5") "claude-opus-5" else model
+                "anthropic" -> when (id) {
+                    "claude-opus-5-5" -> "claude-opus-5"
+                    "claude-sonnet-5-5" -> "claude-sonnet-5"
+                    "claude-fable-5-1" -> "claude-fable-5"
+                    else -> model
+                }
                 "openrouter" -> if (id == "anthropic/claude-opus-5-5") "openrouter/free" else model
                 "groq" -> when (id) {
                     "llama-3.3-70b-versatile" -> "openai/gpt-oss-120b"
