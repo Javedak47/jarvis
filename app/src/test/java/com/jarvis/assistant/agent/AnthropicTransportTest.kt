@@ -40,6 +40,32 @@ class AnthropicTransportTest {
         }
     }
 
+    @Test fun messagesClassifyHttp403AsAuthenticationOrAccessDenied() {
+        MockWebServer().use { server ->
+            server.start()
+            repeat(3) {
+                server.enqueue(MockResponse().setResponseCode(403)
+                    .setHeader("Content-Type", "application/json")
+                    .setBody("""{"error":{"type":"permission_error","message":"model access denied"}}"""))
+            }
+            val client = OkHttpClient.Builder().addInterceptor { chain ->
+                val request = chain.request()
+                chain.proceed(request.newBuilder().url(server.url(request.url.encodedPath)).build())
+            }.build()
+            val config = ModelProfile(
+                name = "Claude", providerId = "anthropic", baseUrl = AnthropicTransport.ORIGIN,
+                apiKey = "test-key", model = "claude-test",
+            ).toConfig()
+            val session = AnthropicSession(config, "Test", emptyList(), AnthropicTransport(config.apiKey, client))
+            try {
+                session.send("hello", emptyList())
+                fail("Expected HTTP 403 to become ProviderAuthenticationException")
+            } catch (error: ProviderAuthenticationException) {
+                assertTrue(error.message.orEmpty().contains("HTTP 403"))
+            }
+        }
+    }
+
     @Test fun messagesUseOnlyTheFixedOriginAndCarryTheSdkBody() {
         MockWebServer().use { server ->
             server.enqueue(MockResponse().setHeader("Content-Type", "application/json").setBody(
