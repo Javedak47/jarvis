@@ -12,9 +12,19 @@ import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class OpenAiAuthenticationTest {
-    @Test fun http401IsClassifiedAsInvalidCredentials() {
+    @Test fun http401IsClassifiedAsInvalidCredentials() = assertAuthenticationError(401, streaming = false)
+
+    @Test fun http403IsClassifiedAsInvalidCredentials() = assertAuthenticationError(403, streaming = false)
+
+    @Test fun streamingHttp401IsClassifiedAsInvalidCredentials() = assertAuthenticationError(401, streaming = true)
+
+    @Test fun streamingHttp403IsClassifiedAsInvalidCredentials() = assertAuthenticationError(403, streaming = true)
+
+    private fun assertAuthenticationError(status: Int, streaming: Boolean) {
         MockWebServer().use { server ->
-            server.enqueue(MockResponse().setResponseCode(401).setBody("""{"error":"invalid api key"}"""))
+            server.enqueue(MockResponse().setResponseCode(status)
+                .setHeader("Content-Type", "application/json")
+                .setBody("""{"error":{"message":"invalid api key"}}"""))
             val client = OkHttpClient.Builder().addInterceptor { chain ->
                 val request = chain.request()
                 chain.proceed(request.newBuilder().url(server.url(request.url.encodedPath)).build())
@@ -25,10 +35,11 @@ class OpenAiAuthenticationTest {
             ).toConfig().copy(runtimeClient = client)
             val session = OpenAiCompatibleSession(config, "test", emptyList())
             try {
-                session.send("hello", emptyList())
-                fail("Expected HTTP 401 to become ProviderAuthenticationException")
+                if (streaming) session.send("hello", emptyList()) { }
+                else session.send("hello", emptyList())
+                fail("Expected HTTP $status to become ProviderAuthenticationException")
             } catch (error: ProviderAuthenticationException) {
-                assertTrue(error.message.orEmpty().contains("HTTP 401"))
+                assertTrue(error.message.orEmpty().contains("HTTP $status"))
             }
         }
     }
