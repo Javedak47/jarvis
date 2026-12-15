@@ -33,10 +33,10 @@ object GeminiModels {
      * A model typed manually is still honored; this allowlist applies only to auto selection.
      */
     private val AUTO_MODEL_PRIORITY = listOf(
+        "gemini-3.8-flash",
+        "gemini-3.5-flash",
+        "gemini-3.1-flash-lite",
         "gemini-3-flash-preview",
-        "gemini-3.1-flash-lite-preview",
-        "gemini-2.5-flash",
-        "gemini-2.5-flash-lite",
     )
 
     /**
@@ -46,16 +46,9 @@ object GeminiModels {
     fun pick(ids: List<String>): String? {
         val usable = ids.asSequence()
             .map { it.removePrefix("models/").trim() }
-            .filter { it.startsWith("gemini-") && NOT_FOR_CHAT.none { blocked -> blocked in it } }
-            .filter { "flash" in it || "pro" in it }
+            .filter { it in AUTO_MODEL_PRIORITY }
             .toSet()
         return AUTO_MODEL_PRIORITY.firstOrNull { it in usable }
-            ?: usable.sortedWith(
-                compareBy<String> { tier(it) }
-                    .thenByDescending { version(it) }
-                    .thenBy { it },
-            ).firstOrNull()
-            ?: null
     }
 
     private fun version(id: String): Double =
