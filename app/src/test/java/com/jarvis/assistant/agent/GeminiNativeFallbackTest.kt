@@ -35,6 +35,23 @@ class GeminiNativeFallbackTest {
         }
     }
 
+    @Test fun http404RetriesNativeGenerateContentToo() {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setResponseCode(404).setBody("""{"error":{"message":"OpenAI compatibility route unavailable"}}"""))
+            server.enqueue(MockResponse().setResponseCode(200).setHeader("Content-Type", "application/json")
+                .setBody("""{"candidates":[{"content":{"parts":[{"text":"Native fallback after 404"}]},"finishReason":"STOP"}]}"""))
+            val config = ProviderConfig(
+                PROVIDERS.first { it.id == "gemini" },
+                server.url("/v1beta/openai").toString().trimEnd('/'),
+                "AQ.test-key", "gemini-2.0-flash", "", runtimeClient = routingClient(server),
+            )
+            val turn = OpenAiCompatibleSession(config, "test", emptyList()).send("hello", emptyList())
+            assertEquals("Native fallback after 404", turn.text)
+            assertEquals("/v1beta/openai/chat/completions", server.takeRequest().path)
+            assertEquals("/v1beta/models/gemini-2.0-flash:generateContent", server.takeRequest().path)
+        }
+    }
+
     @Test fun http403DoesNotRetryOrLeakGoogleHeader() {
         MockWebServer().use { server ->
             server.enqueue(MockResponse().setResponseCode(403).setBody("""{"error":{"message":"permission denied"}}"""))
