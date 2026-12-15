@@ -108,7 +108,7 @@ class OpenAiCompatibleSession(
                 if (!resp.isSuccessful) {
                     Log.e("JarvisAPI", "HTTP ${resp.code} from ${config.preset.label}")
                     if (resp.code == 401 || resp.code == 403) throw ProviderAuthenticationException(config.preset.label, text.take(500), resp.code)
-                    throw IOException(if (gemini) ProviderHttpDiagnostics.describe(resp.code, text) else "HTTP ${resp.code} from ${config.preset.label}: ${text.take(500)}")
+                    throw IOException(if (gemini) "HTTP ${resp.code} from ${config.preset.label}: ${text.take(500)}" else "HTTP ${resp.code} from ${config.preset.label}: ${text.take(500)}")
                 }
                 val parsed = JSONObject(text)
                 val parsedAt = SystemClock.elapsedRealtime()
@@ -188,7 +188,7 @@ class OpenAiCompatibleSession(
                     val err = resp.body?.string().orEmpty()
                     Log.e("JarvisAPI", "HTTP ${resp.code}: $err")
                     if (resp.code == 401 || resp.code == 403) throw ProviderAuthenticationException(config.preset.label, err.take(500), resp.code)
-                    throw IOException(if (GeminiModels.isGemini(config)) ProviderHttpDiagnostics.describe(resp.code, err) else "HTTP ${resp.code} from ${config.preset.label}: ${err.take(500)}")
+                    throw IOException(if (GeminiModels.isGemini(config)) "HTTP ${resp.code} from ${config.preset.label}: ${err.take(500)}" else "HTTP ${resp.code} from ${config.preset.label}: ${err.take(500)}")
                 }
                 val reader = (resp.body ?: throw IOException("Empty response")).byteStream().bufferedReader()
                 while (true) {
