@@ -406,7 +406,7 @@ class OpenAiCompatibleSession(
             for (i in 0 until openAiTools.length()) {
                 val fn = openAiTools.optJSONObject(i)?.optJSONObject("function") ?: continue
                 declarations.put(JSONObject().put("name", fn.optString("name")).put("description", fn.optString("description"))
-                    .put("parameters", fn.optJSONObject("parameters") ?: JSONObject().put("type", "object")))
+                    .put("parameters", normalizeGeminiSchema(fn.optJSONObject("parameters") ?: JSONObject().put("type", "object"))))
             }
             if (declarations.length() > 0) {
                 result.put("tools", JSONArray().put(JSONObject().put("functionDeclarations", declarations)))
@@ -414,6 +414,35 @@ class OpenAiCompatibleSession(
             }
         }
         return result
+    }
+
+    private fun normalizeGeminiSchema(schema: JSONObject): JSONObject {
+        val normalized = JSONObject(schema.toString())
+        if (normalized.has("type")) {
+            val type = normalized.optString("type").lowercase()
+            normalized.put("type", when (type) {
+                "object" -> "OBJECT"
+                "array" -> "ARRAY"
+                "string" -> "STRING"
+                "number" -> "NUMBER"
+                "integer" -> "INTEGER"
+                "boolean" -> "BOOLEAN"
+                else -> normalized.optString("type")
+            })
+        }
+        val properties = normalized.optJSONObject("properties")
+        if (properties != null) {
+            val keys = properties.keys()
+            val copy = JSONObject()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                val value = properties.optJSONObject(key)
+                copy.put(key, if (value != null) normalizeGeminiSchema(value) else properties.opt(key))
+            }
+            normalized.put("properties", copy)
+        }
+        normalized.optJSONObject("items")?.let { normalized.put("items", normalizeGeminiSchema(it)) }
+        return normalized
     }
 
     internal fun nativeGeminiResponseToOpenAi(native: JSONObject): JSONObject {
