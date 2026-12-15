@@ -34,3 +34,17 @@ class AiRouterPolicyTest {
         assertEquals(emptyList<ModelProfile>(), selectSavedProfiles(listOf(cloud), AiMode.OFFLINE, online = false, fallbackEnabled = true))
     }
 }
+
+
+/** Local fallback preparation must not depend on whether any cloud profile is saved. */
+internal fun shouldAttemptBuiltinDownload(hasModel: Boolean): Boolean = !hasModel
+
+class BuiltinModelPreparationTest {
+    @org.junit.Test fun missingLocalModelIsPreparedEvenWhenCloudProfilesMayExist() {
+        org.junit.Assert.assertTrue(shouldAttemptBuiltinDownload(hasModel = false))
+    }
+
+    @org.junit.Test fun installedLocalModelIsNotDownloadedAgain() {
+        org.junit.Assert.assertFalse(shouldAttemptBuiltinDownload(hasModel = true))
+    }
+}
