@@ -30,10 +30,13 @@ internal fun freeKeyUrlForProvider(providerId: String): String? = when (provider
     else -> null
 }
 
+internal fun sanitizeApiKey(value: String): String =
+    value.trim().trim('"', '\'').trim().replace(Regex("[\\r\\n\\t]"), "").trim()
+
 internal fun isRecognizedFreeKey(providerId: String, value: String): Boolean {
-    val key = value.trim()
+    val key = sanitizeApiKey(value)
     return when (providerId) {
-        "gemini" -> Regex("^AIza[0-9A-Za-z_-]{20,}$").matches(key)
+        "gemini" -> key.startsWith("AIza") || key.startsWith("AQ.")
         "groq" -> Regex("^gsk_[A-Za-z0-9]{20,}$").matches(key)
         else -> false
     }
@@ -147,8 +150,9 @@ class ModelEditActivity : AppCompatActivity() {
         val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         val value = runCatching { clipboard.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty().trim() }.getOrDefault("")
         if (isRecognizedFreeKey(preset.id, value)) {
-            ui.apiKey.setText(value)
-            ui.apiKey.setSelection(value.length)
+            val clean = sanitizeApiKey(value)
+            ui.apiKey.setText(clean)
+            ui.apiKey.setSelection(clean.length)
             ui.pasteKeyButton.visibility = View.GONE
         }
     }
@@ -180,7 +184,7 @@ class ModelEditActivity : AppCompatActivity() {
             return null
         }
         ui.baseUrlLayout.error = null
-        val key = if (preset.needsKey || preset.id == "custom") ui.apiKey.text.toString().trim() else ""
+        val key = if (preset.needsKey || preset.id == "custom") sanitizeApiKey(ui.apiKey.text.toString()) else ""
         // Gemini picks its own model when the field is left empty or says "auto".
         val model = ui.model.text.toString().trim().ifBlank { if (preset.id == "gemini") GeminiModels.AUTO else "" }
         if ((preset.needsKey || (preset.id == "custom" && customRemoteRequiresApiKey(url))) && key.isBlank()) {
