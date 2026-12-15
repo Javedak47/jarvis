@@ -38,16 +38,15 @@ class GeminiModelsTest {
     }
 
     @Test
-    fun autoUsesSafeFlashFallbackWhenCatalogHasNoSupportedFlashOrProModel() {
-        assertEquals(
-            "gemini-2.5-flash",
+    fun autoReturnsNoModelWhenCatalogHasNoSupportedFreeTierFlashOrProModel() {
+        assertNull(
             GeminiModels.pick(listOf("models/gemini-4-argon", "models/gemini-4-carbon", "models/gemini-4-neon", "models/gemini-4-hydrogen")),
         )
     }
 
     @Test
     fun nothingUsableGivesNull() {
-        assertEquals("gemini-2.5-flash", GeminiModels.pick(listOf("models/text-embedding-004", "models/gemini-2.5-flash-preview-tts", "models/imagen-4.0")))
+        assertNull(GeminiModels.pick(listOf("models/text-embedding-004", "models/gemini-2.5-flash-preview-tts", "models/imagen-4.0")))
     }
 
     @Test
