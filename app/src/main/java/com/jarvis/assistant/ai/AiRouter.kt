@@ -153,7 +153,7 @@ class AiRouter(
         return routingFailureMessage(
             hasProfiles = profiles.isNotEmpty(),
             hasMissingKey = profiles.any { it.preset.needsKey && it.toConfig().apiKey.isBlank() },
-            validatedInternet = Connectivity.isOnline(context),
+            validatedInternet = Connectivity.canUseCloud(context, settings.aiMode),
             localAvailable = profiles.any { Endpoints.isLocal(it.baseUrl) } || builtin() != null,
             offlineMode = settings.aiMode == AiMode.OFFLINE,
         )
