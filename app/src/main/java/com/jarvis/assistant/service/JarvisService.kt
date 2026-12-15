@@ -402,6 +402,7 @@ class JarvisService : Service() {
     private var afterSpeech: (() -> Unit)? = null
     private var speechId = 0
     @Volatile private var lastSpokenText = ""
+    @Volatile private var lastSpokenAt = 0L
     /** Increases with every task; a result from a task that was interrupted is never spoken. */
     @Volatile private var taskId = 0
     @Volatile private var activeSession: ChatSession? = null
@@ -422,6 +423,7 @@ class JarvisService : Service() {
         if (locked && !public && text != UNLOCK_PROMPT) { main.post(then); return }
         val id = ++speechId
         lastSpokenText = text
+        lastSpokenAt = SystemClock.elapsedRealtime()
         // TTS is a strict echo gate: VoiceInput keeps only the loud wake-word detector active.
         // Normal command ASR is resumed after the post-speech cooldown.
         voice.listenWhileSpeaking(text) { stop -> onBargeIn(stop) }
@@ -588,7 +590,10 @@ class JarvisService : Service() {
 
     private fun onHeard(text: String?, followUp: Boolean = false, interrupted: Boolean = false) {
         if (state != State.LISTENING_COMMAND) return
-        if (text != null && !SpeechRecognitionPolicy.acceptsTranscript(text, recentlySpoken = lastSpokenText)) {
+        val recentEchoText = lastSpokenText.takeIf {
+            SystemClock.elapsedRealtime() - lastSpokenAt <= RECENT_ECHO_WINDOW_MS
+        }
+        if (text != null && !SpeechRecognitionPolicy.acceptsTranscript(text, recentlySpoken = recentEchoText)) {
             state = State.IDLE
             island { it.hide() }
             resumeListening()
