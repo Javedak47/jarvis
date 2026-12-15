@@ -23,11 +23,11 @@ data class ProviderPreset(
 )
 
 val PROVIDERS = listOf(
-    ProviderPreset("anthropic", "Claude (Anthropic)", ApiKind.ANTHROPIC, "https://api.anthropic.com", "claude-opus-5-5", true),
+    ProviderPreset("anthropic", "Claude (Anthropic)", ApiKind.ANTHROPIC, "https://api.anthropic.com", "claude-opus-5", true),
     ProviderPreset("openai", "OpenAI", ApiKind.OPENAI_COMPATIBLE, "https://api.openai.com/v1", "gpt-6.2-sol", true),
     ProviderPreset("lmstudio", "LM Studio (local)", ApiKind.OPENAI_COMPATIBLE, "https://192.168.1.100:1234/v1", "local-model", false),
     ProviderPreset("ollama", "Ollama (local)", ApiKind.OPENAI_COMPATIBLE, "https://192.168.1.100:11434/v1", "qwen2.5:14b", false),
-    ProviderPreset("openrouter", "OpenRouter", ApiKind.OPENAI_COMPATIBLE, "https://openrouter.ai/api/v1", "anthropic/claude-opus-5-5", true),
+    ProviderPreset("openrouter", "OpenRouter", ApiKind.OPENAI_COMPATIBLE, "https://openrouter.ai/api/v1", "openrouter/free", true),
     // "auto": Jarvis picks the newest supported Gemini model for the key (see GeminiModels); a model ID can still be typed.
     ProviderPreset("gemini", "Google Gemini", ApiKind.OPENAI_COMPATIBLE, "https://generativelanguage.googleapis.com/v1beta/openai", "auto", true),
     ProviderPreset("groq", "Groq", ApiKind.OPENAI_COMPATIBLE, "https://api.groq.com/openai/v1", "openai/gpt-oss-120b", true),
@@ -79,6 +79,13 @@ data class ModelProfile(
                     "gpt-5-pro", "gpt-5-pro-2025-10-06" -> "gpt-6.2-sol"
                     else -> model
                 }
+                "anthropic" -> when (id) {
+                    "claude-opus-5-5" -> "claude-opus-5"
+                    "claude-sonnet-5-5" -> "claude-sonnet-5"
+                    "claude-fable-5-1" -> "claude-fable-5"
+                    else -> model
+                }
+                "openrouter" -> if (id == "anthropic/claude-opus-5-5") "openrouter/free" else model
                 "groq" -> when (id) {
                     "llama-3.3-70b-versatile" -> "openai/gpt-oss-120b"
                     "llama-3.1-8b-instant" -> "openai/gpt-oss-20b"

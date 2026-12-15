@@ -82,6 +82,14 @@ class RoutePolicyTest {
         assertEquals(listOf("groq", "gemini", "qwen"), ids(RoutePolicy.order(all, AiMode.AUTO, true, TaskKind.AGENT, "open settings")))
     }
 
+    @Test fun autoRoutesComplexMultiStepPhoneControlToCloudAndOfflineStaysLocal() {
+        val complexTask = "Open WhatsApp, find my latest chat, send a message, then open YouTube"
+        assertEquals("groq", ids(RoutePolicy.order(all, AiMode.AUTO, true, TaskKind.AGENT, complexTask))[0])
+        assertEquals(listOf("qwen"), ids(RoutePolicy.order(all, AiMode.AUTO, false, TaskKind.AGENT, complexTask)))
+        assertEquals(listOf("qwen"), ids(RoutePolicy.order(all, AiMode.OFFLINE, true, TaskKind.AGENT, complexTask)))
+    }
+
+
     @Test fun autoUsesCloudWhenNoLocalModelIsConfigured() {
         assertEquals(listOf("groq", "gemini"), ids(RoutePolicy.order(listOf(cloudA, cloudB), AiMode.AUTO, true, TaskKind.CHAT, "hello")))
     }
@@ -125,6 +133,20 @@ class RoutePolicyTest {
         b.failure("a")
         b.success("a")
         assertFalse(b.isOpen("a"))
+    }
+
+    @Test fun authenticationFailureUsesFifteenMinuteCooldownAndRecovers() {
+        var now = 0L
+        val breaker = CircuitBreaker({ now })
+        breaker.authenticationFailure("anthropic")
+        assertTrue(breaker.isOpen("anthropic"))
+        now = CircuitBreaker.AUTH_FAILURE_COOLDOWN_MS - 1
+        assertTrue(breaker.isOpen("anthropic"))
+        now += 1
+        assertFalse(breaker.isOpen("anthropic"))
+        breaker.authenticationFailure("anthropic")
+        breaker.success("anthropic")
+        assertFalse(breaker.isOpen("anthropic"))
     }
 
     @Test fun startThrottleStopsRestartStorms() {

@@ -37,8 +37,8 @@ class RateLimitTest {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 if (request.method == "GET") return MockResponse().setBody(
                     """{"models":[{"name":"models/gemini-3.8-flash","supportedGenerationMethods":["generateContent"]},
-                    {"name":"models/gemini-3.6-flash","supportedGenerationMethods":["generateContent"]},
-                    {"name":"models/gemini-3.5-flash-lite","supportedGenerationMethods":["generateContent"]}]}""")
+                    {"name":"models/gemini-3.5-flash","supportedGenerationMethods":["generateContent"]},
+                    {"name":"models/gemini-3.1-flash-lite","supportedGenerationMethods":["generateContent"]}]}""")
                 val model = JSONObject(request.body.readUtf8()).getString("model")
                 asked += model
                 refuse(model, asked.count { it == model })?.let { return it }
@@ -61,19 +61,19 @@ class RateLimitTest {
         val statuses = mutableListOf<String>()
         val s = session("key-daily").apply { onStatus { statuses += it } }
         val reply = s.send("hi", emptyList()).text
-        assertEquals(listOf("gemini-3.8-flash", "gemini-3.6-flash"), asked.toList())
-        assertEquals("Hello from gemini-3.6-flash", reply)
+        assertEquals(listOf("gemini-3.8-flash", "gemini-3.5-flash"), asked.toList())
+        assertEquals("Hello from gemini-3.5-flash", reply)
         assertTrue(statuses.toString(), statuses.any { "switching" in it })
         // The next request starts on the model that still has requests left, without asking the used-up one again.
         asked.clear()
         session("key-daily").send("hi again", emptyList())
-        assertEquals(listOf("gemini-3.6-flash"), asked.toList())
+        assertEquals(listOf("gemini-3.5-flash"), asked.toList())
     }
 
     @Test
     fun aModelPickedByHandThatRunsOutAlsoFallsBack() {
         refuse = { model, _ -> if (model == "gemini-3.8-flash") MockResponse().setResponseCode(429).setBody(perDay) else null }
-        assertEquals("Hello from gemini-3.6-flash", session("key-pinned", "gemini-3.8-flash").send("hi", emptyList()).text)
+        assertEquals("Hello from gemini-3.5-flash", session("key-pinned", "gemini-3.8-flash").send("hi", emptyList()).text)
     }
 
     @Test
@@ -104,13 +104,13 @@ class RateLimitTest {
             else null
         }
         val first = session("key-404").send("hi", emptyList())
-        assertEquals("Hello from gemini-3.6-flash", first.text)
-        assertEquals(listOf("gemini-3.8-flash", "gemini-3.6-flash"), asked.toList())
+        assertEquals("Hello from gemini-3.5-flash", first.text)
+        assertEquals(listOf("gemini-3.8-flash", "gemini-3.5-flash"), asked.toList())
         val config = ProviderConfig(PROVIDERS.first { it.id == "gemini" }, server.url("/v1beta/openai").toString().trimEnd('/'), "key-404", "auto", "")
         assertTrue(GeminiModels.isUnavailable(config, "gemini-3.8-flash"))
         asked.clear()
-        assertEquals("Hello from gemini-3.6-flash", session("key-404").send("again", emptyList()).text)
-        assertEquals(listOf("gemini-3.6-flash"), asked.toList())
+        assertEquals("Hello from gemini-3.5-flash", session("key-404").send("again", emptyList()).text)
+        assertEquals(listOf("gemini-3.5-flash"), asked.toList())
     }
 
     @Test
@@ -123,7 +123,7 @@ class RateLimitTest {
         } catch (e: java.io.IOException) {
             assertTrue(e.message, e.message!!.contains("No other usable free-tier model"))
         }
-        assertEquals(listOf("gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite"), asked.toList())
+        assertEquals(listOf("gemini-3.8-flash", "gemini-3.5-flash", "gemini-3.1-flash-lite"), asked.toList())
     }
 
     @Test

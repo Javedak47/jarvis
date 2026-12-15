@@ -40,6 +40,14 @@ interface AgentHost {
 
 data class AgentResult(val success: Boolean, val summary: String)
 
+/** Pure policy seam for authentication classification and safe model failover. */
+internal object PhoneAgentAuthPolicy {
+    fun isAuthenticationFailure(error: Throwable): Boolean = error is ProviderAuthenticationException
+
+    fun shouldTryBackup(irreversibleActionStarted: Boolean): Boolean =
+        TaskRecoveryPolicy.mayTryModelFallback(irreversibleActionStarted)
+}
+
 /**
  * Observe the screen, ask the model for the next action, perform it, repeat - until the model
  * calls `finish`, the step budget runs out, or the person cancels.
@@ -127,10 +135,11 @@ class PhoneAgent(
                     return outcome.result
                 }
                 is Outcome.ModelFailed -> {
-                    gate.report(profile, false)
+                    if (outcome.authenticationFailure) gate.reportAuthenticationFailure(profile)
+                    else gate.report(profile, false)
                     // A model/network failure after a send/call/payment is ambiguous: do not hand
                     // the same task to another model, which could repeat the side effect.
-                    if (!TaskRecoveryPolicy.mayTryModelFallback(irreversibleActionStarted)) {
+                    if (!PhoneAgentAuthPolicy.shouldTryBackup(irreversibleActionStarted)) {
                         return AgentResult(false, "A sensitive action may already have completed. I stopped automatic recovery to prevent a duplicate. Please check the app, then give a new command if anything remains.")
                     }
                     // The first model's problem is the one worth saying, not that a fallback wasn't ready.
@@ -144,7 +153,11 @@ class PhoneAgent(
 
     private sealed interface Outcome {
         data class Done(val result: AgentResult) : Outcome
-        data class ModelFailed(val message: String, val limited: Boolean = false) : Outcome
+        data class ModelFailed(
+            val message: String,
+            val limited: Boolean = false,
+            val authenticationFailure: Boolean = false,
+        ) : Outcome
     }
 
 
@@ -213,8 +226,14 @@ class PhoneAgent(
                     return Outcome.Done(AgentResult(false, "Okay, I stopped."))
                 }
                 Log.e(TAG, "model call failed", e)
-                return if (e is RateLimited) Outcome.ModelFailed(e.message.orEmpty(), limited = true)
-                else Outcome.ModelFailed("$name: ${e.message?.take(200)}")
+                return when {
+                    PhoneAgentAuthPolicy.isAuthenticationFailure(e) -> Outcome.ModelFailed(
+                        "$name: ${e.message?.take(200)}",
+                        authenticationFailure = true,
+                    )
+                    e is RateLimited -> Outcome.ModelFailed(e.message.orEmpty(), limited = true)
+                    else -> Outcome.ModelFailed("$name: ${e.message?.take(200)}")
+                }
             }
             Log.i(TAG, "step=$step model=${android.os.SystemClock.elapsedRealtime() - modelStartedAt}ms tool_calls=${turn.toolCalls.size}")
             if (!hasCurrentAccessibilitySession(a11y)) return disconnectedAccessibilityResult()
@@ -464,6 +483,7 @@ class PhoneAgent(
         return buildString {
             append("Current date/time: $now.\n")
             append(ReplyLanguage.instruction(settings.speechLanguage)).append(" This applies to finish summaries and ask_user questions.\n")
+            if (profile.runtimeClient != null) append("You are running on the phone's small Qwen 1.5B model. It is useful for simple offline commands but has limited reasoning and may not reliably complete long multi-step tasks. Never pretend a complex task is complete; explain the limitation and ask the user to switch to Online mode for reliable multi-step control.\n")
             if (notes.isNotEmpty()) append("User notes:\n$notes\n")
             if (memory.isNotEmpty()) append(memory).append('\n')
             append('\n')

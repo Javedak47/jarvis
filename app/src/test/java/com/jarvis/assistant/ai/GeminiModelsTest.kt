@@ -8,39 +8,34 @@ import org.junit.Test
 class GeminiModelsTest {
 
     @Test
-    fun autoPrefersDocumentedGeminiApiFreeTierModelOverPaidAndDeprecatedModels() {
+    fun autoPrefersCurrentFlashCandidatesAndExcludesPaidProModels() {
         assertEquals(
-            "gemini-3-flash-preview",
+            "gemini-3.8-flash",
             GeminiModels.pick(
                 listOf(
-                    "models/gemini-4-argon",
-                    "models/gemini-4-carbon",
-                    "models/gemini-4-neon",
+                    "models/gemini-4-carbon-pro",
+                    "models/gemini-3.9-pro",
+                    "models/gemini-3.8-flash",
+                    "models/gemini-3.5-flash",
+                    "models/gemini-3.1-flash-lite",
                     "models/gemini-3-flash-preview",
-                    "models/gemini-3.1-flash-lite-preview",
-                    "models/gemini-2.5-flash",
                 ),
             ),
         )
+        assertEquals(
+            "gemini-3.5-flash",
+            GeminiModels.pick(listOf("gemini-3.9-pro", "gemini-3.5-flash")),
+        )
+        assertEquals(
+            "gemini-3.1-flash-lite",
+            GeminiModels.pick(listOf("gemini-3.9-pro", "gemini-3.1-flash-lite")),
+        )
     }
 
     @Test
-    fun autoFallsBackThroughDocumentedFreeTierFlashModels() {
-        assertEquals(
-            "gemini-3-flash-preview",
-            GeminiModels.pick(listOf("gemini-3-flash-preview", "gemini-3.1-flash-lite-preview", "gemini-2.5-flash")),
-        )
-        assertEquals(
-            "gemini-3.1-flash-lite-preview",
-            GeminiModels.pick(listOf("gemini-3.1-flash-lite-preview", "gemini-2.5-flash")),
-        )
-        assertEquals("gemini-2.5-flash", GeminiModels.pick(listOf("gemini-2.5-flash")))
-    }
-
-    @Test
-    fun autoReturnsNoModelWhenCatalogHasNoSupportedFreeTierFlashOrProModel() {
+    fun autoReturnsNoModelWhenOnlyPaidProModelsAreListed() {
         assertNull(
-            GeminiModels.pick(listOf("models/gemini-4-argon", "models/gemini-4-carbon", "models/gemini-4-neon", "models/gemini-4-hydrogen")),
+            GeminiModels.pick(listOf("models/gemini-4-carbon-pro", "models/gemini-3.9-pro")),
         )
     }
 

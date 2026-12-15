@@ -735,7 +735,7 @@ class JarvisService : Service() {
                 dropStreamer()
                 if (e is com.jarvis.assistant.agent.ProviderAuthenticationException) {
                     aiRouter.reportAuthenticationFailure(profile)
-                    note("${profile.name} की API Key अमान्य है (HTTP 401)। Models में सही API Key अपडेट करें; Jarvis अब बैकअप मॉडल आज़माएगा।")
+                    note("${profile.name}: ${e.message}. Models में API access जाँचें; Jarvis अब बैकअप मॉडल आज़माएगा।")
                 } else {
                     aiRouter.report(profile, false)
                 }
