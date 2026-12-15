@@ -32,10 +32,11 @@ object GeminiModels {
      * requests will route to paid-only Carbon starting December 15, 2026. Do not auto-select it.
      * A model typed manually is still honored; this allowlist applies only to auto selection.
      */
-    private val AUTO_FREE_TIER_ORDER = listOf(
-        "gemini-3.8-flash",
-        "gemini-3.6-flash",
-        "gemini-3.5-flash-lite",
+    private val AUTO_MODEL_PRIORITY = listOf(
+        "gemini-3-flash-preview",
+        "gemini-3.1-flash-lite-preview",
+        "gemini-2.5-flash",
+        "gemini-2.5-flash-lite",
     )
 
     /**
@@ -47,7 +48,12 @@ object GeminiModels {
             .map { it.removePrefix("models/").trim() }
             .filter { it.startsWith("gemini-") && NOT_FOR_CHAT.none { blocked -> blocked in it } }
             .toSet()
-        return AUTO_FREE_TIER_ORDER.firstOrNull { it in usable }
+        return AUTO_MODEL_PRIORITY.firstOrNull { it in usable }
+            ?: usable.sortedWith(
+                compareBy<String> { tier(it) }
+                    .thenByDescending { version(it) }
+                    .thenBy { it },
+            ).firstOrNull()
     }
 
     private fun version(id: String): Double =
