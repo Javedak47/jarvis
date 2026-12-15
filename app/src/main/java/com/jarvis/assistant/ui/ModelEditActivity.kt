@@ -41,6 +41,11 @@ class ModelEditActivity : AppCompatActivity() {
         ui.root.padForSystemBars()
         settings = Settings(this)
         existing = intent.getStringExtra(EXTRA_ID)?.let { id -> settings.profiles().firstOrNull { it.id == id } }
+        if (settings.credentialDecryptionFailed) {
+            ui.testResult.visibility = View.VISIBLE
+            ui.testResult.setTextColor(color(R.color.danger))
+            ui.testResult.text = "Saved API Key could not be decrypted. Please enter the API Key again and Save it."
+        }
 
         ui.pageTitle.text = getString(if (existing == null) R.string.add_model else R.string.edit_model)
         ui.delete.visibility = if (existing == null) View.GONE else View.VISIBLE
