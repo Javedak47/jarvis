@@ -301,6 +301,7 @@ class HomeFragment : Fragment() {
         if (_ui == null) return
         activity?.findViewById<View>(R.id.nav)?.visibility = View.GONE
         ui.reactor.animate = true
+        ui.reactor.setAnimationRunning(true)
         JarvisService.statusListener = { if (_ui != null) refresh() }
         refresh()
         telemetryHandler.removeCallbacks(telemetryTick)
@@ -308,6 +309,7 @@ class HomeFragment : Fragment() {
     }
 
     override fun onPause() {
+        _ui?.reactor?.setAnimationRunning(false)
         super.onPause()
         telemetryHandler.removeCallbacks(telemetryTick)
         activity?.findViewById<View>(R.id.nav)?.visibility = View.VISIBLE
@@ -316,6 +318,7 @@ class HomeFragment : Fragment() {
 
     override fun onDestroyView() {
         telemetryHandler.removeCallbacks(telemetryTick)
+        _ui?.reactor?.setAnimationRunning(false)
         _ui = null
         super.onDestroyView()
     }
