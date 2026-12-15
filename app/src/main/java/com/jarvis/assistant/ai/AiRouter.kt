@@ -23,6 +23,7 @@ class AiRouter(
     private val runtime: EmbeddedRuntime? = null,
 ) : ModelGate {
     private val breaker = CircuitBreaker(SystemClock::elapsedRealtime)
+    private val credentialFingerprints = HashMap<String, Int>()
     private val startingInBackground = AtomicBoolean(false)
 
     /** The model server that ships inside the app, as a profile. It is tried before the user's own local profiles. */
@@ -44,8 +45,17 @@ class AiRouter(
         }
         val embedded = builtin()
         val online = Connectivity.canUseCloud(context, settings.aiMode)
+        val configuredProfiles = settings.modelsInOrder().filter { it.id != RuntimeConfig.BUILTIN_PROFILE_ID }
+        synchronized(credentialFingerprints) {
+            configuredProfiles.forEach { profile ->
+                val fingerprint = profile.apiKey.hashCode()
+                val previous = credentialFingerprints.put(profile.id, fingerprint)
+                if (previous != null && previous != fingerprint) breaker.reset(profile.id)
+            }
+            credentialFingerprints.keys.retainAll(configuredProfiles.map { it.id }.toSet())
+        }
         val saved = selectSavedProfiles(
-            settings.modelsInOrder().filter { it.id != RuntimeConfig.BUILTIN_PROFILE_ID },
+            configuredProfiles,
             settings.aiMode,
             online,
             settings.fallbackEnabled,
