@@ -42,4 +42,4 @@ class ReplyLanguageTest {
         assertTrue(automatic.contains("same language and script"))
         listOf(english, hindi, automatic).forEach { assertFalse(it.contains("Hinglish only")) }
     }
-}}
+}
