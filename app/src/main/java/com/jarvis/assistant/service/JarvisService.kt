@@ -401,6 +401,8 @@ class JarvisService : Service() {
     /** What to do when the current speech ends naturally (also run if it's stopped from the island). */
     private var afterSpeech: (() -> Unit)? = null
     private var speechId = 0
+    @Volatile private var lastSpokenText = ""
+    @Volatile private var lastSpokenAt = 0L
     /** Increases with every task; a result from a task that was interrupted is never spoken. */
     @Volatile private var taskId = 0
     @Volatile private var activeSession: ChatSession? = null
@@ -420,12 +422,14 @@ class JarvisService : Service() {
     private fun say(text: String, interruptible: Boolean = false, public: Boolean = false, then: () -> Unit = {}) {
         if (locked && !public && text != UNLOCK_PROMPT) { main.post(then); return }
         val id = ++speechId
-        val bargeIn = interruptible && settings.interruptByTalking && voice.canTranscribe && voice.isListening
-        if (bargeIn) voice.listenWhileSpeaking(text) { stop -> onBargeIn(stop) } else voice.muted = true
+        lastSpokenText = text
+        lastSpokenAt = SystemClock.elapsedRealtime()
+        // TTS is a strict echo gate: VoiceInput keeps only the loud wake-word detector active.
+        // Normal command ASR is resumed after the post-speech cooldown.
+        voice.listenWhileSpeaking(text) { stop -> onBargeIn(stop) }
         afterSpeech = {
             voice.stopListeningWhileSpeaking()
-            // After muted speech, let the speaker's echo die away before listening again.
-            main.postDelayed({ voice.muted = false; then() }, if (bargeIn) 0L else 150L)
+            main.postDelayed({ voice.muted = false; then() }, SpeechRecognitionPolicy.POST_TTS_ECHO_COOLDOWN_MS)
         }
         island { it.speaking(text) { speaker.level() } }
         speaker.speak(text) { if (id == speechId) finishSpeech() }
@@ -586,6 +590,15 @@ class JarvisService : Service() {
 
     private fun onHeard(text: String?, followUp: Boolean = false, interrupted: Boolean = false) {
         if (state != State.LISTENING_COMMAND) return
+        val recentEchoText = lastSpokenText.takeIf {
+            SystemClock.elapsedRealtime() - lastSpokenAt <= RECENT_ECHO_WINDOW_MS
+        }
+        if (text != null && !SpeechRecognitionPolicy.acceptsTranscript(text, recentlySpoken = recentEchoText)) {
+            state = State.IDLE
+            island { it.hide() }
+            resumeListening()
+            return
+        }
         when {
             // A one-word interruption is almost always "stop", "wait" or "no", often half drowned out
             // by Jarvis's voice. Don't act on it; just listen for what comes next.
@@ -1446,6 +1459,7 @@ class JarvisService : Service() {
         private const val FOLLOW_UP_MS = SpeechRecognitionPolicy.FOLLOW_UP_WINDOW_MS
         /** The same sentence starting again within this time of the first is one request heard twice (a double wake-up or an echo). */
         private const val DUPLICATE_WINDOW_MS = 1200L
+        private const val RECENT_ECHO_WINDOW_MS = 5_000L
         /** A new screen task waits this long for the one it replaces to let go of the screen. */
         private const val UI_LOCK_WAIT_MS = 5000L
         /** The longest a phone task keeps the screen on. */

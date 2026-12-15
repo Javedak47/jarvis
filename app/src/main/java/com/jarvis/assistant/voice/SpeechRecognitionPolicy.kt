@@ -17,14 +17,22 @@ internal object SpeechRecognitionPolicy {
      * Rejects recognizer output that is too weak to trust. Android confidence is optional on some
      * providers; when absent, conservative transcript-shape checks still apply.
      */
-    fun acceptsTranscript(raw: String, confidence: Float? = null): Boolean {
+    fun acceptsTranscript(raw: String, confidence: Float? = null, recentlySpoken: String? = null): Boolean {
         val text = raw.trim()
         if (confidence != null && confidence != UNAVAILABLE_CONFIDENCE &&
             (!confidence.isFinite() || confidence < MIN_CONFIDENCE)) return false
         if (text.length !in MIN_TRANSCRIPT_LENGTH..MAX_TRANSCRIPT_LENGTH) return false
         val words = text.lowercase().split(Regex("\\s+")).filter { it.isNotBlank() }
         if (words.isEmpty() || words.size > MAX_TRANSCRIPT_WORDS) return false
-        val meaningful = text.count { it.isLetterOrDigit() }
+        if (recentlySpoken?.let { isEchoTranscript(text, it) } == true) return false
+        if (words.size == 1 && words[0].length <= 4 && words[0] !in KNOWN_SINGLE_WORD_COMMANDS) return false
+        val meaningful = text.count { ch ->
+            ch.isLetterOrDigit() || Character.getType(ch) in setOf(
+                Character.NON_SPACING_MARK.toInt(),
+                Character.COMBINING_SPACING_MARK.toInt(),
+                Character.ENCLOSING_MARK.toInt(),
+            )
+        }
         if (meaningful < MIN_MEANINGFUL_CHARACTERS) return false
         if (words.any { it.length > MAX_WORD_LENGTH }) return false
         // Repeated fragments are a common symptom of noise/decoder instability.
@@ -33,10 +41,31 @@ internal object SpeechRecognitionPolicy {
     }
 
     /** Selects any reliable utterance, including ordinary conversation; task routing decides what may act on the phone. */
-    fun selectTranscript(alternatives: List<String>, confidenceScores: FloatArray? = null): String? =
+    fun selectTranscript(alternatives: List<String>, confidenceScores: FloatArray? = null, recentlySpoken: String? = null): String? =
         alternatives.withIndex().firstOrNull { (index, text) ->
-            acceptsTranscript(text, confidenceScores?.getOrNull(index))
+            acceptsTranscript(text, confidenceScores?.getOrNull(index), recentlySpoken)
         }?.value
+
+    /** Rejects a transcript that substantially repeats Jarvis's most recent TTS sentence. */
+    fun isEchoTranscript(heard: String, spoken: String): Boolean {
+        val normalize: (String) -> List<String> = { value ->
+            value.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.length >= 2 }.distinct()
+        }
+        val heardWords = normalize(heard)
+        val spokenWords = normalize(spoken)
+        if (heardWords.isEmpty() || spokenWords.isEmpty()) return false
+        val overlap = heardWords.count { it in spokenWords }.toFloat() / heardWords.size
+        return heardWords.size >= 2 && overlap >= ECHO_OVERLAP_THRESHOLD
+    }
+
+    private val KNOWN_SINGLE_WORD_COMMANDS = setOf(
+        "stop", "wait", "cancel", "pause", "yes", "no", "help",
+        "रुको", "बंद", "हाँ", "नहीं", "मदद", "खोलो", "चलाओ"
+    )
+    private const val ECHO_OVERLAP_THRESHOLD = 0.8f
+    internal const val POST_TTS_ECHO_COOLDOWN_MS = 700L
+    internal const val TTS_WAKE_MIN_RMS = 0.08f
+    internal fun isTtsWakeCandidate(rms: Float): Boolean = rms.isFinite() && rms >= TTS_WAKE_MIN_RMS
 
     private val explicitLaunch = Regex(
         """^(?:hey\s+jarvis[, ]*)?(?:please\s+)?(?:open|launch|start|go to|switch to)\s+(?:the\s+)?[\p{L}\p{N}][\p{L}\p{N} ._-]*?(?:\s+(?:and|then|aur|phir)\b.*)?$""",

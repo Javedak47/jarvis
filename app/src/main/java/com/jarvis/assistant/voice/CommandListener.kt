@@ -89,16 +89,20 @@ class CommandListener(private val context: Context) {
                 ArrayList(HindiSpeechModel.CONTEXT_HINTS),
             )
         }
-        if (language != null) {
-            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, language)
-                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, language)
-        }
+        // Hindi-first Indian locale; Android providers may still decode English/Hinglish tokens
+        // within the same free-form utterance.
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, RECOGNIZER_LOCALE)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, RECOGNIZER_LOCALE)
         try {
             r.startListening(intent)
         } catch (e: RuntimeException) {
             android.util.Log.w("CommandListener", "Speech recognizer failed to start", e)
             deliver(null)
         }
+    }
+
+    companion object {
+        internal const val RECOGNIZER_LOCALE = "hi-IN"
     }
 
     fun cancel() {

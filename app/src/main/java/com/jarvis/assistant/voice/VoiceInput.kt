@@ -183,7 +183,9 @@ class VoiceInput private constructor(
             words(spoken).any { it.length >= 4 && editDistance(it, "jarvis") <= 1 }
         speakingSaysStop = soundsLikeStop(spoken)
         speakingWords = words(spoken).toSet()
-        muted = false
+        // While TTS is active, only the high-volume wake-word detector below may access audio.
+        // Normal ASR/barge-in decoding is deliberately disabled to prevent self-echo loops.
+        muted = true
     }
 
     fun stopListeningWhileSpeaking() {
@@ -523,7 +525,37 @@ class VoiceInput private constructor(
                     // Android hands a blocked app endless exact zeros instead of an error.
                     if (isDigitalSilence(pcm, n)) { if (++zeroReads >= SILENT_READS) return MicExit.BLOCKED } else zeroReads = 0
                 }
-                if (muted) { level = 0f; continue }
+                if (muted) {
+                    level = 0f
+                    // Strict TTS echo gate: allow only a clearly spoken wake phrase at elevated
+                    // acoustic level. Never transcribe ordinary speech or the speaker's echo here.
+                    val wakeSamples = FloatArray(n) { pcm[it] / 32768f }
+                    if (SpeechRecognitionPolicy.isTtsWakeCandidate(rms(wakeSamples)) && wakeEnabled) {
+                        val kws = spotter
+                        if (kws != null) {
+                            val phrase = customWakePhrase
+                            if (phrase != streamPhrase) {
+                                wakeStream?.release()
+                                wakeStream = null
+                                streamPhrase = phrase
+                            }
+                            val stream = wakeStream ?: kws.createStream(
+                                if (phrase.isEmpty()) "" else WakePhrase.keyword(context, phrase)
+                            ).also { wakeStream = it }
+                            stream.acceptWaveform(wakeSamples, SAMPLE_RATE)
+                            while (kws.isReady(stream)) {
+                                kws.decode(stream)
+                                val hit = kws.getResult(stream).keyword
+                                if (hit.isNotBlank()) {
+                                    kws.reset(stream)
+                                    main.post { onWake() }
+                                    break
+                                }
+                            }
+                        }
+                    }
+                    continue
+                }
                 val samples = FloatArray(n) { pcm[it] / 32768f }
                 // The room's noise is learnt only while waiting for the wake word, not from a command or Jarvis's own voice.
                 val waiting = speakingWords == null && synchronized(lock) { command == null && !capturing }

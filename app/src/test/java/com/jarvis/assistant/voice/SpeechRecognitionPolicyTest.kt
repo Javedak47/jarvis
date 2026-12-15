@@ -29,6 +29,33 @@ class SpeechRecognitionPolicyTest {
     }
 
     @Test
+    fun rejectsShortUnknownSingleWordButKeepsKnownCommands() {
+        assertEquals(false, SpeechRecognitionPolicy.acceptsTranscript("hmm"))
+        assertEquals(false, SpeechRecognitionPolicy.acceptsTranscript("okay"))
+        assertEquals(true, SpeechRecognitionPolicy.acceptsTranscript("stop"))
+        assertEquals(true, SpeechRecognitionPolicy.acceptsTranscript("रुको"))
+    }
+
+    @Test
+    fun rejectsTranscriptThatRepeatsRecentJarvisSpeech() {
+        assertEquals(
+            false,
+            SpeechRecognitionPolicy.acceptsTranscript(
+                "The weather today is sunny",
+                recentlySpoken = "The weather today is sunny",
+            ),
+        )
+        assertEquals(true, SpeechRecognitionPolicy.acceptsTranscript("कल मौसम कैसा रहेगा", recentlySpoken = "The weather today is sunny"))
+    }
+
+    @Test
+    fun ttsGateAllowsOnlyLoudWakeWordAndUsesSevenHundredMillisecondCooldown() {
+        assertEquals(false, SpeechRecognitionPolicy.isTtsWakeCandidate(0.079f))
+        assertEquals(true, SpeechRecognitionPolicy.isTtsWakeCandidate(0.08f))
+        assertEquals(700L, SpeechRecognitionPolicy.POST_TTS_ECHO_COOLDOWN_MS)
+    }
+
+    @Test
     fun rejectsEmptyAndNoiseLikeTranscript() {
         assertEquals(false, SpeechRecognitionPolicy.acceptsTranscript("..."))
         assertEquals(false, SpeechRecognitionPolicy.acceptsTranscript("ha ha ha ha ha ha"))

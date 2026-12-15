@@ -15,6 +15,11 @@ class CommandListenerTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
 
     @Test
+    fun recognizerUsesHindiIndiaAsPrimaryLocale() {
+        assertEquals("hi-IN", CommandListener.RECOGNIZER_LOCALE)
+    }
+
+    @Test
     fun onDeviceRecognitionDoesNotFallBackOnAndroidVersionsBeforeS() {
         var callbacks = 0
         var result: String? = "not-called"
