@@ -1,6 +1,10 @@
 package com.jarvis.assistant.ui
 
 import android.os.Bundle
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.view.View
 import androidx.core.widget.doAfterTextChanged
 import androidx.activity.OnBackPressedCallback
@@ -20,13 +24,28 @@ import com.jarvis.assistant.databinding.ActivityModelEditBinding
 
 internal fun customRemoteRequiresApiKey(url: String): Boolean = !Endpoints.isLoopback(url)
 
+internal fun freeKeyUrlForProvider(providerId: String): String? = when (providerId) {
+    "gemini" -> "https://aistudio.google.com/apikey"
+    "groq" -> "https://console.groq.com/keys"
+    else -> null
+}
+
+internal fun isRecognizedFreeKey(providerId: String, value: String): Boolean {
+    val key = value.trim()
+    return when (providerId) {
+        "gemini" -> Regex("^AIza[0-9A-Za-z_-]{20,}$").matches(key)
+        "groq" -> Regex("^gsk_[A-Za-z0-9]{20,}$").matches(key)
+        else -> false
+    }
+}
+
 /** Add a new model, or edit/delete an existing one. */
 class ModelEditActivity : AppCompatActivity() {
 
     private lateinit var ui: ActivityModelEditBinding
     private lateinit var settings: Settings
     private var existing: ModelProfile? = null
-    private var preset: ProviderPreset = PROVIDERS.first()
+    private var preset: ProviderPreset = PROVIDERS.firstOrNull { it.id == "gemini" } ?: PROVIDERS.first()
     private val efforts = listOf("low", "medium", "high", "xhigh", "max")
     private var successfullyTested: ModelProfile? = null
     private var lastFailedTestProfile: ModelProfile? = null
@@ -52,6 +71,10 @@ class ModelEditActivity : AppCompatActivity() {
         ui.back.setOnClickListener { finishAfterTestCheck() }
         ui.delete.setOnClickListener { confirmDelete() }
         ui.testButton.setOnClickListener { test() }
+        ui.freeKeyButton.setOnClickListener {
+            freeKeyUrlForProvider(preset.id)?.let { url -> startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+        }
+        ui.pasteKeyButton.setOnClickListener { pasteRecognizedKey() }
         ui.saveButton.setOnClickListener { save() }
 
         PROVIDERS.forEach { ui.providerChips.addChoice(it.label.substringBefore(" ("), it.id) }
@@ -73,6 +96,7 @@ class ModelEditActivity : AppCompatActivity() {
         }
         ui.providerChips.select(preset.id)
         showFieldsFor(preset)
+        updateKeyActions()
 
         var lastUrl = ui.baseUrl.text.toString()
         val invalidateTest = {
@@ -96,9 +120,36 @@ class ModelEditActivity : AppCompatActivity() {
             applyPresetDefaults(next, previous = preset)
             preset = next
             showFieldsFor(next)
+            updateKeyActions()
             successfullyTested = null
             lastFailedTestProfile = null
             ui.testResult.visibility = View.GONE
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::ui.isInitialized) updatePasteKeyVisibility()
+    }
+
+    private fun updateKeyActions() {
+        ui.freeKeyButton.visibility = if (freeKeyUrlForProvider(preset.id) != null) View.VISIBLE else View.GONE
+        updatePasteKeyVisibility()
+    }
+
+    private fun updatePasteKeyVisibility() {
+        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        val value = runCatching { clipboard.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty() }.getOrDefault("")
+        ui.pasteKeyButton.visibility = if (isRecognizedFreeKey(preset.id, value)) View.VISIBLE else View.GONE
+    }
+
+    private fun pasteRecognizedKey() {
+        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        val value = runCatching { clipboard.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty().trim() }.getOrDefault("")
+        if (isRecognizedFreeKey(preset.id, value)) {
+            ui.apiKey.setText(value)
+            ui.apiKey.setSelection(value.length)
+            ui.pasteKeyButton.visibility = View.GONE
         }
     }
 
