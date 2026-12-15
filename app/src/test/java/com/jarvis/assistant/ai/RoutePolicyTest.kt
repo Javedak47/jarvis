@@ -31,7 +31,7 @@ class RoutePolicyTest {
         )
         val selected = selectSavedProfiles(listOf(openRouter), AiMode.ONLINE, online = true, fallbackEnabled = true)
         assertEquals(listOf(openRouter), selected)
-        assertEquals(listOf("openrouter"), ids(RoutePolicy.order(
+        assertEquals(listOf(openRouter.id), ids(RoutePolicy.order(
             selected.map { Candidate(it.id, Endpoints.isLocal(it.baseUrl)) },
             AiMode.ONLINE, online = true, TaskKind.CHAT, "hello",
         )))
