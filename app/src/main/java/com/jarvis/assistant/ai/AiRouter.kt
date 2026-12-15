@@ -121,8 +121,10 @@ class AiRouter(
                 status("Download the on-device model in Settings to use Offline mode.")
                 return false
             }
-            // Only download it unasked when it is the only brain Jarvis has; as a fallback it waits until it is wanted.
-            if (!hasCloudModel()) {
+            // Prepare the local fallback even when a cloud profile is saved: a saved profile may have
+            // an expired/decryption-failed key, be rate-limited, or be unreachable when the user goes offline.
+            // startDownloadIfNeeded enforces connectivity and the user's mobile-data preference.
+            if (shouldAttemptBuiltinDownload(hasModel = false)) {
                 rt.startDownloadIfNeeded(settings.downloadModelOnMobile)
                 status(rt.status.detail.ifBlank { "The on-device model is still downloading." })
             }
