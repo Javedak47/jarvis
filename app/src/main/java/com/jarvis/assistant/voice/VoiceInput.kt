@@ -530,7 +530,7 @@ class VoiceInput private constructor(
                     // Strict TTS echo gate: allow only a clearly spoken wake phrase at elevated
                     // acoustic level. Never transcribe ordinary speech or the speaker's echo here.
                     val wakeSamples = FloatArray(n) { pcm[it] / 32768f }
-                    if (rms(wakeSamples) >= TTS_WAKE_MIN_RMS && wakeEnabled) {
+                    if (SpeechRecognitionPolicy.isTtsWakeCandidate(rms(wakeSamples)) && wakeEnabled) {
                         val kws = spotter
                         if (kws != null) {
                             val phrase = customWakePhrase
@@ -775,7 +775,6 @@ class VoiceInput private constructor(
         fun silenceNeededMs(text: String): Long = if (endsMidSentence(text)) CONTINUATION_MS else END_OF_SPEECH_MS
         private const val MAX_READ_ERRORS = 10
         private const val ECHO_HOLD_MS = 1200L
-        private const val TTS_WAKE_MIN_RMS = 0.08f
         private const val SILENT_READS = 50          // 5 s of exact zeros = the microphone is blocked
         private const val MAX_BLOCKED_RESTARTS = 2   // after that, assume the phone really outputs digital silence
 
