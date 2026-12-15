@@ -174,9 +174,9 @@ class RoutineScheduleReceiver : BroadcastReceiver() {
         val store = RoutineScheduleStore(context)
         val schedule = store.get(id) ?: return
         val notificationsAllowed = RoutineAlarmScheduler.notificationsAllowed(context)
+        if (!schedule.daily && !notificationsAllowed) return
         val windowKey = if (schedule.daily) java.time.LocalDate.now().toString() else "once:${schedule.id}"
         if (!store.claimExecutionWindow(schedule.id, windowKey)) return
-        if (!schedule.daily && !notificationsAllowed) return
         if (schedule.daily) {
             val next = RoutineSchedule.daily(
                 Routine(schedule.routineId, schedule.routineName, listOf(RoutineStep.Timer(1))),
