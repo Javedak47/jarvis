@@ -88,7 +88,7 @@ class ChatsActivity : AppCompatActivity() {
         store.searchMessages(query).forEach { message ->
             val title = store.conversations().firstOrNull { it.id == message.conversationId }?.title ?: "Chat"
             list.addView(TextView(this).apply {
-                text = title + " · " + message.role + ":\\n" + message.text
+                text = title + " · " + message.role + ":\n" + message.text
                 textSize = 14f
                 setTextColor(getColor(com.jarvis.assistant.R.color.text))
                 setPadding(dp(8), dp(10), dp(8), dp(10))
