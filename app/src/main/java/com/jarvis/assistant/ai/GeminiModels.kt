@@ -188,7 +188,7 @@ object GeminiModels {
         .distinct()
         .sortedWith(
             compareBy<String> { if ("preview" in it) 1 else 0 }
-                .thenByDescending { version(it) }
+                .thenComparator { first, second -> compareVersions(second, first) }
                 .thenBy { tier(it) },
         )
         .firstOrNull()
