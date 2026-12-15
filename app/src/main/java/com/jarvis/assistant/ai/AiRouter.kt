@@ -179,7 +179,13 @@ internal fun selectSavedProfiles(
     fallbackEnabled: Boolean,
 ): List<com.jarvis.assistant.ModelProfile> {
     val localOnly = mode == AiMode.OFFLINE || !online
-    val eligible = if (localOnly) profiles.filter { Endpoints.isLocal(it.baseUrl) } else profiles
+    // Never spend a routing attempt on a cloud preset with no usable saved credential.
+    // Authentication failures with non-empty keys are handled by the existing HTTP classifier + circuit breaker.
+    val credentialReady = profiles.filter { profile ->
+        val remoteCustomMissingKey = profile.providerId == "custom" && !Endpoints.isLoopback(profile.baseUrl) && profile.apiKey.isBlank()
+        !remoteCustomMissingKey && (!profile.preset.needsKey || profile.toConfig().apiKey.isNotBlank())
+    }
+    val eligible = if (localOnly) credentialReady.filter { Endpoints.isLocal(it.baseUrl) } else credentialReady
     return if (fallbackEnabled) eligible else eligible.take(1)
 }
 
