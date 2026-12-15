@@ -16,12 +16,9 @@ object Connectivity {
         if (mode == AiMode.OFFLINE) return false
         if (isOnline(context)) return true
         if (!shouldUseAutoSoftFallback(mode, hasInternetCapability(context), validated = false)) return false
-        if (!recheckSoftFallback) return hasInternetCapability(context)
-        try { Thread.sleep(NETWORK_RECHECK_DELAY_MS) } catch (_: InterruptedException) {
-            Thread.currentThread().interrupt()
-            return false
-        }
-        return hasInternetCapability(context)
+        // ConnectivityManager is queried synchronously but never waits/sleeps on the
+        // caller thread. Unknown or unvalidated networks remain local-only.
+        return isOnline(context)
     }
 
     private fun hasInternetCapability(context: Context): Boolean {
