@@ -207,8 +207,8 @@ class GgufDownloader(
         val requestedFrom = done
         val c = open(url, "GET", done)
         trackConnection(c)
-        if (cancelled) return false
         try {
+            if (cancelled) return false
             val code = c.responseCode
             val responseBytes: Long
             if (code == 200) {
