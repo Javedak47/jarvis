@@ -45,11 +45,15 @@ class ScreenReaderTest {
             }
 
             val root = AccessibilityNodeInfo.obtain()
+            val child = AccessibilityNodeInfo.obtain()
             try {
+                child.text = "temporary child"
+                root.addChild(child)
                 repeat(25) {
                     org.junit.Assert.assertFalse(ScreenReader.containsSensitiveContent(root))
                 }
             } finally {
+                runCatching { child.recycle() }
                 runCatching { root.recycle() }
             }
         } finally {
