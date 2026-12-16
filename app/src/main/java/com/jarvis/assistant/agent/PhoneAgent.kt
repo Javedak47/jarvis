@@ -20,6 +20,12 @@ import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.Future
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 
 /** How the agent talks to the person while it works. Implemented by the background service. */
 interface AgentHost {
@@ -95,6 +101,24 @@ class PhoneAgent(
      * (oldest first), used only to understand references like "her" or "that one".
      */
     fun run(task: String, conversation: List<Pair<String, String>> = emptyList(), conversationId: String? = null): AgentResult {
+        val work: Future<AgentResult> = try {
+            AGENT_EXECUTOR.submit<AgentResult> { runInternal(task, conversation, conversationId) }
+        } catch (_: RejectedExecutionException) {
+            return AgentResult(false, "Phone control is busy. Please try again in a moment.")
+        }
+        return try {
+            work.get()
+        } catch (interrupted: InterruptedException) {
+            work.cancel(true)
+            Thread.currentThread().interrupt()
+            AgentResult(false, "Okay, I stopped.")
+        } catch (failed: ExecutionException) {
+            Log.e(TAG, "agent worker failed", failed.cause ?: failed)
+            AgentResult(false, "Phone control stopped unexpectedly. Please try again.")
+        }
+    }
+
+    private fun runInternal(task: String, conversation: List<Pair<String, String>>, conversationId: String?): AgentResult {
         activeConversationId = conversationId
         // Consent and action history must never leak from a previous task.
         confirmation.invalidate()
@@ -199,6 +223,7 @@ class PhoneAgent(
         session.onStatus { host.status(it) }
         Log.i(TAG, "session_create=${android.os.SystemClock.elapsedRealtime() - sessionStartedAt}ms")
         host.attachSession(session)
+        if (host.isCancelled) session.cancel()
         host.recordStep("Started phone control with $name.")
         // A new session, including a backup model taking over, gets each app's tips again.
         val pm = a11y.packageManager
@@ -216,7 +241,10 @@ class PhoneAgent(
 
         for (step in 1..settings.maxSteps) {
             if (!hasCurrentAccessibilitySession(a11y)) return disconnectedAccessibilityResult()
-            if (host.isCancelled) return Outcome.Done(AgentResult(false, "Okay, I stopped."))
+            if (host.isCancelled || Thread.currentThread().isInterrupted) {
+                session.cancel()
+                return Outcome.Done(AgentResult(false, "Okay, I stopped."))
+            }
             host.status("Thinking with $name (step $step)…")
             if (settings.aiMode == com.jarvis.assistant.ai.AiMode.OFFLINE && profile.runtimeClient == null) return Outcome.Done(AgentResult(false, "Offline mode is active."))
             val modelStartedAt = android.os.SystemClock.elapsedRealtime()
@@ -549,6 +577,12 @@ class PhoneAgent(
         private const val TAG = "PhoneAgent"
         private const val COMPACT_ELEMENTS = 80
         private const val COMPACT_SCREEN_CHARS = 4500
+        /** Two active agent loops and a small bounded backlog; rejected work is reported, never run on the caller. */
+        private val AGENT_EXECUTOR = ThreadPoolExecutor(
+            2, 2, 30, TimeUnit.SECONDS, ArrayBlockingQueue(2),
+            { task -> Thread(task, "jarvis-phone-agent").apply { isDaemon = true } },
+            ThreadPoolExecutor.AbortPolicy(),
+        ).apply { allowCoreThreadTimeOut(true) }
 
         /**
          * The fixed system prompt. It never contains the date, notes or memories, so it is identical on every request
