@@ -55,6 +55,31 @@ class VoiceInputLifecycleTest {
     }
 
     @Test
+    fun stopSignalsRecorderBeforeJoiningWorker() {
+        val workerStarted = CountDownLatch(1)
+        val recorderStopped = CountDownLatch(1)
+        val workerExited = CountDownLatch(1)
+        val voice = VoiceInput(context, {}, VoiceInputTestWorker(
+            run = {
+                workerStarted.countDown()
+                try {
+                    assertTrue("stop should unblock the simulated audio read", recorderStopped.await(2, TimeUnit.SECONDS))
+                } finally {
+                    workerExited.countDown()
+                }
+            },
+            onStop = { recorderStopped.countDown() },
+        ))
+
+        voice.start()
+        assertTrue(workerStarted.await(2, TimeUnit.SECONDS))
+        voice.stop()
+        assertTrue("worker should exit after recorder stop is signalled", workerExited.await(2, TimeUnit.SECONDS))
+        assertFalse(voice.isListening)
+        voice.release()
+    }
+
+    @Test
     fun aNormallyStoppedWorkerCanBeStartedAgain() {
         val firstStarted = CountDownLatch(1)
         val secondStarted = CountDownLatch(1)
