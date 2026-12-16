@@ -32,9 +32,9 @@ internal fun normalizeChatCompletionsUrl(baseUrl: String): String {
 /** Redact credential-like fields and cap provider response text before writing it to Android logs. */
 internal fun redactAndTruncateProviderErrorForLog(body: String, maxChars: Int = 300): String {
     val redacted = body
-        .replace(Regex("""(?i)(bearer\\s+)[A-Za-z0-9._~+/-]+=*"""), "$1[REDACTED]")
+        .replace(Regex("""(?i)(bearer\s+)[A-Za-z0-9._~+/-]+=*"""), "$1[REDACTED]")
         .replace(
-            Regex("""(?i)(api[_-]?key|access[_-]?token|refresh[_-]?token|authorization|secret|password)(\\s*[:=]\\s*)("[^"]*"|[^,\\s}]+)"""),
+            Regex("""(?i)(api[_-]?key|access[_-]?token|refresh[_-]?token|authorization|secret|password)(\s*[:=]\s*)("[^"]*"|[^,\s}]+)"""),
             "$1$2[REDACTED]",
         )
         .replace(Regex("""(?i)(sk-[A-Za-z0-9_-]{8,}|gsk_[A-Za-z0-9]{8,}|AIza[A-Za-z0-9_-]{20,})"""), "[REDACTED]")
