@@ -19,6 +19,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
@@ -27,6 +28,7 @@ internal class AnthropicTransport(private val key: String, client: OkHttpClient 
     private val http = client.newBuilder().followRedirects(false).build()
     private val cancelled = AtomicBoolean()
     private val active = AtomicReference<Call?>()
+    private val pending = ConcurrentHashMap.newKeySet<CompletableFuture<HttpResponse>>()
 
     override fun execute(request: HttpRequest, requestOptions: RequestOptions): HttpResponse =
         executeRequest(request, requestOptions, AtomicBoolean())
@@ -80,8 +82,10 @@ internal class AnthropicTransport(private val key: String, client: OkHttpClient 
 
     override fun executeAsync(request: HttpRequest, requestOptions: RequestOptions): CompletableFuture<HttpResponse> {
         val future = CompletableFuture<HttpResponse>()
+        pending.add(future)
         val requestCancelled = AtomicBoolean()
         future.whenComplete { _, _ ->
+            pending.remove(future)
             if (future.isCancelled) {
                 requestCancelled.set(true)
                 active.get()?.cancel()
@@ -108,6 +112,7 @@ internal class AnthropicTransport(private val key: String, client: OkHttpClient 
 
     override fun close() {
         cancelled.set(true)
+        pending.toList().forEach { it.cancel(true) }
         active.getAndSet(null)?.cancel()
     }
 
