@@ -62,7 +62,7 @@ object SpeechModel {
  * Test-only microphone worker seam. Production instances always use the real AudioRecord loop.
  * This lets lifecycle tests hold a worker open without loading native speech models or touching a mic.
  */
-internal class VoiceInputTestWorker(val run: (generation: Int) -> Unit, val onStop: () -> Unit = {})
+internal class VoiceInputTestWorker(val onStop: () -> Unit = {}, val run: (generation: Int) -> Unit)
 
 class VoiceInput private constructor(
     private val context: Context,
