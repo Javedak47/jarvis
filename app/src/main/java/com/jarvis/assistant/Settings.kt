@@ -107,11 +107,21 @@ data class ModelProfile(
     }
 }
 
-internal fun profileWithPreservedApiKey(existing: ModelProfile?, edited: ModelProfile, clearApiKey: Boolean): ModelProfile {
-    if (clearApiKey || edited.apiKey.isNotBlank() || existing == null) return edited
-    val sameScope = existing.providerId == edited.providerId && Endpoints.sameOrigin(existing.baseUrl, edited.baseUrl)
-    return if (sameScope) edited.copy(apiKey = existing.apiKey) else edited
+internal fun editedApiKey(
+    existing: ModelProfile?,
+    providerId: String,
+    baseUrl: String,
+    enteredKey: String,
+    clearApiKey: Boolean,
+): String {
+    if (clearApiKey || enteredKey.isNotBlank()) return enteredKey
+    return existing?.takeIf {
+        it.providerId == providerId && Endpoints.sameOrigin(it.baseUrl, baseUrl)
+    }?.apiKey.orEmpty()
 }
+
+internal fun profileWithPreservedApiKey(existing: ModelProfile?, edited: ModelProfile, clearApiKey: Boolean): ModelProfile =
+    edited.copy(apiKey = editedApiKey(existing, edited.providerId, edited.baseUrl, edited.apiKey, clearApiKey))
 
 internal fun customRemoteKeyMissing(profile: ModelProfile): Boolean =
     profile.providerId == "custom" && !Endpoints.isLoopback(profile.baseUrl) && profile.apiKey.isBlank()
