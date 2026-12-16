@@ -307,7 +307,7 @@ class Settings(context: Context, preferencesName: String = "jarvis") {
     fun saveProfile(profile: ModelProfile) = saveProfile(profile, clearApiKey = false)
 
     fun saveProfile(profile: ModelProfile, clearApiKey: Boolean) {
-        require(!customRemoteKeyMissing(profile)) { "Remote Custom servers require an API key." }
+        require(clearApiKey || !customRemoteKeyMissing(profile)) { "Remote Custom servers require an API key." }
         val all = profiles().toMutableList()
         val i = all.indexOfFirst { it.id == profile.id }
         val safeProfile = profileWithPreservedApiKey(all.getOrNull(i), profile, clearApiKey)
