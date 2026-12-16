@@ -124,6 +124,14 @@ data class ProviderConfig(
 
 class Settings(context: Context, preferencesName: String = "jarvis") {
     private val prefs = context.applicationContext.getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
+
+    /** SharedPreferences.getString throws when a legacy/corrupt value has another stored type. */
+    private fun stringPref(key: String, default: String): String = try {
+        prefs.getString(key, default) ?: default
+    } catch (e: ClassCastException) {
+        Log.w("JarvisSettings", "Ignoring non-string preference '$key'; using its default.", e)
+        default
+    }
     private val secrets = SecretStore()
 
     /** True when any encrypted credential could not be opened with the current Android Keystore key. */
@@ -179,12 +187,12 @@ class Settings(context: Context, preferencesName: String = "jarvis") {
 
     /** Free-form facts the agent should know, e.g. "My wife is saved as 'Amaka' in WhatsApp". */
     var personalNotes: String
-        get() = prefs.getString("notes", "")!!
+        get() = stringPref("notes", "")
         set(v) = prefs.edit().putString("notes", v).apply()
 
     /** The user's own app tips, one per line as "App name: tip". See [com.jarvis.assistant.agent.AppTips]. */
     var appTips: String
-        get() = prefs.getString("app_tips", "")!!
+        get() = stringPref("app_tips", "")
         set(v) = prefs.edit().putString("app_tips", v).apply()
 
     /** Show the task island at the top of the screen while Jarvis works. */
@@ -304,13 +312,13 @@ class Settings(context: Context, preferencesName: String = "jarvis") {
     private fun migrateLegacyProvider() {
         if (prefs.contains("profiles")) return
         val migrated = PROVIDERS.mapNotNull { p ->
-            val key = prefs.getString("p.${p.id}.key", "")!!
+            val key = stringPref("p.${p.id}.key", "")
             val model = prefs.getString("p.${p.id}.model", null)
             if (key.isBlank() && (p.needsKey || model == null)) return@mapNotNull null
             ModelProfile(
                 name = p.label.substringBefore(" ("), providerId = p.id,
                 baseUrl = prefs.getString("p.${p.id}.base", null) ?: p.defaultBaseUrl, apiKey = key,
-                model = model ?: p.defaultModel, effort = prefs.getString("p.${p.id}.effort", "medium")!!.ifEmpty { "medium" },
+                model = model ?: p.defaultModel, effort = stringPref("p.${p.id}.effort", "medium").ifEmpty { "medium" },
             )
         }
         val legacyPrimary = prefs.getString("provider", null)
@@ -331,7 +339,7 @@ class Settings(context: Context, preferencesName: String = "jarvis") {
      * cloud voice in [CLOUD_VOICES] ("openai", "gemini", "elevenlabs", "fish", "custom").
      */
     var voiceEngine: String
-        get() = prefs.getString("voice_engine", "system")!!
+        get() = stringPref("voice_engine", "system")
         set(v) = prefs.edit().putString("voice_engine", v).apply()
 
     var kokoroSpeaker: Int
@@ -346,7 +354,7 @@ class Settings(context: Context, preferencesName: String = "jarvis") {
 
     fun cloudVoice(id: String): CloudVoiceConfig {
         val preset = CLOUD_VOICES.first { it.id == id }
-        val storedKey = prefs.getString("tts_${id}_key", "")!!
+        val storedKey = stringPref("tts_${id}_key", "")
         val decodedKey = decryptSecret(storedKey, "cloud voice")
         if (decodedKey.isNotEmpty() && !storedKey.startsWith("enc:v1:")) {
             prefs.edit().putString("tts_${id}_key", secrets.encrypt(decodedKey)).apply()
@@ -360,9 +368,9 @@ class Settings(context: Context, preferencesName: String = "jarvis") {
                     else -> ""
                 }
             },
-            model = prefs.getString("tts_${id}_model", "")!!.ifEmpty { preset.defaultModel },
+            model = stringPref("tts_${id}_model", "").ifEmpty { preset.defaultModel },
             voice = prefs.getString("tts_${id}_voice", null) ?: preset.defaultVoice,
-            baseUrl = if (preset.editableUrl) prefs.getString("tts_${id}_url", "")!!.ifEmpty { preset.defaultBaseUrl } else preset.defaultBaseUrl,
+            baseUrl = if (preset.editableUrl) stringPref("tts_${id}_url", "").ifEmpty { preset.defaultBaseUrl } else preset.defaultBaseUrl,
         )
     }
 
