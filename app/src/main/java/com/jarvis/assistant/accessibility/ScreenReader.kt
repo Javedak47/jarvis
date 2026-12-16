@@ -35,8 +35,13 @@ object ScreenReader {
         val roots = windows.mapNotNull { w ->
             if (w.type == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY) return@mapNotNull null
             val root = w.root ?: return@mapNotNull null
-            if (root.packageName?.toString() == service.packageName) return@mapNotNull null
-            Triple(w, root, containsSensitiveContent(root))
+            if (root.packageName?.toString() == service.packageName) {
+                releaseNode(root)
+                return@mapNotNull null
+            }
+            // If framework inspection fails, fail closed and let the outer finally release the root.
+            val private = runCatching { containsSensitiveContent(root) }.getOrElse { true }
+            Triple(w, root, private)
         }
         try {
             val app = roots.firstOrNull { it.first.type == AccessibilityWindowInfo.TYPE_APPLICATION && it.first.isActive }
