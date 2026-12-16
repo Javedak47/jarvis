@@ -2,8 +2,8 @@ package com.jarvis.assistant.accessibility
 
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
-import androidx.test.core.app.ApplicationProvider
-import com.jarvis.assistant.accessibility.JarvisAccessibilityService
+import android.widget.LinearLayout
+import android.widget.TextView
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertNotNull
 import org.junit.Test
@@ -28,6 +28,32 @@ class ScreenReaderTest {
             service.onAccessibilityEvent(AccessibilityEvent.obtain(AccessibilityEvent.TYPE_WINDOWS_CHANGED))
 
             assertNull("window changes must invalidate the old node snapshot", snapshotField.get(service))
+        } finally {
+            service.onDestroy()
+        }
+    }
+
+    @Test
+    fun repeatedCapturesAndTemporaryNodeInspectionRemainSafe() {
+        val service = Robolectric.setupService(JarvisAccessibilityService::class.java)
+        try {
+            repeat(25) {
+                val snapshot = ScreenReader.capture(service)
+                assertNotNull(snapshot.text)
+                snapshot.release()
+                snapshot.release()
+            }
+
+            val rootView = LinearLayout(service)
+            rootView.addView(TextView(service).apply { text = "temporary child" })
+            val root = rootView.createAccessibilityNodeInfo()
+            try {
+                repeat(25) {
+                    org.junit.Assert.assertFalse(ScreenReader.containsSensitiveContent(root))
+                }
+            } finally {
+                runCatching { root.recycle() }
+            }
         } finally {
             service.onDestroy()
         }
