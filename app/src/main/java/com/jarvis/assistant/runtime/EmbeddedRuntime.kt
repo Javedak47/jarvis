@@ -323,7 +323,7 @@ class EmbeddedRuntime private constructor(context: Context) {
                 writer = BufferedWriter(FileWriter(log, true), 8192)
                 var bytesWritten = log.length()
                 var linesSinceFlush = 0
-                writer.append("--- start ${java.util.Date()} ---\n")
+                writer?.append("--- start ${java.util.Date()} ---\n")
                 p.inputStream.bufferedReader().useLines { lines ->
                     lines.forEach { raw ->
                         val line = raw.take(MAX_LOG_LINE_CHARS)
