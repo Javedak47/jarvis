@@ -133,14 +133,12 @@ class HomeFragment : Fragment() {
         hud.addView(ui.statusLabel, LinearLayout.LayoutParams(-1, -2))
         hud.addView(buildTelemetryRow(), LinearLayout.LayoutParams(-1, dp(88)))
         hud.addView(buildRotaryDeck(), LinearLayout.LayoutParams(-1, dp(236)))
+        hud.addView(buildHomeShortcuts(), LinearLayout.LayoutParams(-1, dp(48)))
         content.addView(hud, coreIndex + 1)
 
         ui.statusText.visibility = View.GONE
         ui.capabilityStatus.visibility = View.GONE
         ui.powerButton.visibility = View.GONE
-        ui.routinesButton.visibility = View.GONE
-        ui.chatsButton.visibility = View.GONE
-        ui.historyButton.visibility = View.GONE
         ui.wakeExample.visibility = View.GONE
 
         ui.reactor.layoutParams = ui.reactor.layoutParams.apply {
@@ -148,6 +146,31 @@ class HomeFragment : Fragment() {
             height = dp(260)
         }
         ui.reactor.contentDescription = "Animated Jarvis arc reactor status indicator"
+    }
+
+    private fun buildHomeShortcuts(): View {
+        val row = LinearLayout(requireContext()).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        val shortcuts = listOf(
+            ui.chatsButton to "CHATS",
+            ui.routinesButton to "ROUTINES",
+            ui.historyButton to "TASK HISTORY",
+        )
+        shortcuts.forEachIndexed { index, (button, label) ->
+            (button.parent as? ViewGroup)?.removeView(button)
+            button.visibility = View.VISIBLE
+            button.text = label
+            button.textSize = 10f
+            button.maxLines = 1
+            button.contentDescription = label
+            val params = LinearLayout.LayoutParams(0, dp(44), 1f).apply {
+                if (index > 0) marginStart = dp(5)
+            }
+            row.addView(button, params)
+        }
+        return row
     }
 
     private fun buildTelemetryRow(): View {
