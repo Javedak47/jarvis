@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.view.View
+import android.view.ViewGroup
+import android.widget.Button
 import androidx.core.widget.doAfterTextChanged
 import androidx.activity.OnBackPressedCallback
 import com.jarvis.assistant.ai.AiMode
@@ -52,6 +54,7 @@ class ModelEditActivity : AppCompatActivity() {
     private val efforts = listOf("low", "medium", "high", "xhigh", "max")
     private var successfullyTested: ModelProfile? = null
     private var lastFailedTestProfile: ModelProfile? = null
+    private var clearApiKeyRequested = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -78,6 +81,7 @@ class ModelEditActivity : AppCompatActivity() {
             freeKeyUrlForProvider(preset.id)?.let { url -> startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
         }
         ui.pasteKeyButton.setOnClickListener { pasteRecognizedKey() }
+        installExplicitClearKeyAction()
         ui.saveButton.setOnClickListener { save() }
 
         PROVIDERS.forEach { ui.providerChips.addChoice(it.label.substringBefore(" ("), it.id) }
@@ -120,6 +124,7 @@ class ModelEditActivity : AppCompatActivity() {
             val next = PROVIDERS.firstOrNull { it.id == ui.providerChips.selectedTag } ?: return@setOnCheckedStateChangeListener
             if (next == preset) return@setOnCheckedStateChangeListener
             ui.apiKey.text?.clear()
+            clearApiKeyRequested = false
             applyPresetDefaults(next, previous = preset)
             preset = next
             showFieldsFor(next)
@@ -133,6 +138,29 @@ class ModelEditActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         if (::ui.isInitialized) updatePasteKeyVisibility()
+    }
+
+    private fun installExplicitClearKeyAction() {
+        val container = ui.apiKeyLayout.parent as? ViewGroup ?: return
+        val clearButton = Button(this).apply {
+            text = "Clear saved API key"
+            isAllCaps = false
+            visibility = if (existing?.apiKey?.isNotBlank() == true) View.VISIBLE else View.GONE
+            setOnClickListener {
+                MaterialAlertDialogBuilder(this@ModelEditActivity)
+                    .setTitle("Clear saved API key?")
+                    .setMessage("The saved credential will be removed when you save this model.")
+                    .setNegativeButton("Cancel", null)
+                    .setPositiveButton("Clear key") { _, _ ->
+                        clearApiKeyRequested = true
+                        ui.apiKey.text?.clear()
+                        visibility = View.GONE
+                    }
+                    .show()
+            }
+        }
+        container.addView(clearButton, container.indexOfChild(ui.apiKeyLayout) + 1,
+            ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
     }
 
     private fun updateKeyActions() {
@@ -152,6 +180,7 @@ class ModelEditActivity : AppCompatActivity() {
         if (isRecognizedFreeKey(preset.id, value)) {
             val clean = sanitizeApiKey(value)
             ui.apiKey.setText(clean)
+            clearApiKeyRequested = false
             ui.apiKey.setSelection(clean.length)
             ui.pasteKeyButton.visibility = View.GONE
         }
@@ -250,7 +279,7 @@ class ModelEditActivity : AppCompatActivity() {
     }
 
     private fun persistProfile(profile: ModelProfile) {
-        settings.saveProfile(profile)
+        settings.saveProfile(profile, clearApiKey = clearApiKeyRequested)
         if (ui.primarySwitch.isChecked) settings.primaryId = profile.id
         successfullyTested = null
         lastFailedTestProfile = null
