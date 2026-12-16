@@ -79,7 +79,7 @@ class EmbeddedRuntime private constructor(context: Context) {
 
     fun modelFile(): File = File(File(app.filesDir, "models"), RuntimeConfig.MODEL_FILE)
 
-    fun hasModel(): Boolean = GgufDownloader("https://invalid.example/", modelFile()).isComplete()
+    fun hasModel(): Boolean = GgufDownloader(RuntimeConfig.MODEL_URL, modelFile(), expectedSha256 = RuntimeConfig.MODEL_SHA256).isComplete()
 
     fun baseUrl(): String = "http://localhost/v1"
 
@@ -121,7 +121,7 @@ class EmbeddedRuntime private constructor(context: Context) {
     private fun downloadNow() {
         var lastReason = "unknown"
         for (url in RuntimeConfig.MODEL_URLS) {
-            val d = GgufDownloader(url, modelFile())
+            val d = GgufDownloader(url, modelFile(), expectedSha256 = RuntimeConfig.MODEL_SHA256)
             downloader = d
             var lastPct = -1
             val result = d.download(
