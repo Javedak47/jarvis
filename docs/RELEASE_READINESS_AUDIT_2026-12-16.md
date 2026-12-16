@@ -17,11 +17,13 @@ Physical-device acceptance on the OnePlus 9RT / Android 14 is not represented by
 - This is a real vendor alert, but a single ML-labelled detection does not establish either malware infection or false positive.
 - Required: identify the exact Microsoft engine result, inspect the DEX/classes and dependency provenance, compare against a clean reproducible build, and re-scan the rebuilt APK. Do not suppress the alert or claim malware-free without evidence.
 
-### P1 — Local AI still depends on Termux
-- `app/src/main/AndroidManifest.xml` declares `com.termux.permission.RUN_COMMAND` and package visibility for `com.termux`.
-- `app/src/main/java/com/jarvis/assistant/ai/LocalServerManager.kt` checks for Termux and sends `com.termux.RUN_COMMAND` to start the local model server.
-- `termux/install-termux.sh` configures Termux external-app command execution, a Termux:Boot script, and a model path under the Termux home directory.
-- This contradicts a standalone-app goal. Design and implement an embedded/in-app local inference path before removing Termux; do not simply delete the permission or scripts until all call sites and fallback behavior are migrated and tested.
+### P1 — Embedded Local AI exists, but standalone operation is not yet proven
+- `AiRouter.kt` constructs a built-in Qwen profile from `EmbeddedRuntime` when `embeddedRuntimeEnabled` is true and the native binary is supported. This is an existing in-app runtime; it is incorrect to say the repository has no embedded runtime.
+- `EmbeddedRuntime.kt` launches `libllama_server.so` from the app's native library directory, downloads a GGUF model into app-private storage, and uses a filesystem Unix socket with peer-UID validation. This is materially different from the optional Termux server.
+- The legacy Termux path remains in `LocalServerManager.kt`, `Settings.kt`, the manifest permission/package query, and `termux/install-termux.sh`. It can still be used for user-configured loopback model profiles. Its presence alone does not prove that the built-in Qwen path requires Termux.
+- The built-in runtime is gated by the packaged binary being present and supported. Repository source inspection does not prove that the tested APK contains a working executable for each advertised ABI, that Android permits it to launch on target devices, or that inference completes without Termux.
+- `GgufDownloader` checks GGUF header, size, HTTPS redirects, and a SHA-256 when one is supplied by the app/server; it stores and rechecks a local SHA-256 marker. The configured model URLs do not pin a known expected SHA-256 in `RuntimeConfig`, so independent model provenance/integrity pinning remains a review item.
+- Required: verify the actual APK's native entries and ELF ABI; test first-run model download, resume, checksum path, binary launch, local inference, memory use, app process death/restart, and offline operation after download on OnePlus 9RT / Android 14. Only after confirming built-in runtime coverage should legacy Termux permissions, settings, and scripts be deprecated or removed.
 
 ### P1 — Release signing and artifact identity need verification
 - `app/build.gradle.kts` configures release signing only when environment variable `JARVIS_KEYSTORE` is present; passwords and alias are also read from environment variables.
@@ -58,7 +60,7 @@ These PRs are separate feature branches. Do not merge them solely because CI is 
 ## Required remediation order
 
 1. P0: investigate Microsoft DEX detection and reproduce the APK from a trusted clean build.
-2. P1: remove the Termux requirement by implementing and validating an in-app local runtime; retain safe offline routing.
+2. P1: validate the existing EmbeddedRuntime end-to-end without Termux; pin/verify model provenance and native binary ABI; then decide whether legacy Termux integration can be removed safely.
 3. P1: verify production signing, release flags, artifact provenance and upgrade compatibility.
 4. P1: harden and minimize Accessibility data collection and action boundaries.
 5. P2: permission minimization, ABI packaging and Android-version compatibility.
