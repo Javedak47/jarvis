@@ -291,6 +291,7 @@ class FloatingBubble(private val service: AccessibilityService) {
     }
 
     companion object {
+        private const val TAG = "FloatingBubble"
         const val SIZE_DP = 60
         private const val RESTING_ALPHA = 0.6f
         private const val RESTING_AFTER_MS = 3500L
