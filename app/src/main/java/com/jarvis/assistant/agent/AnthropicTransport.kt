@@ -28,7 +28,10 @@ internal class AnthropicTransport(private val key: String, client: OkHttpClient 
     private val cancelled = AtomicBoolean()
     private val active = AtomicReference<Call?>()
 
-    override fun execute(request: HttpRequest, requestOptions: RequestOptions): HttpResponse {
+    override fun execute(request: HttpRequest, requestOptions: RequestOptions): HttpResponse =
+        executeRequest(request, requestOptions, AtomicBoolean())
+
+    private fun executeRequest(request: HttpRequest, requestOptions: RequestOptions, requestCancelled: AtomicBoolean): HttpResponse {
         val url = (request.baseUrl ?: ORIGIN).toHttpUrl().newBuilder()
         request.pathSegments.forEach(url::addPathSegment)
         request.queryParams.keys().forEach { name ->
@@ -49,8 +52,15 @@ internal class AnthropicTransport(private val key: String, client: OkHttpClient 
         }
         val call = http.newCall(builder.method(request.method.name, body).build())
         active.set(call)
-        if (cancelled.get()) call.cancel()
-        val response = try { call.execute() } finally { request.body?.close() }
+        if (cancelled.get() || requestCancelled.get()) call.cancel()
+        val response = try {
+            call.execute()
+        } catch (error: Throwable) {
+            active.compareAndSet(call, null)
+            throw error
+        } finally {
+            request.body?.close()
+        }
         if (response.code == 401 || response.code == 403) {
             val status = response.code
             response.close()
@@ -70,8 +80,12 @@ internal class AnthropicTransport(private val key: String, client: OkHttpClient 
 
     override fun executeAsync(request: HttpRequest, requestOptions: RequestOptions): CompletableFuture<HttpResponse> {
         val future = CompletableFuture<HttpResponse>()
+        val requestCancelled = AtomicBoolean()
         future.whenComplete { _, _ ->
-            if (future.isCancelled) active.get()?.cancel()
+            if (future.isCancelled) {
+                requestCancelled.set(true)
+                active.get()?.cancel()
+            }
         }
         try {
             ASYNC_EXECUTOR.execute {
@@ -79,7 +93,8 @@ internal class AnthropicTransport(private val key: String, client: OkHttpClient 
                     future.cancel(false)
                 } else {
                     try {
-                        future.complete(execute(request, requestOptions))
+                        val response = executeRequest(request, requestOptions, requestCancelled)
+                        if (future.isCancelled) response.close() else future.complete(response)
                     } catch (error: Throwable) {
                         future.completeExceptionally(error)
                     }
