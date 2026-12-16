@@ -9,18 +9,16 @@ object RuntimeConfig {
     const val BINARY = "libllama_server.so"
     const val BUILTIN_PROFILE_ID = "builtin-on-device-qwen"
 
-    /** Tried in order. Both are public Hugging Face repositories for the same model (Qwen2.5-1.5B-Instruct, Q4_K_M). */
-    val MODEL_URLS = listOf(
-        "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf",
-        "https://huggingface.co/bartowski/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/Qwen2.5-1.5B-Instruct-Q4_K_M.gguf",
-    )
+    // SHA-256 published by the canonical Qwen Hugging Face repository at immutable revision
+    // dd26da440ef0330c47919d1ecae0966d24022222 for this exact GGUF file.
+    const val MODEL_SHA256 = "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e"
+    const val MODEL_URL = "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/dd26da440ef0330c47919d1ecae0966d24022222/qwen2.5-1.5b-instruct-q4_k_m.gguf"
+    val MODEL_URLS = listOf(MODEL_URL)
 
     /** Four threads on an 8-core phone: the big cores do the work, the small ones keep the rest of the phone responsive. */
     fun threadsFor(cores: Int): Int = (cores / 2).coerceIn(2, 4)
 
-    /**
-     * The listener is a filesystem socket inside the application's private directory.
-     */
+    /** The listener is a filesystem socket inside the application's private directory. */
     fun args(model: String, socketPath: String, apiKey: String, threads: Int, context: Int = 4096): List<String> = listOf(
         "-m", model,
         "--host", socketPath,
