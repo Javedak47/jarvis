@@ -49,6 +49,7 @@ class FloatingBubble(private val service: AccessibilityService) {
     private var snap: ValueAnimator? = null
     @Volatile private var destroyed = false
     private var attached = false
+    private var attachedView: OrbView? = null
     private val animators = linkedSetOf<ValueAnimator>()
 
     /** The app in front, as last reported by the accessibility service (null until known). */
@@ -67,7 +68,7 @@ class FloatingBubble(private val service: AccessibilityService) {
     fun refresh() {
         if (destroyed) return
         main.removeCallbacks(refreshNow)
-        main.post { if (!destroyed) refreshNow.run() }
+        main.post(refreshNow)
     }
 
     /** Permanently releases overlay resources when the accessibility service is destroyed. */
@@ -78,10 +79,12 @@ class FloatingBubble(private val service: AccessibilityService) {
         snap?.cancel(); snap = null
         animators.toList().forEach { runCatching { it.cancel() } }
         animators.clear()
-        val v = view
+        val v = attachedView ?: view
         view = null
         params = null
+        v?.animate()?.cancel()
         if (v != null && attached) runCatching { wm.removeViewImmediate(v) }
+        attachedView = null
         attached = false
     }
 
@@ -104,7 +107,8 @@ class FloatingBubble(private val service: AccessibilityService) {
         if (!attached) return
         v.animate().scaleX(0.3f).scaleY(0.3f).alpha(0f).setDuration(160)
             .withEndAction {
-                if (attached) runCatching { wm.removeViewImmediate(v) }
+                if (attached && attachedView === v) runCatching { wm.removeViewImmediate(v) }
+                if (attachedView === v) attachedView = null
                 attached = false
             }.start()
     }
@@ -153,7 +157,8 @@ class FloatingBubble(private val service: AccessibilityService) {
             if (destroyed) return null
             wm.addView(v, p)
             attached = true
-            if (destroyed) { runCatching { wm.removeViewImmediate(v) }; attached = false; return null }
+            attachedView = v
+            if (destroyed) { runCatching { wm.removeViewImmediate(v) }; attachedView = null; attached = false; return null }
             v.scaleX = 0.3f; v.scaleY = 0.3f; v.alpha = 0f
             v.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(320).setInterpolator(SpringInterpolator(0.6f)).start()
             view = v
@@ -161,6 +166,7 @@ class FloatingBubble(private val service: AccessibilityService) {
             if (!destroyed) main.postDelayed(rest, RESTING_AFTER_MS)
             v
         } catch (e: Exception) {
+            attachedView = null
             attached = false
             null // e.g. the accessibility service was just turned off
         }
