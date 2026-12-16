@@ -22,6 +22,25 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
+/** Normalize a compatible API base URL without duplicating version or completion path segments. */
+internal fun normalizeChatCompletionsUrl(baseUrl: String): String {
+    val trimmed = baseUrl.trim().trimEnd('/')
+    val normalized = trimmed.replace(Regex("/v1(?:/v1)+(?=/|$)"), "/v1")
+    return if (normalized.endsWith("/chat/completions")) normalized else "$normalized/chat/completions"
+}
+
+/** Redact credential-like fields and cap provider response text before writing it to Android logs. */
+internal fun redactAndTruncateProviderErrorForLog(body: String, maxChars: Int = 300): String {
+    val redacted = body
+        .replace(Regex("""(?i)(bearer\\s+)[A-Za-z0-9._~+/-]+=*"""), "$1[REDACTED]")
+        .replace(
+            Regex("""(?i)(api[_-]?key|access[_-]?token|refresh[_-]?token|authorization|secret|password)(\\s*[:=]\\s*)("[^"]*"|[^,\\s}]+)"""),
+            "$1$2[REDACTED]",
+        )
+        .replace(Regex("""(?i)(sk-[A-Za-z0-9_-]{8,}|gsk_[A-Za-z0-9]{8,}|AIza[A-Za-z0-9_-]{20,})"""), "[REDACTED]")
+    return redacted.take(maxChars.coerceAtLeast(0))
+}
+
 /**
  * Any server that speaks the OpenAI Chat Completions API with tool calling:
  * OpenAI, LM Studio, Ollama, OpenRouter, Gemini, Groq, vLLM, llama.cpp server, ...
@@ -189,7 +208,7 @@ class OpenAiCompatibleSession(
             execute(stream = true).use { resp ->
                 if (!resp.isSuccessful) {
                     val err = resp.body?.string().orEmpty()
-                    Log.e("JarvisAPI", "HTTP ${resp.code}: $err")
+                    Log.e("JarvisAPI", "HTTP ${resp.code}: ${redactAndTruncateProviderErrorForLog(err)}")
                     if (resp.code == 401 || resp.code == 403) throw ProviderAuthenticationException(config.preset.label, err.take(500), resp.code)
                     throw IOException(if (GeminiModels.isGemini(config)) "HTTP ${resp.code} from ${config.preset.label}: ${err.take(500)}" else "HTTP ${resp.code} from ${config.preset.label}: ${err.take(500)}")
                 }
@@ -236,7 +255,7 @@ class OpenAiCompatibleSession(
             val bodyText = buildBody(stream).toString()
             Log.i("JarvisTiming", "request provider=${config.preset.label} model=$model stream=$stream local=$onPhone promptChars=${bodyText.length}")
             val request = Request.Builder()
-                .url(config.baseUrl.trimEnd('/') + "/chat/completions")
+                .url(normalizeChatCompletionsUrl(config.baseUrl))
                 .apply { if (config.apiKey.isNotBlank()) header("Authorization", "Bearer ${config.apiKey}") }
                 .post(bodyText.toRequestBody("application/json".toMediaType()))
                 .build()
