@@ -319,7 +319,11 @@ class EmbeddedRuntime private constructor(context: Context) {
             var writer: BufferedWriter? = null
             try {
                 val log = logFile()
-                if (log.length() > MAX_LOG_BYTES) log.renameTo(File(log.path + ".1"))
+                if (log.length() > MAX_LOG_BYTES) {
+                    val previous = File(log.path + ".1")
+                    previous.delete()
+                    if (!log.renameTo(previous)) log.writeText("")
+                }
                 writer = BufferedWriter(FileWriter(log, true), 8192)
                 var bytesWritten = log.length()
                 var linesSinceFlush = 0
