@@ -229,7 +229,7 @@ object AssistantSection {
     private fun languageHint(language: String): String = when (language) {
         "hi" -> "Hindi/Hinglish recognition selected. Hindi offline support depends on the installed recognizer/model."
         "en" -> "English recognition selected. The bundled offline English recognizer is used when available."
-        else -> "Automatically choose the recognition language and match replies to the latest Hindi, English, or Hinglish message."
+        else -> "Auto reply language: Jarvis matches replies to the latest message. Speech recognition still depends on the Android recognizer and its available language support."
     }
 
     private fun modeText(mode: AiMode) = when (mode) {
