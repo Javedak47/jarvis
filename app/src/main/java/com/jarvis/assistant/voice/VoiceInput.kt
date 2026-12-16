@@ -62,7 +62,7 @@ object SpeechModel {
  * Test-only microphone worker seam. Production instances always use the real AudioRecord loop.
  * This lets lifecycle tests hold a worker open without loading native speech models or touching a mic.
  */
-internal class VoiceInputTestWorker(val run: (generation: Int) -> Unit)
+internal class VoiceInputTestWorker(val onStop: () -> Unit = {}, val run: (generation: Int) -> Unit)
 
 class VoiceInput private constructor(
     private val context: Context,
@@ -85,6 +85,7 @@ class VoiceInput private constructor(
     /** Serializes microphone worker creation, stopping, and thread ownership. */
     private val lifecycleLock = Any()
     private var thread: Thread? = null
+    @Volatile private var activeRecord: AudioRecord? = null
     private val loadLock = Any()
     private val nativeReleaseLock = Any()
     private var nativeModelsReleased = false
@@ -317,6 +318,11 @@ class VoiceInput private constructor(
             generation++
             thread
         }
+        // Stop the active recorder first: some vendor AudioRecord.read() calls block until stop().
+        runCatching { activeRecord?.stop() }
+            .onFailure { Log.w(TAG, "Could not stop AudioRecord during microphone shutdown", it) }
+        runCatching { testWorker?.onStop?.invoke() }
+            .onFailure { Log.w(TAG, "Microphone worker stop hook failed", it) }
         if (worker != null && worker !== Thread.currentThread()) {
             worker.join(1500)
             synchronized(lifecycleLock) {
@@ -492,6 +498,7 @@ class VoiceInput private constructor(
                 source, SAMPLE_RATE,
                 AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(minBuf, SAMPLE_RATE / 5 * 2),
             )
+            activeRecord = record
             if (withEcho) echoCanceller = runCatching {
                 if (AcousticEchoCanceler.isAvailable()) AcousticEchoCanceler.create(record.audioSessionId)?.apply { enabled = true } else null
             }.onFailure { Log.i(TAG, "AEC unavailable; using software echo handling", it) }.getOrNull()
@@ -623,12 +630,22 @@ class VoiceInput private constructor(
             return MicExit.FAILED
         } finally {
             runCatching { record?.stop() }
-            record?.release()
+                .onFailure { Log.w(TAG, "AudioRecord stop failed during cleanup", it) }
+            runCatching { record?.release() }
+                .onFailure { Log.w(TAG, "AudioRecord release failed", it) }
+            if (activeRecord === record) activeRecord = null
             runCatching { echoCanceller?.release() }
+                .onFailure { Log.w(TAG, "Acoustic echo canceller release failed", it) }
             runCatching { noiseSuppressor?.release() }
-            wakeStream?.release()
-            echoStream?.release(); echoStream = null; echoFor = null
-            stopStream?.release(); stopStream = null
+                .onFailure { Log.w(TAG, "Noise suppressor release failed", it) }
+            runCatching { wakeStream?.release() }
+                .onFailure { Log.w(TAG, "Wake-word stream release failed", it) }
+            runCatching { echoStream?.release() }
+                .onFailure { Log.w(TAG, "Echo stream release failed", it) }
+            echoStream = null; echoFor = null
+            runCatching { stopStream?.release() }
+                .onFailure { Log.w(TAG, "Stop-keyword stream release failed", it) }
+            stopStream = null
         }
         return MicExit.STOPPED
     }

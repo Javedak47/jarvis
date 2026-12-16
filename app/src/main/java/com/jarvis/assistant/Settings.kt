@@ -124,6 +124,21 @@ data class ProviderConfig(
 
 class Settings(context: Context, preferencesName: String = "jarvis") {
     private val prefs = context.applicationContext.getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
+
+    /** SharedPreferences.getString throws when a legacy/corrupt value has another stored type. */
+    private fun stringPref(key: String, default: String): String = try {
+        prefs.getString(key, default) ?: default
+    } catch (e: ClassCastException) {
+        Log.w("JarvisSettings", "Ignoring non-string preference '$key'; using its default.", e)
+        default
+    }
+
+    private fun nullableStringPref(key: String): String? = try {
+        prefs.getString(key, null)
+    } catch (e: ClassCastException) {
+        Log.w("JarvisSettings", "Ignoring non-string preference '$key'.", e)
+        null
+    }
     private val secrets = SecretStore()
 
     /** True when any encrypted credential could not be opened with the current Android Keystore key. */
@@ -159,7 +174,7 @@ class Settings(context: Context, preferencesName: String = "jarvis") {
         set(v) = prefs.edit().putBoolean("screenshots", v).apply()
 
     var customWakePhrase: String
-        get() = prefs.getString("custom_wake_phrase", "").orEmpty()
+        get() = stringPref("custom_wake_phrase", "")
         set(v) = prefs.edit().putString("custom_wake_phrase", v).apply()
 
     val wakePromptPhrase get() = customWakePhrase.ifEmpty { com.jarvis.assistant.voice.WakePhrase.DEFAULT }
@@ -179,12 +194,12 @@ class Settings(context: Context, preferencesName: String = "jarvis") {
 
     /** Free-form facts the agent should know, e.g. "My wife is saved as 'Amaka' in WhatsApp". */
     var personalNotes: String
-        get() = prefs.getString("notes", "")!!
+        get() = stringPref("notes", "")
         set(v) = prefs.edit().putString("notes", v).apply()
 
     /** The user's own app tips, one per line as "App name: tip". See [com.jarvis.assistant.agent.AppTips]. */
     var appTips: String
-        get() = prefs.getString("app_tips", "")!!
+        get() = stringPref("app_tips", "")
         set(v) = prefs.edit().putString("app_tips", v).apply()
 
     /** Show the task island at the top of the screen while Jarvis works. */
@@ -219,7 +234,7 @@ class Settings(context: Context, preferencesName: String = "jarvis") {
 
     fun profiles(): List<ModelProfile> {
         migrateLegacyProvider()
-        val arr = JSONArray(prefs.getString("profiles", "[]"))
+        val arr = JSONArray(stringPref("profiles", "[]"))
         val profiles = (0 until arr.length()).map { index ->
             val stored = arr.getJSONObject(index)
             val decoded = JSONObject(stored.toString()).put("key", decryptSecret(stored.optString("key"), "model profile"))
@@ -239,7 +254,7 @@ class Settings(context: Context, preferencesName: String = "jarvis") {
     }
 
     var primaryId: String?
-        get() = prefs.getString("primary", null)?.takeIf { id -> profiles().any { it.id == id } } ?: profiles().firstOrNull()?.id
+        get() = nullableStringPref("primary")?.takeIf { id -> profiles().any { it.id == id } } ?: profiles().firstOrNull()?.id
         set(v) = prefs.edit().putString("primary", v).apply()
 
     fun primary(): ModelProfile? = profiles().let { all -> all.firstOrNull { it.id == primaryId } ?: all.firstOrNull() }
@@ -263,12 +278,12 @@ class Settings(context: Context, preferencesName: String = "jarvis") {
 
     fun deleteProfile(id: String) {
         writeProfiles(profiles().filter { it.id != id })
-        if (prefs.getString("primary", null) == id) primaryId = profiles().firstOrNull()?.id
+        if (nullableStringPref("primary") == id) primaryId = profiles().firstOrNull()?.id
     }
 
     private fun writeProfiles(list: List<ModelProfile>) {
         val previousProfiles = runCatching {
-            JSONArray(prefs.getString("profiles", "[]"))
+            JSONArray(stringPref("profiles", "[]"))
         }.getOrDefault(JSONArray())
         val previousById = buildMap<String, JSONObject> {
             for (index in 0 until previousProfiles.length()) {
@@ -304,16 +319,16 @@ class Settings(context: Context, preferencesName: String = "jarvis") {
     private fun migrateLegacyProvider() {
         if (prefs.contains("profiles")) return
         val migrated = PROVIDERS.mapNotNull { p ->
-            val key = prefs.getString("p.${p.id}.key", "")!!
-            val model = prefs.getString("p.${p.id}.model", null)
+            val key = stringPref("p.${p.id}.key", "")
+            val model = nullableStringPref("p.${p.id}.model")
             if (key.isBlank() && (p.needsKey || model == null)) return@mapNotNull null
             ModelProfile(
                 name = p.label.substringBefore(" ("), providerId = p.id,
-                baseUrl = prefs.getString("p.${p.id}.base", null) ?: p.defaultBaseUrl, apiKey = key,
-                model = model ?: p.defaultModel, effort = prefs.getString("p.${p.id}.effort", "medium")!!.ifEmpty { "medium" },
+                baseUrl = nullableStringPref("p.${p.id}.base") ?: p.defaultBaseUrl, apiKey = key,
+                model = model ?: p.defaultModel, effort = stringPref("p.${p.id}.effort", "medium").ifEmpty { "medium" },
             )
         }
-        val legacyPrimary = prefs.getString("provider", null)
+        val legacyPrimary = nullableStringPref("provider")
         writeProfiles(migrated)
         prefs.edit()
             .putString("primary", migrated.firstOrNull { it.providerId == legacyPrimary }?.id ?: migrated.firstOrNull()?.id)
@@ -331,7 +346,7 @@ class Settings(context: Context, preferencesName: String = "jarvis") {
      * cloud voice in [CLOUD_VOICES] ("openai", "gemini", "elevenlabs", "fish", "custom").
      */
     var voiceEngine: String
-        get() = prefs.getString("voice_engine", "system")!!
+        get() = stringPref("voice_engine", "system")
         set(v) = prefs.edit().putString("voice_engine", v).apply()
 
     var kokoroSpeaker: Int
@@ -346,7 +361,7 @@ class Settings(context: Context, preferencesName: String = "jarvis") {
 
     fun cloudVoice(id: String): CloudVoiceConfig {
         val preset = CLOUD_VOICES.first { it.id == id }
-        val storedKey = prefs.getString("tts_${id}_key", "")!!
+        val storedKey = stringPref("tts_${id}_key", "")
         val decodedKey = decryptSecret(storedKey, "cloud voice")
         if (decodedKey.isNotEmpty() && !storedKey.startsWith("enc:v1:")) {
             prefs.edit().putString("tts_${id}_key", secrets.encrypt(decodedKey)).apply()
@@ -360,9 +375,9 @@ class Settings(context: Context, preferencesName: String = "jarvis") {
                     else -> ""
                 }
             },
-            model = prefs.getString("tts_${id}_model", "")!!.ifEmpty { preset.defaultModel },
-            voice = prefs.getString("tts_${id}_voice", null) ?: preset.defaultVoice,
-            baseUrl = if (preset.editableUrl) prefs.getString("tts_${id}_url", "")!!.ifEmpty { preset.defaultBaseUrl } else preset.defaultBaseUrl,
+            model = stringPref("tts_${id}_model", "").ifEmpty { preset.defaultModel },
+            voice = nullableStringPref("tts_${id}_voice") ?: preset.defaultVoice,
+            baseUrl = if (preset.editableUrl) stringPref("tts_${id}_url", "").ifEmpty { preset.defaultBaseUrl } else preset.defaultBaseUrl,
         )
     }
 
@@ -405,7 +420,7 @@ class Settings(context: Context, preferencesName: String = "jarvis") {
 
     /** AUTO, ONLINE or OFFLINE. Controls which model answers; simple phone actions never use a model. */
     var aiMode: AiMode
-        get() = AiMode.parse(prefs.getString("ai_mode", null))
+        get() = AiMode.parse(nullableStringPref("ai_mode"))
         set(v) = prefs.edit().putString("ai_mode", v.name).apply()
 
     /** Explicit opt-in for direct in-app web retrieval over the phone's Wi-Fi/mobile data. Off by default. */
@@ -423,7 +438,7 @@ class Settings(context: Context, preferencesName: String = "jarvis") {
 
     /** "en" = offline English recognizer; "hi" = Google recognizer in Hindi (also understands Hinglish). */
     var speechLanguage: String
-        get() = prefs.getString("speech_lang", "hi") ?: "hi"
+        get() = stringPref("speech_lang", "hi")
         set(v) = prefs.edit().putString("speech_lang", if (v == "hi") "hi" else "en").apply()
 
     /** Ask before placing calls or sending messages. */
@@ -445,12 +460,12 @@ class Settings(context: Context, preferencesName: String = "jarvis") {
 
     /** Script installed by termux/install-termux.sh. Must be an absolute path inside Termux. */
     var termuxScriptPath: String
-        get() = prefs.getString("termux_script", DEFAULT_TERMUX_SCRIPT) ?: DEFAULT_TERMUX_SCRIPT
+        get() = stringPref("termux_script", DEFAULT_TERMUX_SCRIPT)
         set(v) = prefs.edit().putString("termux_script", v.ifBlank { DEFAULT_TERMUX_SCRIPT }).apply()
 
     /** Local date (yyyy-MM-dd) of the last daily greeting. Kept across restarts so Jarvis greets once per day. */
     var lastGreetingDate: String?
-        get() = prefs.getString("last_greeting_date", null)
+        get() = nullableStringPref("last_greeting_date")
         set(v) = prefs.edit().putString("last_greeting_date", v).apply()
 
     /** Speak a chat answer sentence by sentence as it is written, instead of waiting for the whole answer. */
@@ -473,7 +488,7 @@ class Settings(context: Context, preferencesName: String = "jarvis") {
     /** Random key the app uses to talk to its own model server; no other app knows it. */
     var runtimeApiKey: String
         get() {
-            val stored = prefs.getString("runtime_key", "") ?: ""
+            val stored = stringPref("runtime_key", "")
             val decoded = decryptSecret(stored, "local runtime")
             if (decoded.isNotEmpty() && !stored.startsWith("enc:v1:")) {
                 prefs.edit().putString("runtime_key", secrets.encrypt(decoded)).apply()

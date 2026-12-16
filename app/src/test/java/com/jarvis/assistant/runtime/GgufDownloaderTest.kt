@@ -7,7 +7,9 @@ import org.junit.Test
 import java.io.File
 import java.net.ServerSocket
 import java.security.MessageDigest
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.concurrent.thread
 
 class GgufDownloaderTest {
@@ -26,6 +28,8 @@ class GgufDownloaderTest {
         val responseBodyOverride: ByteArray? = null,
         val forcePartial: Boolean = false,
         val linkedEtagOverride: String? = null,
+        val bodyReady: CountDownLatch? = null,
+        val releaseBody: CountDownLatch? = null,
     ) {
         val ss = ServerSocket(0)
         val requests = CopyOnWriteArrayList<String>()
@@ -68,7 +72,10 @@ class GgufDownloaderTest {
             if (etag != null && !redirect) sb.append("X-Linked-Size: ${data.size}\r\nX-Linked-ETag: \"$etag\"\r\n")
             sb.append("\r\n")
             out.write(sb.toString().toByteArray())
-            if (method == "HEAD") { out.flush(); return }
+            out.flush()
+            if (method == "HEAD") return
+            bodyReady?.countDown()
+            releaseBody?.await(10, java.util.concurrent.TimeUnit.SECONDS)
             gets++
             if (gets == 1 && cutFirstGetAfter >= 0) { out.write(responseBody, 0, cutFirstGetAfter.toInt()); out.flush(); return }
             out.write(responseBody); out.flush()
@@ -198,6 +205,29 @@ class GgufDownloaderTest {
         } finally { srv.close() }
     }
 
+    @Test fun storagePressureDuringDownloadStopsWithoutRetrying() {
+        val srv = Server(body, sha(body)); val dir = tmp()
+        var checks = 0
+        try {
+            val result = GgufDownloader(
+                "${srv.base}/model.gguf", File(dir, "m.gguf"),
+                freeSpace = { if (checks++ == 0) 100L * 1024 * 1024 else 1L },
+                retryPauseMs = 0, maxAttempts = 4,
+            ).download()
+            assertTrue(result.toString(), result is GgufDownloader.Result.Failed)
+            val failure = result as GgufDownloader.Result.Failed
+            assertFalse(failure.retryable)
+            assertTrue(failure.reason.contains("storage"))
+            assertEquals("storage failure must not retry the GET", 1, srv.requests.count { it.startsWith("GET") })
+        } finally { srv.close() }
+    }
+
+    @Test fun enospcErrorsAreClassifiedAsNonRetryableStorageFailures() {
+        assertTrue(GgufDownloader.isStorageFailure(java.io.IOException("write failed: ENOSPC")))
+        assertTrue(GgufDownloader.isStorageFailure(java.io.IOException("No space left on device")))
+        assertFalse(GgufDownloader.isStorageFailure(java.io.IOException("connection reset")))
+    }
+
     @Test fun aFileThatIsNotAModelIsRejected() {
         val junk = ByteArray(300_000) { 7 }
         val srv = Server(junk, sha(junk)); val dir = tmp()
@@ -229,6 +259,26 @@ class GgufDownloaderTest {
             assertTrue(done.toString(), done is GgufDownloader.Result.Ok)
             assertEquals(sha(body), GgufDownloader.sha256Of(File(dir, "m.gguf")))
         } finally { srv.close() }
+    }
+
+    @Test fun cancelDisconnectsAnActiveBlockedResponseRead() {
+        val ready = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val srv = Server(body, sha(body), bodyReady = ready, releaseBody = release)
+        val dir = tmp()
+        try {
+            val downloader = GgufDownloader("${srv.base}/model.gguf", File(dir, "m.gguf"), retryPauseMs = 0)
+            val result = AtomicReference<GgufDownloader.Result?>()
+            val worker = thread { result.set(downloader.download()) }
+            assertTrue("GET response should reach the blocked body", ready.await(2, java.util.concurrent.TimeUnit.SECONDS))
+            downloader.cancel()
+            worker.join(1500)
+            assertFalse("disconnect should release the blocking read", worker.isAlive)
+            assertEquals(GgufDownloader.Result.Cancelled, result.get())
+        } finally {
+            release.countDown()
+            srv.close()
+        }
     }
 
     @Test fun plainHttpToARemoteHostIsRefused() {

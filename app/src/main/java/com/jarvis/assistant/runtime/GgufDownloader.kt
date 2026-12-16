@@ -35,7 +35,23 @@ class GgufDownloader(
     private class Remote(val size: Long?, val sha256: String?)
 
     @Volatile private var cancelled = false
-    fun cancel() { cancelled = true }
+    private val connectionLock = Any()
+    @Volatile private var activeConnection: HttpURLConnection? = null
+
+    fun cancel() {
+        cancelled = true
+        synchronized(connectionLock) { activeConnection?.disconnect() }
+    }
+
+    private fun trackConnection(connection: HttpURLConnection) {
+        synchronized(connectionLock) {
+            if (cancelled) connection.disconnect() else activeConnection = connection
+        }
+    }
+
+    private fun clearConnection(connection: HttpURLConnection) {
+        synchronized(connectionLock) { if (activeConnection === connection) activeConnection = null }
+    }
 
     private val part = File(dest.path + ".part")
     private val marker = File(dest.path + ".ok")
@@ -95,6 +111,9 @@ class GgufDownloader(
                 break
             } catch (e: IOException) {
                 lastError = e.message ?: e.javaClass.simpleName
+                if (isStorageFailure(e)) {
+                    return Result.Failed("Download stopped because device storage is full or insufficient ($lastError). Free space and retry.", false)
+                }
                 if (attempt >= maxAttempts) return Result.Failed("The download was interrupted ($lastError). It will resume from where it stopped.", true)
                 onPhase("Connection lost, retrying")
                 if (!pause(retryPauseMs * attempt)) return Result.Cancelled
@@ -187,7 +206,9 @@ class GgufDownloader(
         if (done == total) return true
         val requestedFrom = done
         val c = open(url, "GET", done)
+        trackConnection(c)
         try {
+            if (cancelled) return false
             val code = c.responseCode
             val responseBytes: Long
             if (code == 200) {
@@ -229,6 +250,7 @@ class GgufDownloader(
                 c.inputStream.use { input ->
                     val buf = ByteArray(64 * 1024)
                     var lastReport = 0L
+                    var lastSpaceCheck = done
                     while (true) {
                         if (cancelled) return false
                         val n = input.read(buf)
@@ -240,6 +262,12 @@ class GgufDownloader(
                         out.write(buf, 0, n)
                         received += n
                         done += n
+                        if (done - lastSpaceCheck >= SPACE_CHECK_INTERVAL || done == total) {
+                            lastSpaceCheck = done
+                            val remaining = (total - done).coerceAtLeast(0L)
+                            val required = if (remaining > Long.MAX_VALUE - SPACE_MARGIN) Long.MAX_VALUE else remaining + SPACE_MARGIN
+                            if (freeSpace() < required) throw IOException("Not enough storage remains to finish the model download")
+                        }
                         if (done - lastReport >= 256 * 1024 || done == total) {
                             lastReport = done
                             onProgress(done, total)
@@ -249,6 +277,7 @@ class GgufDownloader(
             }
             if (received != responseBytes) throw IOException("The response body length did not match its declared range")
         } finally {
+            clearConnection(c)
             c.disconnect()
         }
         if (done < total) throw IOException("Connection closed before the full model was downloaded")
@@ -326,7 +355,19 @@ class GgufDownloader(
     companion object {
         private const val MAX_REDIRECTS = 6
         private const val SPACE_MARGIN = 64L * 1024 * 1024
+        private const val SPACE_CHECK_INTERVAL = 256L * 1024
         private val SHA256_PATTERN = Regex("[0-9a-fA-F]{64}")
+
+        internal fun isStorageFailure(error: IOException): Boolean {
+            var current: Throwable? = error
+            while (current != null) {
+                val message = current.message.orEmpty().lowercase()
+                if ("enospc" in message || "no space left" in message || "errno 28" in message ||
+                    "not enough storage" in message || "insufficient storage" in message) return true
+                current = current.cause
+            }
+            return false
+        }
 
         fun hasGgufHeader(f: File): Boolean = try {
             f.inputStream().use { s -> val h = ByteArray(4); s.read(h) == 4 && String(h, Charsets.US_ASCII) == "GGUF" }

@@ -15,8 +15,20 @@ object RuntimeConfig {
     const val MODEL_URL = "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/dd26da440ef0330c47919d1ecae0966d24022222/qwen2.5-1.5b-instruct-q4_k_m.gguf"
     val MODEL_URLS = listOf(MODEL_URL)
 
-    /** Four threads on an 8-core phone: the big cores do the work, the small ones keep the rest of the phone responsive. */
+    /** Four threads on an 8-core phone; constrain concurrency on low-memory devices. */
     fun threadsFor(cores: Int): Int = (cores / 2).coerceIn(2, 4)
+
+    const val MIN_AVAILABLE_MEMORY_MB = 1400L
+
+    /** Keep the KV cache small on constrained phones while retaining the existing 4K default. */
+    fun contextForAvailableMemoryMb(availableMb: Long): Int = when {
+        availableMb < 2200L -> 1024
+        availableMb < 3500L -> 2048
+        else -> 4096
+    }
+
+    fun threadsFor(cores: Int, availableMemoryMb: Long): Int =
+        if (availableMemoryMb < 2200L) 2 else threadsFor(cores)
 
     /** The listener is a filesystem socket inside the application's private directory. */
     fun args(model: String, socketPath: String, apiKey: String, threads: Int, context: Int = 4096): List<String> = listOf(
