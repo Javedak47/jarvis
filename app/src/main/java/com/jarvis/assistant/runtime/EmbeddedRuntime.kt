@@ -8,7 +8,9 @@ import android.util.Log
 import com.jarvis.assistant.Settings
 import com.jarvis.assistant.ai.Connectivity
 import com.jarvis.assistant.ai.ServerHealth
+import java.io.BufferedWriter
 import java.io.File
+import java.io.FileWriter
 import java.net.Proxy
 import java.util.UUID
 import java.util.concurrent.TimeUnit
@@ -314,13 +316,39 @@ class EmbeddedRuntime private constructor(context: Context) {
 
     private fun drainToLog(p: Process) {
         Thread({
+            var writer: BufferedWriter? = null
             try {
                 val log = logFile()
-                if (log.length() > 1_000_000) log.renameTo(File(log.path + ".1"))
-                log.appendText("--- start ${java.util.Date()} ---\n")
-                p.inputStream.bufferedReader().useLines { lines -> lines.forEach { log.appendText(it + "\n") } }
-            } catch (_: Exception) {
-                // process ended
+                if (log.length() > MAX_LOG_BYTES) log.renameTo(File(log.path + ".1"))
+                writer = BufferedWriter(FileWriter(log, true), 8192)
+                var bytesWritten = log.length()
+                var linesSinceFlush = 0
+                writer.append("--- start ${java.util.Date()} ---\n")
+                p.inputStream.bufferedReader().useLines { lines ->
+                    lines.forEach { raw ->
+                        val line = raw.take(MAX_LOG_LINE_CHARS)
+                        val lineBytes = line.toByteArray(Charsets.UTF_8).size + 1L
+                        if (bytesWritten + lineBytes > MAX_LOG_BYTES && bytesWritten > 0L) {
+                            writer?.flush()
+                            writer?.close()
+                            File(log.path + ".1").delete()
+                            log.renameTo(File(log.path + ".1"))
+                            writer = BufferedWriter(FileWriter(log, false), 8192)
+                            bytesWritten = 0L
+                        }
+                        writer?.append(line)?.append('\n')
+                        bytesWritten += lineBytes
+                        if (++linesSinceFlush >= LOG_FLUSH_LINES) {
+                            writer?.flush()
+                            linesSinceFlush = 0
+                        }
+                    }
+                }
+                writer.flush()
+            } catch (e: Exception) {
+                Log.d(TAG, "runtime log stream ended", e)
+            } finally {
+                runCatching { writer?.close() }
             }
         }, "jarvis-runtime-log").apply { isDaemon = true; start() }
     }
@@ -329,6 +357,9 @@ class EmbeddedRuntime private constructor(context: Context) {
         private const val TAG = "EmbeddedRuntime"
         private const val START_WAIT_MS = 45_000L
         private const val CHECK_EVERY_MS = 15_000L
+        private const val MAX_LOG_BYTES = 1_000_000L
+        private const val MAX_LOG_LINE_CHARS = 4096
+        private const val LOG_FLUSH_LINES = 32
 
         @Volatile private var instance: EmbeddedRuntime? = null
 
