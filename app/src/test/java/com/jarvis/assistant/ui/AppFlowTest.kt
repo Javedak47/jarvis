@@ -39,9 +39,9 @@ class AppFlowTest {
     }
 
     @Test
-    fun freshInstallDefaultsToHindiSystemVoiceWithoutCloudVoiceKey() {
+    fun freshInstallDefaultsToAutoLanguageSystemVoiceWithoutCloudVoiceKey() {
         assertEquals("system", settings.voiceEngine)
-        assertEquals("hi", settings.speechLanguage)
+        assertEquals("auto", settings.speechLanguage)
         assertTrue(settings.cloudVoice("openai").apiKey.isBlank())
     }
 
