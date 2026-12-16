@@ -21,6 +21,7 @@ import com.jarvis.assistant.PROVIDERS
 import com.jarvis.assistant.ProviderPreset
 import com.jarvis.assistant.R
 import com.jarvis.assistant.Settings
+import com.jarvis.assistant.editedApiKey
 import com.jarvis.assistant.agent.Llm
 import com.jarvis.assistant.databinding.ActivityModelEditBinding
 
@@ -213,7 +214,8 @@ class ModelEditActivity : AppCompatActivity() {
             return null
         }
         ui.baseUrlLayout.error = null
-        val key = if (preset.needsKey || preset.id == "custom") sanitizeApiKey(ui.apiKey.text.toString()) else ""
+        val enteredKey = if (preset.needsKey || preset.id == "custom") sanitizeApiKey(ui.apiKey.text.toString()) else ""
+        val key = editedApiKey(existing, preset.id, url, enteredKey, clearApiKeyRequested)
         // Gemini picks its own model when the field is left empty or says "auto".
         val model = ui.model.text.toString().trim().ifBlank { preset.defaultModel.ifBlank { if (preset.id == "gemini") GeminiModels.AUTO else "" } }
         if ((preset.needsKey || (preset.id == "custom" && customRemoteRequiresApiKey(url))) && key.isBlank()) {
