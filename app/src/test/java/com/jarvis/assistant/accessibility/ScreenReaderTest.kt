@@ -2,8 +2,8 @@ package com.jarvis.assistant.accessibility
 
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
-import androidx.test.core.app.ApplicationProvider
-import com.jarvis.assistant.accessibility.JarvisAccessibilityService
+import android.widget.LinearLayout
+import android.widget.TextView
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertNotNull
 import org.junit.Test
@@ -44,16 +44,14 @@ class ScreenReaderTest {
                 snapshot.release()
             }
 
-            val root = AccessibilityNodeInfo.obtain()
-            val child = AccessibilityNodeInfo.obtain()
+            val rootView = LinearLayout(service)
+            rootView.addView(TextView(service).apply { text = "temporary child" })
+            val root = rootView.createAccessibilityNodeInfo()
             try {
-                child.text = "temporary child"
-                root.addChild(child)
                 repeat(25) {
                     org.junit.Assert.assertFalse(ScreenReader.containsSensitiveContent(root))
                 }
             } finally {
-                runCatching { child.recycle() }
                 runCatching { root.recycle() }
             }
         } finally {
