@@ -198,6 +198,28 @@ class GgufDownloaderTest {
         } finally { srv.close() }
     }
 
+    @Test fun storagePressureDuringDownloadStopsWithoutRetrying() {
+        val srv = Server(body, sha(body)); val dir = tmp()
+        var checks = 0
+        try {
+            val result = GgufDownloader(
+                "${srv.base}/model.gguf", File(dir, "m.gguf"),
+                freeSpace = { if (checks++ == 0) 100L * 1024 * 1024 else 1L },
+                retryPauseMs = 0, maxAttempts = 4,
+            ).download()
+            assertTrue(result.toString(), result is GgufDownloader.Result.Failed)
+            assertFalse((result as GgufDownloader.Result.Failed).retryable)
+            assertTrue(result.reason.contains("storage"))
+            assertEquals("storage failure must not retry the GET", 1, srv.requests.count { it.startsWith("GET") })
+        } finally { srv.close() }
+    }
+
+    @Test fun enospcErrorsAreClassifiedAsNonRetryableStorageFailures() {
+        assertTrue(GgufDownloader.isStorageFailure(java.io.IOException("write failed: ENOSPC")))
+        assertTrue(GgufDownloader.isStorageFailure(java.io.IOException("No space left on device")))
+        assertFalse(GgufDownloader.isStorageFailure(java.io.IOException("connection reset")))
+    }
+
     @Test fun aFileThatIsNotAModelIsRejected() {
         val junk = ByteArray(300_000) { 7 }
         val srv = Server(junk, sha(junk)); val dir = tmp()
