@@ -38,20 +38,27 @@ object ScreenReader {
             if (root.packageName?.toString() == service.packageName) return@mapNotNull null
             Triple(w, root, containsSensitiveContent(root))
         }
-        val app = roots.firstOrNull { it.first.type == AccessibilityWindowInfo.TYPE_APPLICATION && it.first.isActive }
-            ?: roots.firstOrNull { it.first.type == AccessibilityWindowInfo.TYPE_APPLICATION }
-        val foreground = app?.second?.packageName?.toString()
-        if (roots.isEmpty()) return ScreenSnapshot("No window is open yet. Wait a moment and look again.", elements, null)
+        try {
+            val app = roots.firstOrNull { it.first.type == AccessibilityWindowInfo.TYPE_APPLICATION && it.first.isActive }
+                ?: roots.firstOrNull { it.first.type == AccessibilityWindowInfo.TYPE_APPLICATION }
+            val foreground = app?.second?.packageName?.toString()
+            if (roots.isEmpty()) return ScreenSnapshot("No window is open yet. Wait a moment and look again.", elements, null)
 
-        val screen = Rect().also { service.resources.displayMetrics.let { m -> it.set(0, 0, m.widthPixels, m.heightPixels) } }
-        out.append("Screen size: ${screen.width()}x${screen.height()}. Foreground app: ${foreground ?: "unknown"}\n")
-        for ((w, root, private) in roots) {
-            out.append("-- ${windowType(w.type)} window: ${w.title ?: root.packageName} --\n")
-            if (private) { out.append("(private: this window has a password field, so its contents are not shown)\n"); continue }
-            walk(root, 0, elements, out, screen, maxElements)
+            val screen = Rect().also { service.resources.displayMetrics.let { m -> it.set(0, 0, m.widthPixels, m.heightPixels) } }
+            out.append("Screen size: ${screen.width()}x${screen.height()}. Foreground app: ${foreground ?: "unknown"}\n")
+            for ((w, root, private) in roots) {
+                out.append("-- ${windowType(w.type)} window: ${w.title ?: root.packageName} --\n")
+                if (private) { out.append("(private: this window has a password field, so its contents are not shown)\n"); continue }
+                walk(root, 0, elements, out, screen, maxElements)
+            }
+            if (elements.size >= maxElements) out.append("(more elements not shown; scroll or use look_at_screen)\n")
+            return ScreenSnapshot(out.toString(), elements, foreground, app?.first?.id)
+        } finally {
+            // A root remains live only when the resulting snapshot retains that exact handle.
+            roots.forEach { (_, root, _) ->
+                if (elements.values.none { it === root }) releaseNode(root)
+            }
         }
-        if (elements.size >= maxElements) out.append("(more elements not shown; scroll or use look_at_screen)\n")
-        return ScreenSnapshot(out.toString(), elements, foreground, app?.first?.id)
     }
 
     private fun windowType(type: Int) = when (type) {
@@ -106,7 +113,11 @@ object ScreenReader {
         }
         for (i in 0 until node.childCount) {
             val child = node.getChild(i) ?: continue
-            walk(child, childDepth, elements, out, screen, maxElements)
+            try {
+                walk(child, childDepth, elements, out, screen, maxElements)
+            } finally {
+                if (elements.values.none { it === child }) releaseNode(child)
+            }
         }
     }
 
@@ -133,13 +144,30 @@ object ScreenReader {
         val pending = ArrayDeque<AccessibilityNodeInfo>()
         pending.add(root)
         var visited = 0
-        while (pending.isNotEmpty() && visited < MAX_INSPECTED) {
-            val node = pending.removeLast()
-            visited++
-            if (sensitive(node)) return true
-            for (i in 0 until node.childCount) node.getChild(i)?.let(pending::add)
+        try {
+            while (pending.isNotEmpty() && visited < MAX_INSPECTED) {
+                val node = pending.removeLast()
+                try {
+                    visited++
+                    if (sensitive(node)) return true
+                    for (i in 0 until node.childCount) node.getChild(i)?.let(pending::add)
+                } finally {
+                    if (node !== root) releaseNode(node)
+                }
+            }
+            return false
+        } finally {
+            while (pending.isNotEmpty()) {
+                val node = pending.removeLast()
+                if (node !== root) releaseNode(node)
+            }
         }
-        return false
+    }
+
+    @Suppress("DEPRECATION")
+    private fun releaseNode(node: AccessibilityNodeInfo) {
+        // recycle() exists on all supported API levels; runCatching tolerates framework/mock implementations.
+        runCatching { node.recycle() }
     }
 
     private const val MAX_INSPECTED = 4000
