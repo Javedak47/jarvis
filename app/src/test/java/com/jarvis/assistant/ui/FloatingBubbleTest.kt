@@ -40,6 +40,23 @@ class FloatingBubbleTest {
     }
 
     @Test
+    fun destroyedBubbleCannotReattachAndReleasesOverlay() {
+        val service = Robolectric.setupService(JarvisAccessibilityService::class.java)
+        val bubble = service.bubble
+        bubble.foreground = "com.android.launcher"
+        bubble.refresh()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(bubble.isShowing)
+
+        bubble.destroy()
+        bubble.refresh()
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertFalse(bubble.isShowing)
+        service.onDestroy()
+    }
+
+    @Test
     fun theSettingTurnsTheBubbleOnAndOffAtOnce() {
         val settings = Settings(app)
         assertTrue("on by default", settings.showBubble)
