@@ -13,7 +13,12 @@ class ScreenSnapshot(
     val elements: Map<Int, AccessibilityNodeInfo>,
     val foregroundPackage: String?,
     val windowId: Int? = null,
-)
+) {
+    /** Release every retained node handle when this snapshot is superseded. */
+    fun release() {
+        elements.values.toSet().forEach { runCatching { it.recycle() } }
+    }
+}
 
 object ScreenReader {
     private const val MAX_ELEMENTS = 300

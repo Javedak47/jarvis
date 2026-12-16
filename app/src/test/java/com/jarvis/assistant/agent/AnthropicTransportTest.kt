@@ -2,6 +2,7 @@ package com.jarvis.assistant.agent
 
 import com.jarvis.assistant.ModelProfile
 import okhttp3.OkHttpClient
+import okhttp3.Request
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.Assert.*
@@ -84,4 +85,21 @@ class AnthropicTransportTest {
             assertTrue(request.body.readUtf8().contains("hello"))
         }
     }
+
+    @Test
+    fun cancellingOneConcurrentRequestDoesNotCancelTheOther() {
+        val client = OkHttpClient()
+        val firstCall = client.newCall(Request.Builder().url("https://example.com/first").build())
+        val secondCall = client.newCall(Request.Builder().url("https://example.com/second").build())
+        val firstRequest = AnthropicRequestCall()
+        val secondRequest = AnthropicRequestCall()
+        firstRequest.attach(firstCall)
+        secondRequest.attach(secondCall)
+
+        firstRequest.cancel()
+
+        assertTrue("the cancelled request's call should be cancelled", firstCall.isCanceled())
+        assertFalse("a concurrent request must remain active", secondCall.isCanceled())
+    }
+
 }

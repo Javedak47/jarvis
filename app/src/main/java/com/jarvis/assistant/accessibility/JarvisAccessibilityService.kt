@@ -73,6 +73,9 @@ class JarvisAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (event?.eventType in setOf(AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED, AccessibilityEvent.TYPE_WINDOWS_CHANGED)) {
+            invalidateSnapshot()
+        }
         // A new screen or app: the bubble hides inside Jarvis and shows elsewhere.
         if ((event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || event?.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) &&
             Settings(this).showBubble) {
@@ -87,7 +90,8 @@ class JarvisAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         runCatching { island.hide() }
-        runCatching { bubble.hide() }
+        runCatching { bubble.destroy() }
+        invalidateSnapshot()
         runCatching { getSharedPreferences("jarvis", MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(bubbleSetting) }
         runCatching { unregisterReceiver(lockWatcher) }
         if (instance === this) instance = null
@@ -106,9 +110,19 @@ class JarvisAccessibilityService : AccessibilityService() {
         check(!getSystemService(KeyguardManager::class.java).isKeyguardLocked) { "Unlock the device to continue." }
     }
 
+    private fun invalidateSnapshot() {
+        val previous = snapshot
+        snapshot = null
+        previous?.release()
+    }
+
     fun readScreen(maxElements: Int = 300): ScreenSnapshot {
         requireUnlocked()
-        return ScreenReader.capture(this, maxElements).also { snapshot = it }
+        val next = ScreenReader.capture(this, maxElements)
+        val previous = snapshot
+        snapshot = next
+        if (previous !== next) previous?.release()
+        return next
     }
 
     private fun element(id: Int): AccessibilityNodeInfo {

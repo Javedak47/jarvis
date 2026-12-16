@@ -20,6 +20,13 @@ import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.CancellationException
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.Future
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 
 /** How the agent talks to the person while it works. Implemented by the background service. */
 interface AgentHost {
@@ -48,6 +55,37 @@ internal object PhoneAgentAuthPolicy {
 
     fun shouldTryBackup(irreversibleActionStarted: Boolean): Boolean =
         TaskRecoveryPolicy.mayTryModelFallback(irreversibleActionStarted)
+}
+
+/**
+ * Per-run cancellation bridge. It handles both races: cancellation before a session exists,
+ * and cancellation while a provider request is already in flight.
+ */
+internal class AgentRequestCancellation {
+    private val lock = Any()
+    private var cancelled = false
+    private var cancelAction: (() -> Unit)? = null
+
+    val isCancelled: Boolean
+        get() = synchronized(lock) { cancelled }
+
+    fun attach(action: () -> Unit) {
+        val cancelNow = synchronized(lock) {
+            if (cancelled) true else {
+                cancelAction = action
+                false
+            }
+        }
+        if (cancelNow) action()
+    }
+
+    fun cancel() {
+        val action = synchronized(lock) {
+            cancelled = true
+            cancelAction.also { cancelAction = null }
+        }
+        action?.invoke()
+    }
 }
 
 /**
@@ -95,6 +133,31 @@ class PhoneAgent(
      * (oldest first), used only to understand references like "her" or "that one".
      */
     fun run(task: String, conversation: List<Pair<String, String>> = emptyList(), conversationId: String? = null): AgentResult {
+        val cancellation = AgentRequestCancellation()
+        val work: Future<AgentResult> = try {
+            AGENT_EXECUTOR.submit<AgentResult> { runInternal(task, conversation, conversationId, cancellation) }
+        } catch (_: RejectedExecutionException) {
+            return AgentResult(false, "Phone control is busy. Please try again in a moment.")
+        }
+        return try {
+            work.get()
+        } catch (interrupted: InterruptedException) {
+            cancellation.cancel()
+            work.cancel(true)
+            Thread.currentThread().interrupt()
+            AgentResult(false, "Okay, I stopped.")
+        } catch (cancelled: CancellationException) {
+            cancellation.cancel()
+            work.cancel(true)
+            AgentResult(false, "Okay, I stopped.")
+        } catch (failed: ExecutionException) {
+            Log.e(TAG, "agent worker failed", failed.cause ?: failed)
+            AgentResult(false, "Phone control stopped unexpectedly. Please try again.")
+        }
+    }
+
+    private fun runInternal(task: String, conversation: List<Pair<String, String>>, conversationId: String?, cancellation: AgentRequestCancellation): AgentResult {
+        if (cancellation.isCancelled || Thread.currentThread().isInterrupted) return AgentResult(false, "Okay, I stopped.")
         activeConversationId = conversationId
         // Consent and action history must never leak from a previous task.
         confirmation.invalidate()
@@ -131,7 +194,8 @@ class PhoneAgent(
                 continue
             }
             if (index > 0) host.status("${models[index - 1].name} failed, switching to ${profile.name}…")
-            when (val outcome = runWith(a11y, task, profile, config, takingOver = index > 0)) {
+            if (cancellation.isCancelled || Thread.currentThread().isInterrupted) return AgentResult(false, "Okay, I stopped.")
+            when (val outcome = runWith(a11y, task, profile, config, takingOver = index > 0, cancellation = cancellation)) {
                 is Outcome.Done -> {
                     gate.report(profile, true)
                     return outcome.result
@@ -191,14 +255,19 @@ class PhoneAgent(
         return target.trim().removeSuffix(" app").removeSuffix(" application").trim().takeIf { it.isNotEmpty() }
     }
 
-    private fun runWith(a11y: JarvisAccessibilityService, task: String, profile: ModelProfile, config: ProviderConfig, takingOver: Boolean): Outcome {
+    private fun runWith(a11y: JarvisAccessibilityService, task: String, profile: ModelProfile, config: ProviderConfig, takingOver: Boolean, cancellation: AgentRequestCancellation): Outcome {
         val name = profile.name
         compact = Endpoints.isLoopback(config.baseUrl)
         val sessionStartedAt = android.os.SystemClock.elapsedRealtime()
         val session = Llm.newSession(config, staticPrompt(compact, settings.confirmSensitive || recoveryConfirmationRequired, recoveryConfirmationRequired), toolSpecs(compact, canScreenshot, settings.phoneInternetSearchEnabled && settings.aiMode != com.jarvis.assistant.ai.AiMode.OFFLINE))
+        cancellation.attach(session::cancel)
         session.onStatus { host.status(it) }
         Log.i(TAG, "session_create=${android.os.SystemClock.elapsedRealtime() - sessionStartedAt}ms")
         host.attachSession(session)
+        if (host.isCancelled || cancellation.isCancelled || Thread.currentThread().isInterrupted) {
+            cancellation.cancel()
+            return Outcome.Done(AgentResult(false, "Okay, I stopped."))
+        }
         host.recordStep("Started phone control with $name.")
         // A new session, including a backup model taking over, gets each app's tips again.
         val pm = a11y.packageManager
@@ -216,7 +285,10 @@ class PhoneAgent(
 
         for (step in 1..settings.maxSteps) {
             if (!hasCurrentAccessibilitySession(a11y)) return disconnectedAccessibilityResult()
-            if (host.isCancelled) return Outcome.Done(AgentResult(false, "Okay, I stopped."))
+            if (host.isCancelled || cancellation.isCancelled || Thread.currentThread().isInterrupted) {
+                cancellation.cancel()
+                return Outcome.Done(AgentResult(false, "Okay, I stopped."))
+            }
             host.status("Thinking with $name (step $step)…")
             if (settings.aiMode == com.jarvis.assistant.ai.AiMode.OFFLINE && profile.runtimeClient == null) return Outcome.Done(AgentResult(false, "Offline mode is active."))
             val modelStartedAt = android.os.SystemClock.elapsedRealtime()
@@ -549,6 +621,12 @@ class PhoneAgent(
         private const val TAG = "PhoneAgent"
         private const val COMPACT_ELEMENTS = 80
         private const val COMPACT_SCREEN_CHARS = 4500
+        /** Two active agent loops and a small bounded backlog; rejected work is reported, never run on the caller. */
+        private val AGENT_EXECUTOR = ThreadPoolExecutor(
+            2, 2, 30, TimeUnit.SECONDS, ArrayBlockingQueue(2),
+            { task -> Thread(task, "jarvis-phone-agent").apply { isDaemon = true } },
+            ThreadPoolExecutor.AbortPolicy(),
+        ).apply { allowCoreThreadTimeOut(true) }
 
         /**
          * The fixed system prompt. It never contains the date, notes or memories, so it is identical on every request
