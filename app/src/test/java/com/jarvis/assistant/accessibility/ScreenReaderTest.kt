@@ -34,6 +34,30 @@ class ScreenReaderTest {
     }
 
     @Test
+    fun repeatedCapturesAndTemporaryNodeInspectionRemainSafe() {
+        val service = Robolectric.setupService(JarvisAccessibilityService::class.java)
+        try {
+            repeat(25) {
+                val snapshot = ScreenReader.capture(service)
+                assertNotNull(snapshot.text)
+                snapshot.release()
+                snapshot.release()
+            }
+
+            val root = AccessibilityNodeInfo.obtain()
+            try {
+                repeat(25) {
+                    org.junit.Assert.assertFalse(ScreenReader.containsSensitiveContent(root))
+                }
+            } finally {
+                runCatching { root.recycle() }
+            }
+        } finally {
+            service.onDestroy()
+        }
+    }
+
+    @Test
     fun releaseIsSafeToCallMoreThanOnce() {
         val node = AccessibilityNodeInfo.obtain()
         val snapshot = ScreenSnapshot("screen", mapOf(1 to node), "com.example")
