@@ -47,6 +47,9 @@ class FloatingBubble(private val service: AccessibilityService) {
     private var view: OrbView? = null
     private var params: WindowManager.LayoutParams? = null
     private var snap: ValueAnimator? = null
+    @Volatile private var destroyed = false
+    private var attached = false
+    private val animators = linkedSetOf<ValueAnimator>()
 
     /** The app in front, as last reported by the accessibility service (null until known). */
     @Volatile var foreground: String? = null
@@ -58,15 +61,32 @@ class FloatingBubble(private val service: AccessibilityService) {
     private val rest = Runnable { view?.animate()?.alpha(RESTING_ALPHA)?.setDuration(400)?.start() }
     private val refreshNow = Runnable { apply() }
 
-    val isShowing get() = view != null
+    val isShowing get() = attached && view != null
 
     /** Shows or hides the bubble to match the setting, the app in front, the lock screen and what Jarvis is doing. */
     fun refresh() {
+        if (destroyed) return
         main.removeCallbacks(refreshNow)
-        main.post(refreshNow)
+        main.post { if (!destroyed) refreshNow.run() }
+    }
+
+    /** Permanently releases overlay resources when the accessibility service is destroyed. */
+    fun destroy() {
+        if (destroyed) return
+        destroyed = true
+        main.removeCallbacksAndMessages(null)
+        snap?.cancel(); snap = null
+        animators.toList().forEach { runCatching { it.cancel() } }
+        animators.clear()
+        val v = view
+        view = null
+        params = null
+        if (v != null && attached) runCatching { wm.removeViewImmediate(v) }
+        attached = false
     }
 
     private fun apply() {
+        if (destroyed) return
         val locked = awaitingUnlock || service.getSystemService(KeyguardManager::class.java).isKeyguardLocked
         val phase = if (JarvisService.running) JarvisService.phase else Phase.OFF
         if (!shouldShow(settings.showBubble, locked, foreground, service.packageName, phase)) { hide(); return }
@@ -78,10 +98,15 @@ class FloatingBubble(private val service: AccessibilityService) {
         val v = view ?: return
         view = null
         params = null
-        snap?.cancel()
+        snap?.cancel(); snap = null
         main.removeCallbacks(rest)
+        v.animate().cancel()
+        if (!attached) return
         v.animate().scaleX(0.3f).scaleY(0.3f).alpha(0f).setDuration(160)
-            .withEndAction { runCatching { wm.removeView(v) } }.start()
+            .withEndAction {
+                if (attached) runCatching { wm.removeViewImmediate(v) }
+                attached = false
+            }.start()
     }
 
     // ---- Taps ----
@@ -108,6 +133,7 @@ class FloatingBubble(private val service: AccessibilityService) {
 
     @SuppressLint("ClickableViewAccessibility")
     private fun create(): OrbView? {
+        if (destroyed) return null
         val v = OrbView(service)
         v.contentDescription = service.getString(R.string.bubble_description)
         val metrics = service.resources.displayMetrics
@@ -124,14 +150,18 @@ class FloatingBubble(private val service: AccessibilityService) {
         }
         v.setOnTouchListener(Dragger(v, p))
         return try {
+            if (destroyed) return null
             wm.addView(v, p)
+            attached = true
+            if (destroyed) { runCatching { wm.removeViewImmediate(v) }; attached = false; return null }
             v.scaleX = 0.3f; v.scaleY = 0.3f; v.alpha = 0f
             v.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(320).setInterpolator(SpringInterpolator(0.6f)).start()
             view = v
             params = p
-            main.postDelayed(rest, RESTING_AFTER_MS)
+            if (!destroyed) main.postDelayed(rest, RESTING_AFTER_MS)
             v
         } catch (e: Exception) {
+            attached = false
             null // e.g. the accessibility service was just turned off
         }
     }
@@ -145,9 +175,10 @@ class FloatingBubble(private val service: AccessibilityService) {
         private var startY = 0
         private var dragging = false
         private var longPressed = false
-        private val longPress = Runnable { longPressed = true; v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); openApp() }
+        private val longPress = Runnable { if (!destroyed && attached) { longPressed = true; v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); openApp() } }
 
         override fun onTouch(view: View, e: MotionEvent): Boolean {
+            if (destroyed || !attached) return false
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     snap?.cancel()
@@ -190,14 +221,20 @@ class FloatingBubble(private val service: AccessibilityService) {
         settings.bubbleY = y.toFloat() / metrics.heightPixels
         val fromX = p.x
         val fromY = p.y
+        snap?.cancel()
         snap = ValueAnimator.ofFloat(0f, 1f).apply {
+            animators.add(this)
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: android.animation.Animator) { animators.remove(this@apply) }
+                override fun onAnimationCancel(animation: android.animation.Animator) { animators.remove(this@apply) }
+            })
             duration = 260
             interpolator = DecelerateInterpolator()
             addUpdateListener {
                 val f = it.animatedValue as Float
                 p.x = (fromX + (x - fromX) * f).toInt()
                 p.y = (fromY + (y - fromY) * f).toInt()
-                if (view === v) runCatching { wm.updateViewLayout(v, p) }
+                if (!destroyed && attached && view === v) runCatching { wm.updateViewLayout(v, p) }
             }
             start()
         }
