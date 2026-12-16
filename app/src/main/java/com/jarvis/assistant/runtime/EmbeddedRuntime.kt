@@ -1,7 +1,9 @@
 package com.jarvis.assistant.runtime
 
+import android.app.ActivityManager
 import android.content.Context
 import android.os.SystemClock
+import android.os.Looper
 import android.util.Log
 import com.jarvis.assistant.Settings
 import com.jarvis.assistant.ai.Connectivity
@@ -148,6 +150,11 @@ class EmbeddedRuntime private constructor(context: Context) {
 
     /** True once the server answers. Starts it (and waits up to [timeoutMs]) if it is not running. */
     fun ensureRunning(timeoutMs: Long = START_WAIT_MS): Boolean {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            Log.e(TAG, "ensureRunning() must be called from a worker thread")
+            set(Status(Phase.FAILED, "The on-device model must be started from a background thread."))
+            return false
+        }
         touch()
         if (health() == ServerHealth.State.OK) { if (status.phase != Phase.RUNNING) set(Status(Phase.RUNNING)); return true }
         val bin = binary() ?: run { set(Status(Phase.NO_BINARY, "This build has no on-device runtime.")); return false }
@@ -181,11 +188,22 @@ class EmbeddedRuntime private constructor(context: Context) {
     }
 
     private fun spawn(bin: File): Process? {
+        val memory = ActivityManager.MemoryInfo()
+        (app.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(memory)
+        val availableMb = memory.availMem / (1024L * 1024L)
+        if (memory.lowMemory || availableMb < RuntimeConfig.MIN_AVAILABLE_MEMORY_MB) {
+            val detail = "Not enough free memory to load the on-device model (available: ${availableMb} MB; required: at least ${RuntimeConfig.MIN_AVAILABLE_MEMORY_MB} MB)."
+            Log.w(TAG, detail)
+            set(Status(Phase.FAILED, detail))
+            return null
+        }
         set(Status(Phase.STARTING, "Starting the on-device model"))
         socketFile?.delete()
         val socket = File(app.filesDir, "model-${UUID.randomUUID()}.sock")
         val cmd = listOf(bin.path) + RuntimeConfig.args(
-            modelFile().path, socket.path, apiKey(), RuntimeConfig.threadsFor(Runtime.getRuntime().availableProcessors()),
+            modelFile().path, socket.path, apiKey(),
+            RuntimeConfig.threadsFor(Runtime.getRuntime().availableProcessors(), availableMb),
+            RuntimeConfig.contextForAvailableMemoryMb(availableMb),
         )
         return try {
             val pb = ProcessBuilder(cmd).redirectErrorStream(true).directory(app.filesDir)
@@ -246,7 +264,7 @@ class EmbeddedRuntime private constructor(context: Context) {
                     when (RuntimePolicy.next(p?.isAlive == true, failedChecks, idle, settings.runtimeKeepWarmMinutes * 60_000L)) {
                         RuntimePolicy.Action.NONE -> Unit
                         RuntimePolicy.Action.STOP_IDLE -> { stop("idle"); return@Thread }
-                        RuntimePolicy.Action.KILL_HUNG -> { Log.w(TAG, "server not answering: restarting it"); p?.destroyForcibly(); failedChecks = 0 }
+                        RuntimePolicy.Action.KILL_HUNG -> { Log.w(TAG, "server not answering: restarting it"); p?.let(::terminateProcess); failedChecks = 0 }
                         RuntimePolicy.Action.RESTART -> {
                             crashes++
                             if (RuntimePolicy.giveUp(crashes)) { set(Status(Phase.FAILED, "The on-device model keeps crashing.")); return@Thread }
@@ -272,7 +290,7 @@ class EmbeddedRuntime private constructor(context: Context) {
             Log.i(TAG, "stopping the on-device runtime ($reason)")
             supervisor?.interrupt()
             supervisor = null
-            process?.destroyForcibly()
+            process?.let(::terminateProcess)
             process = null
             socketFile?.delete()
             socketFile = null
@@ -282,6 +300,13 @@ class EmbeddedRuntime private constructor(context: Context) {
     }
 
     // ---- bookkeeping ----
+
+    private fun terminateProcess(child: Process) {
+        runCatching {
+            child.destroyForcibly()
+            child.waitFor(2, TimeUnit.SECONDS)
+        }.onFailure { Log.w(TAG, "Could not reap the on-device model process promptly", it) }
+    }
 
     private fun logFile() = File(app.filesDir, "llama.log")
 
