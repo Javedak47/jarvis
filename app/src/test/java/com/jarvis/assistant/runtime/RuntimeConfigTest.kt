@@ -29,6 +29,15 @@ class RuntimeConfigTest {
         assertEquals(4, RuntimeConfig.threadsFor(16))
     }
 
+    @Test fun inferenceMemoryPolicyAdaptsContextAndThreads() {
+        assertEquals(1024, RuntimeConfig.contextForAvailableMemoryMb(1800))
+        assertEquals(2048, RuntimeConfig.contextForAvailableMemoryMb(3000))
+        assertEquals(4096, RuntimeConfig.contextForAvailableMemoryMb(4096))
+        assertEquals(2, RuntimeConfig.threadsFor(8, 1800))
+        assertEquals(4, RuntimeConfig.threadsFor(8, 4096))
+        assertTrue(RuntimeConfig.MIN_AVAILABLE_MEMORY_MB > 0)
+    }
+
     @Test fun apiKeysAreLongAndDifferent() {
         val a = RuntimeConfig.newApiKey(); val b = RuntimeConfig.newApiKey()
         assertEquals(48, a.length)
