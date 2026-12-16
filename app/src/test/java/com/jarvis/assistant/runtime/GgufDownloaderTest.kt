@@ -208,8 +208,9 @@ class GgufDownloaderTest {
                 retryPauseMs = 0, maxAttempts = 4,
             ).download()
             assertTrue(result.toString(), result is GgufDownloader.Result.Failed)
-            assertFalse((result as GgufDownloader.Result.Failed).retryable)
-            assertTrue(result.reason.contains("storage"))
+            val failure = result as GgufDownloader.Result.Failed
+            assertFalse(failure.retryable)
+            assertTrue(failure.reason.contains("storage"))
             assertEquals("storage failure must not retry the GET", 1, srv.requests.count { it.startsWith("GET") })
         } finally { srv.close() }
     }
