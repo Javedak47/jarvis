@@ -62,7 +62,7 @@ object SpeechModel {
  * Test-only microphone worker seam. Production instances always use the real AudioRecord loop.
  * This lets lifecycle tests hold a worker open without loading native speech models or touching a mic.
  */
-internal class VoiceInputTestWorker(val run: (generation: Int) -> Unit)
+internal class VoiceInputTestWorker(val run: (generation: Int) -> Unit, val onStop: () -> Unit = {})
 
 class VoiceInput private constructor(
     private val context: Context,
@@ -321,6 +321,8 @@ class VoiceInput private constructor(
         // Stop the active recorder first: some vendor AudioRecord.read() calls block until stop().
         runCatching { activeRecord?.stop() }
             .onFailure { Log.w(TAG, "Could not stop AudioRecord during microphone shutdown", it) }
+        runCatching { testWorker?.onStop?.invoke() }
+            .onFailure { Log.w(TAG, "Microphone worker stop hook failed", it) }
         if (worker != null && worker !== Thread.currentThread()) {
             worker.join(1500)
             synchronized(lifecycleLock) {
