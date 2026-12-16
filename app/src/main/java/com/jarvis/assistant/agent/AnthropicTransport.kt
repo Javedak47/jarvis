@@ -23,17 +23,34 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
+/** A cancellation handle owned by exactly one HTTP request. */
+internal class AnthropicRequestCall {
+    private val call = AtomicReference<Call?>()
+
+    fun attach(value: Call) {
+        call.set(value)
+    }
+
+    fun cancel() {
+        call.get()?.cancel()
+    }
+
+    fun clear(value: Call) {
+        call.compareAndSet(value, null)
+    }
+}
+
 /** SDK transport for a single session. The messages API is the only endpoint Jarvis uses. */
 internal class AnthropicTransport(private val key: String, client: OkHttpClient = defaultClient) : HttpClient {
     private val http = client.newBuilder().followRedirects(false).build()
     private val cancelled = AtomicBoolean()
-    private val active = AtomicReference<Call?>()
+    private val activeCalls = ConcurrentHashMap.newKeySet<Call>()
     private val pending = ConcurrentHashMap.newKeySet<CompletableFuture<HttpResponse>>()
 
     override fun execute(request: HttpRequest, requestOptions: RequestOptions): HttpResponse =
-        executeRequest(request, requestOptions, AtomicBoolean())
+        executeRequest(request, requestOptions, AtomicBoolean(), AnthropicRequestCall())
 
-    private fun executeRequest(request: HttpRequest, requestOptions: RequestOptions, requestCancelled: AtomicBoolean): HttpResponse {
+    private fun executeRequest(request: HttpRequest, requestOptions: RequestOptions, requestCancelled: AtomicBoolean, requestCall: AnthropicRequestCall): HttpResponse {
         val url = (request.baseUrl ?: ORIGIN).toHttpUrl().newBuilder()
         request.pathSegments.forEach(url::addPathSegment)
         request.queryParams.keys().forEach { name ->
@@ -53,12 +70,14 @@ internal class AnthropicTransport(private val key: String, client: OkHttpClient 
             }
         }
         val call = http.newCall(builder.method(request.method.name, body).build())
-        active.set(call)
-        if (cancelled.get() || requestCancelled.get()) call.cancel()
+        requestCall.attach(call)
+        activeCalls.add(call)
+        if (cancelled.get() || requestCancelled.get()) requestCall.cancel()
         val response = try {
             call.execute()
         } catch (error: Throwable) {
-            active.compareAndSet(call, null)
+            requestCall.clear(call)
+            activeCalls.remove(call)
             throw error
         } finally {
             request.body?.close()
@@ -66,7 +85,8 @@ internal class AnthropicTransport(private val key: String, client: OkHttpClient 
         if (response.code == 401 || response.code == 403) {
             val status = response.code
             response.close()
-            active.compareAndSet(call, null)
+            requestCall.clear(call)
+            activeCalls.remove(call)
             val reason = if (status == 401) "invalid or revoked API key" else "access denied; check account permissions and model access"
             throw ProviderAuthenticationException("Anthropic", reason, status)
         }
@@ -76,7 +96,7 @@ internal class AnthropicTransport(private val key: String, client: OkHttpClient 
                 for ((name, value) in response.headers) put(name, value)
             }.build()
             override fun body() = response.body?.byteStream() ?: throw IOException("Empty Claude response")
-            override fun close() { response.close(); active.compareAndSet(call, null) }
+            override fun close() { response.close(); requestCall.clear(call); activeCalls.remove(call) }
         }
     }
 
@@ -84,11 +104,12 @@ internal class AnthropicTransport(private val key: String, client: OkHttpClient 
         val future = CompletableFuture<HttpResponse>()
         pending.add(future)
         val requestCancelled = AtomicBoolean()
+        val requestCall = AnthropicRequestCall()
         future.whenComplete { _, _ ->
             pending.remove(future)
             if (future.isCancelled) {
                 requestCancelled.set(true)
-                active.get()?.cancel()
+                requestCall.cancel()
             }
         }
         try {
@@ -97,7 +118,7 @@ internal class AnthropicTransport(private val key: String, client: OkHttpClient 
                     future.cancel(false)
                 } else {
                     try {
-                        val response = executeRequest(request, requestOptions, requestCancelled)
+                        val response = executeRequest(request, requestOptions, requestCancelled, requestCall)
                         if (future.isCancelled) response.close() else future.complete(response)
                     } catch (error: Throwable) {
                         future.completeExceptionally(error)
@@ -113,7 +134,7 @@ internal class AnthropicTransport(private val key: String, client: OkHttpClient 
     override fun close() {
         cancelled.set(true)
         pending.toList().forEach { it.cancel(true) }
-        active.getAndSet(null)?.cancel()
+        activeCalls.toList().forEach { it.cancel() }
     }
 
     companion object {

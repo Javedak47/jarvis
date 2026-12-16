@@ -16,6 +16,7 @@ import android.graphics.Shader
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.util.Log
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -51,6 +52,7 @@ class FloatingBubble(private val service: AccessibilityService) {
     private var attached = false
     private var attachedView: OrbView? = null
     private val animators = linkedSetOf<ValueAnimator>()
+    internal var addViewForTest: ((View, WindowManager.LayoutParams) -> Unit)? = null
 
     /** The app in front, as last reported by the accessibility service (null until known). */
     @Volatile var foreground: String? = null
@@ -153,7 +155,7 @@ class FloatingBubble(private val service: AccessibilityService) {
         v.setOnTouchListener(Dragger(v, p))
         return try {
             if (destroyed) return null
-            wm.addView(v, p)
+            (addViewForTest ?: { overlay, layout -> wm.addView(overlay, layout) })(v, p)
             attached = true
             attachedView = v
             if (destroyed) { runCatching { wm.removeViewImmediate(v) }; attachedView = null; attached = false; return null }
@@ -164,6 +166,7 @@ class FloatingBubble(private val service: AccessibilityService) {
             if (!destroyed) main.postDelayed(rest, RESTING_AFTER_MS)
             v
         } catch (e: Exception) {
+            Log.w(TAG, "Unable to attach floating bubble overlay", e)
             attachedView = null
             attached = false
             null // e.g. the accessibility service was just turned off

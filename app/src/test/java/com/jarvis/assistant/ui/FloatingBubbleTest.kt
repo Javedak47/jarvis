@@ -1,6 +1,8 @@
 package com.jarvis.assistant.ui
 
 import android.os.Looper
+import android.view.View
+import android.view.WindowManager
 import androidx.test.core.app.ApplicationProvider
 import com.jarvis.assistant.Settings
 import com.jarvis.assistant.accessibility.JarvisAccessibilityService
@@ -54,6 +56,27 @@ class FloatingBubbleTest {
 
         assertFalse(bubble.isShowing)
         service.onDestroy()
+    }
+
+
+    @Test
+    fun addViewFailureIsLoggedAndLeavesBubbleDetached() {
+        val service = Robolectric.setupService(JarvisAccessibilityService::class.java)
+        try {
+            val bubble = service.bubble
+            bubble.foreground = "com.android.launcher"
+            bubble.addViewForTest = { _: View, _: WindowManager.LayoutParams ->
+                throw WindowManager.BadTokenException("overlay permission was revoked")
+            }
+
+            bubble.refresh()
+            shadowOf(Looper.getMainLooper()).idle()
+
+            assertFalse("failed addView must not leave a phantom attached overlay", bubble.isShowing)
+            bubble.addViewForTest = null
+        } finally {
+            service.onDestroy()
+        }
     }
 
     @Test
