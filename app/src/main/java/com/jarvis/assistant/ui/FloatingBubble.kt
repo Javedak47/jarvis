@@ -104,13 +104,11 @@ class FloatingBubble(private val service: AccessibilityService) {
         snap?.cancel(); snap = null
         main.removeCallbacks(rest)
         v.animate().cancel()
-        if (!attached) return
-        v.animate().scaleX(0.3f).scaleY(0.3f).alpha(0f).setDuration(160)
-            .withEndAction {
-                if (attached && attachedView === v) runCatching { wm.removeViewImmediate(v) }
-                if (attachedView === v) attachedView = null
-                attached = false
-            }.start()
+        if (attached && attachedView === v) runCatching { wm.removeViewImmediate(v) }
+        if (attachedView === v) {
+            attachedView = null
+            attached = false
+        }
     }
 
     // ---- Taps ----
