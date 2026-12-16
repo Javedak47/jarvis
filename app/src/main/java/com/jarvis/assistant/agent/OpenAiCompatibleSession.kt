@@ -34,6 +34,9 @@ class OpenAiCompatibleSession(
 
     /** A server on this phone: fail fast when it is down, give it time when it is busy reading a long prompt. */
     private val onPhone = Endpoints.isLoopback(config.baseUrl)
+    /** The bundled llama.cpp runtime is identified by its dedicated client, not by loopback alone.
+     * Other apps on this phone (for example OmniRoute) may also expose OpenAI-compatible APIs. */
+    private val bundledRuntime = config.runtimeClient != null
     private val withTools = toolSpecs.isNotEmpty()
 
     // One shared client (connection pool and threads); only the timeouts differ per session.
@@ -157,17 +160,17 @@ class OpenAiCompatibleSession(
         .put("model", model)
         .put("messages", JSONArray(trimmedHistory()))
         .apply {
-            // Only the small model on this phone gets a cap. Cloud models had none in the first versions, and Gemini 2.5
-            // counts its thinking against the cap: 512 tokens were often all spent thinking, leaving an empty reply or
-            // "Response was cut off" instead of the next action.
-            if (onPhone) put("max_tokens", maxTokens())
+            // Only Jarvis's bundled on-device model gets this small-model output cap.
+            // A loopback OpenAI-compatible proxy (such as OmniRoute) may serve a much larger remote model.
+            if (bundledRuntime) put("max_tokens", maxTokens())
             if (stream) put("stream", true)
             if (tools.length() > 0) {
                 put("tools", tools)
                 put("tool_choice", "auto")
             }
-            if (onPhone) {
-                // llama.cpp options: reuse the cached start of the prompt, and answer steadily instead of creatively.
+            if (bundledRuntime) {
+                // llama.cpp-specific options belong only to Jarvis's bundled runtime.
+                // Do not leak them to arbitrary loopback OpenAI-compatible servers such as OmniRoute.
                 put("cache_prompt", true)
                 put("temperature", 0.3)
             }
