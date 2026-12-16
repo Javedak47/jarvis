@@ -16,6 +16,12 @@ class RuntimeConfigTest {
         assertFalse("0.0.0.0" in a)
     }
 
+    @Test fun builtInModelIntegrityIsPinned() {
+        assertTrue(RuntimeConfig.MODEL_SHA256.matches(Regex("[0-9a-f]{64}")))
+        assertTrue(RuntimeConfig.MODEL_URL.contains("/resolve/dd26da440ef0330c47919d1ecae0966d24022222/"))
+        assertEquals(listOf(RuntimeConfig.MODEL_URL), RuntimeConfig.MODEL_URLS)
+    }
+
     @Test fun threadsFollowTheCoreCount() {
         assertEquals(4, RuntimeConfig.threadsFor(8))
         assertEquals(3, RuntimeConfig.threadsFor(6))
