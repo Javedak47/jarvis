@@ -16,6 +16,9 @@ import okio.BufferedSink
 import java.io.IOException
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
@@ -65,8 +68,28 @@ internal class AnthropicTransport(private val key: String, client: OkHttpClient 
         }
     }
 
-    override fun executeAsync(request: HttpRequest, requestOptions: RequestOptions): CompletableFuture<HttpResponse> =
-        CompletableFuture.supplyAsync { execute(request, requestOptions) }
+    override fun executeAsync(request: HttpRequest, requestOptions: RequestOptions): CompletableFuture<HttpResponse> {
+        val future = CompletableFuture<HttpResponse>()
+        future.whenComplete { _, _ ->
+            if (future.isCancelled) active.get()?.cancel()
+        }
+        try {
+            ASYNC_EXECUTOR.execute {
+                if (future.isCancelled || cancelled.get()) {
+                    future.cancel(false)
+                } else {
+                    try {
+                        future.complete(execute(request, requestOptions))
+                    } catch (error: Throwable) {
+                        future.completeExceptionally(error)
+                    }
+                }
+            }
+        } catch (rejected: RejectedExecutionException) {
+            future.completeExceptionally(IOException("Anthropic request queue is full; try again shortly.", rejected))
+        }
+        return future
+    }
 
     override fun close() {
         cancelled.set(true)
@@ -76,5 +99,10 @@ internal class AnthropicTransport(private val key: String, client: OkHttpClient 
     companion object {
         const val ORIGIN = "https://api.anthropic.com"
         private val defaultClient = OkHttpClient.Builder().readTimeout(120, TimeUnit.SECONDS).build()
+        private val ASYNC_EXECUTOR = ThreadPoolExecutor(
+            2, 2, 30, TimeUnit.SECONDS, ArrayBlockingQueue(8),
+            { task -> Thread(task, "jarvis-anthropic").apply { isDaemon = true } },
+            ThreadPoolExecutor.AbortPolicy(),
+        ).apply { allowCoreThreadTimeOut(true) }
     }
 }
