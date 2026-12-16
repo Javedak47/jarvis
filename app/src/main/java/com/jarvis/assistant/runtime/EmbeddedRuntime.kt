@@ -344,7 +344,7 @@ class EmbeddedRuntime private constructor(context: Context) {
                         }
                     }
                 }
-                writer.flush()
+                writer?.flush()
             } catch (e: Exception) {
                 Log.d(TAG, "runtime log stream ended", e)
             } finally {
