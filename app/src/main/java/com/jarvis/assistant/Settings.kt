@@ -147,12 +147,11 @@ class Settings(context: Context, preferencesName: String = "jarvis") {
         private set(value) { prefs.edit().putBoolean("credential_decryption_failed", value).apply() }
 
     init {
-        // One-time migration to the single Ultron-inspired voice profile.
-        // Keep local engines as language/device fallbacks, but expose no alternate choices.
+        // One-time migration to the system voice profile. Language remains user-selectable.
         if (!prefs.getBoolean("ultron_voice_migrated", false)) {
             prefs.edit()
                 .putString("voice_engine", "system")
-                .putString("speech_lang", "hi")
+                .putString("speech_lang", "auto")
                 .putFloat("voice_speed", 0.92f)
                 .putBoolean("ultron_voice_migrated", true)
                 .apply()
@@ -436,10 +435,10 @@ class Settings(context: Context, preferencesName: String = "jarvis") {
         get() = prefs.getBoolean("analyze_search_with_ai", false)
         set(v) = prefs.edit().putBoolean("analyze_search_with_ai", v).apply()
 
-    /** "en" = offline English recognizer; "hi" = Google recognizer in Hindi (also understands Hinglish). */
+    /** "auto", "hi", or "en": recognition preference and reply-language instruction. */
     var speechLanguage: String
-        get() = stringPref("speech_lang", "hi")
-        set(v) = prefs.edit().putString("speech_lang", if (v == "hi") "hi" else "en").apply()
+        get() = stringPref("speech_lang", "auto").let { if (it in setOf("auto", "hi", "en")) it else "auto" }
+        set(v) = prefs.edit().putString("speech_lang", v.takeIf { it in setOf("auto", "hi", "en") } ?: "auto").apply()
 
     /** Ask before placing calls or sending messages. */
     var confirmSensitive: Boolean
