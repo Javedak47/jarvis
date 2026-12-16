@@ -51,6 +51,8 @@ jobs:
 
       - name: Assemble debug APK
         run: ./gradlew --no-daemon assembleDebug
+      - name: Verify native libraries in every debug ABI APK
+        run: python3 scripts/check-apk-abis.py debug
       - name: Assemble minified release APK
         run: ./gradlew --no-daemon assembleRelease
       - name: Run all debug unit tests
