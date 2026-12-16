@@ -218,7 +218,7 @@ class ModelEditActivity : AppCompatActivity() {
         val key = editedApiKey(existing, preset.id, url, enteredKey, clearApiKeyRequested)
         // Gemini picks its own model when the field is left empty or says "auto".
         val model = ui.model.text.toString().trim().ifBlank { preset.defaultModel.ifBlank { if (preset.id == "gemini") GeminiModels.AUTO else "" } }
-        if ((preset.needsKey || (preset.id == "custom" && customRemoteRequiresApiKey(url))) && key.isBlank()) {
+        if (!clearApiKeyRequested && (preset.needsKey || (preset.id == "custom" && customRemoteRequiresApiKey(url))) && key.isBlank()) {
             ui.apiKeyLayout.error = "Remote Custom servers require an API key."
             return null
         }
