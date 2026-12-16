@@ -39,7 +39,6 @@ class SettingsFragment : Fragment() {
         // Voice
         ui.engineChips.addChoice("ULTRON HINGLISH VOICE", "system")
         settings.voiceEngine = "system"
-        settings.speechLanguage = "hi"
         ui.engineChips.select("system")
         ui.engineChips.isEnabled = false
         ui.engineChips.setOnCheckedStateChangeListener { _, _ ->

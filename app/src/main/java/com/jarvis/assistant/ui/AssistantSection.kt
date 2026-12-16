@@ -67,10 +67,16 @@ object AssistantSection {
 
         val langChips = view.findViewById<ChipGroup>(R.id.speechLangChips)
         val langHint = view.findViewById<TextView>(R.id.speechLangHint)
-        // Jarvis understands Hindi and English input, but always replies in the user's requested Hinglish.
-        settings.speechLanguage = "hi"
-        langChips.visibility = View.GONE
-        langHint.text = "Jarvis Hindi aur English dono samjhega, aur Hinglish mein reply karega."
+        langChips.addChoice("Auto", "auto")
+        langChips.addChoice("Hindi", "hi")
+        langChips.addChoice("English", "en")
+        langChips.select(settings.speechLanguage)
+        langHint.text = languageHint(settings.speechLanguage)
+        langChips.setOnCheckedStateChangeListener { _, _ ->
+            val language = langChips.selectedTag ?: "auto"
+            settings.speechLanguage = language
+            langHint.text = languageHint(settings.speechLanguage)
+        }
 
         view.findViewById<MaterialSwitch>(R.id.confirmSwitch).apply {
             isChecked = settings.confirmSensitive
@@ -218,6 +224,12 @@ object AssistantSection {
             }
             view.post { status.text = text }
         }, "jarvis-status").apply { isDaemon = true }.start()
+    }
+
+    private fun languageHint(language: String): String = when (language) {
+        "hi" -> "Hindi/Hinglish recognition selected. Hindi offline support depends on the installed recognizer/model."
+        "en" -> "English recognition selected. The bundled offline English recognizer is used when available."
+        else -> "Auto reply language: Jarvis matches replies to the latest message. Speech recognition still depends on the Android recognizer and its available language support."
     }
 
     private fun modeText(mode: AiMode) = when (mode) {
