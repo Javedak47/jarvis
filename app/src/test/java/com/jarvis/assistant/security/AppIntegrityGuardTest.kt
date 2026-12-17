@@ -34,7 +34,7 @@ class AppIntegrityGuardTest {
     fun rejectsEmptySignerList() {
         val result = AppIntegrityGuard.validate(
             applicationFlags = 0,
-            isDebugBuild = true,
+            isDebugBuild = false,
             signerCertificates = emptyList()
         )
 
