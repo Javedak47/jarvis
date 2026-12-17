@@ -76,6 +76,11 @@ class AiRouter(
         if (profile.runtimeClient != null) return builtinReady(hasAlternative, status)
         val baseUrl = profile.toConfig().baseUrl
         val local = Endpoints.isLocal(baseUrl)
+        // OFFLINE is strictly on-device: never contact cloud or another device on the LAN.
+        if (settings.aiMode == AiMode.OFFLINE && !Endpoints.isLoopback(baseUrl)) {
+            status("Offline mode uses only the on-device model. Enable a local model on this phone first.")
+            return false
+        }
         // Offline mode must not reach cloud endpoints. Plain HTTP is allowed only on loopback;
         // local-network endpoints must use HTTPS so credentials are not sent in cleartext.
         if (!Connectivity.canUseCloud(context, settings.aiMode, recheckSoftFallback = false) && !local) {
@@ -192,7 +197,14 @@ internal fun selectSavedProfiles(
             !Endpoints.isLoopback(profile.baseUrl) && profile.apiKey.isBlank()
         !remoteCustomMissingKey && (!profile.preset.needsKey || profile.toConfig().apiKey.isNotBlank())
     }
-    val eligible = if (localOnly) credentialReady.filter { Endpoints.isLocal(it.baseUrl) } else credentialReady
+    // Offline/no-network is strictly this-device loopback only; LAN-hosted Ollama/LM Studio
+    // remain optional advanced presets for online use, never an offline substitute.
+    val eligible = if (localOnly) credentialReady.filter { Endpoints.isLoopback(it.baseUrl) } else credentialReady
+    if (mode == AiMode.AUTO && online && !fallbackEnabled) {
+        // Disabling backup/fallback means Cloud must not be selected at all in AUTO.
+        // The built-in on-device Qwen profile is added separately by AiRouter.plan().
+        return eligible.filter { Endpoints.isLoopback(it.baseUrl) }
+    }
     return if (fallbackEnabled) eligible else eligible.take(1)
 }
 

@@ -78,6 +78,12 @@ class FastCommandRouterTest {
         assertNull(p("play despacito"))
     }
 
+    @Test fun timeQuestionsInDevanagariAreHandledWithoutAnAIModel() {
+        assertEquals(FastCommand.Ask(QueryKind.TIME), p("अभी क्या टाइम हो रहा है"))
+        assertEquals(FastCommand.Ask(QueryKind.TIME), p("अभी कितने बजे हैं"))
+        assertEquals(FastCommand.Ask(QueryKind.TIME), p("समय क्या हुआ है"))
+    }
+
     @Test fun questionsAnsweredLocally() {
         assertEquals(FastCommand.Ask(QueryKind.TIME), p("what time is it"))
         assertEquals(FastCommand.Ask(QueryKind.TIME), p("what's the time"))

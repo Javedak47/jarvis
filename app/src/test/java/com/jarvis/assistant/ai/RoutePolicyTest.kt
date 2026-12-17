@@ -94,14 +94,21 @@ class RoutePolicyTest {
         assertEquals(listOf("groq", "gemini"), ids(RoutePolicy.order(listOf(cloudA, cloudB), AiMode.AUTO, true, TaskKind.CHAT, "hello")))
     }
 
-    @Test fun autoSendsHardCurrentOrHindiChatToCloud() {
-        assertFalse(RoutePolicy.preferLocalForChat("explain how photosynthesis works"))
-        assertFalse(RoutePolicy.preferLocalForChat("what is the weather today"))
-        assertFalse(RoutePolicy.preferLocalForChat("मुझे एक कहानी सुनाओ"))
-        assertFalse(RoutePolicy.preferLocalForChat("mujhe batao ye kya hai"))
-        assertFalse(RoutePolicy.preferLocalForChat("one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen"))
-        assertTrue(RoutePolicy.preferLocalForChat("how are you"))
-        assertEquals("qwen", ids(RoutePolicy.order(all, AiMode.AUTO, true, TaskKind.CHAT, "explain gravity"))[0])
+    @Test fun autoAlwaysStartsHindiEnglishAndHinglishChatOnDevice() {
+        listOf(
+            "explain how photosynthesis works",
+            "what is the weather today",
+            "मुझे एक कहानी सुनाओ",
+            "mujhe batao ye kya hai",
+            "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen",
+            "how are you",
+        ).forEach { assertTrue(RoutePolicy.preferLocalForChat(it)) }
+        assertTrue(RoutePolicy.mayNeedCloudEscalation("explain how photosynthesis works"))
+        assertTrue(RoutePolicy.mayNeedCloudEscalation("what is the weather today"))
+        assertTrue(RoutePolicy.mayNeedCloudEscalation("मुझे एक कहानी लिखकर समझाओ"))
+        assertFalse(RoutePolicy.mayNeedCloudEscalation("Aap kaise hain"))
+        assertEquals("qwen", ids(RoutePolicy.order(all, AiMode.AUTO, true, TaskKind.CHAT, "मुझे एक कहानी सुनाओ"))[0])
+        assertEquals("qwen", ids(RoutePolicy.order(all, AiMode.AUTO, true, TaskKind.CHAT, "mujhe batao ye kya hai"))[0])
     }
 
     @Test fun trippedProvidersAreDemotedNotDropped() {

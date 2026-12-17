@@ -29,13 +29,23 @@ class RuntimeConfigTest {
         assertEquals(4, RuntimeConfig.threadsFor(16))
     }
 
-    @Test fun inferenceMemoryPolicyAdaptsContextAndThreads() {
+    @Test fun inferenceMemoryPolicyAdaptsContextThreadsAndCache() {
         assertEquals(1024, RuntimeConfig.contextForAvailableMemoryMb(1800))
         assertEquals(2048, RuntimeConfig.contextForAvailableMemoryMb(3000))
         assertEquals(4096, RuntimeConfig.contextForAvailableMemoryMb(4096))
         assertEquals(2, RuntimeConfig.threadsFor(8, 1800))
         assertEquals(4, RuntimeConfig.threadsFor(8, 4096))
+        assertEquals(128, RuntimeConfig.cacheRamForAvailableMemoryMb(1800))
+        assertEquals(256, RuntimeConfig.cacheRamForAvailableMemoryMb(3000))
+        assertEquals(384, RuntimeConfig.cacheRamForAvailableMemoryMb(4096))
+        assertEquals(512, RuntimeConfig.cacheRamForAvailableMemoryMb(6000))
         assertTrue(RuntimeConfig.MIN_AVAILABLE_MEMORY_MB > 0)
+    }
+
+    @Test fun cacheRamArgumentIsBoundedForLowMemoryDevices() {
+        val args = RuntimeConfig.args("/m.gguf", "/private/model.sock", "k", 2, context = 1024, cacheRamMb = 32)
+        assertEquals("1024", args[args.indexOf("-c") + 1])
+        assertEquals("64", args[args.indexOf("--cache-ram") + 1])
     }
 
     @Test fun apiKeysAreLongAndDifferent() {

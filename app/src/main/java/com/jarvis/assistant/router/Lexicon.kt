@@ -34,6 +34,9 @@ object Lexicon {
         "होम" to "home", "पीछे" to "peeche", "वापस" to "wapas", "ऊपर" to "upar", "उपर" to "upar", "नीचे" to "neeche",
         "स्क्रॉल" to "scroll", "स्क्रीनशॉट" to "screenshot", "सर्च" to "search", "खोजो" to "khojo", "ढूंढो" to "dhundo",
         "को" to "ko", "का" to "ka", "में" to "mein", "पर" to "par", "पे" to "pe", "क्या" to "kya", "है" to "hai", "हैं" to "hain",
+        "अभी" to "abhi", "हो" to "ho", "रहा" to "raha", "हुआ" to "hua", "समय" to "samay",
+        "मैं" to "main", "मेरा" to "mera", "बात" to "baat", "आपको" to "aapko", "दिख" to "dikh",
+        "ऑनलाइन" to "online", "कनेक्ट" to "connect", "स्क्रीन" to "screen",
         "कितने" to "kitne", "कितनी" to "kitni", "आज" to "aaj", "बजे" to "baje",
         // device words
         "आवाज़" to "awaaz", "आवाज" to "awaaz", "वॉल्यूम" to "volume", "वोल्यूम" to "volume", "म्यूट" to "mute", "अनम्यूट" to "unmute",

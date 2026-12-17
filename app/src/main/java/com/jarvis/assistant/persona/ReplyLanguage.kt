@@ -35,7 +35,7 @@ object ReplyLanguage {
             "hai", "hain", "ho", "hoon", "hu", "kya", "kaise", "kyun", "kyu", "mujhe", "mera",
             "meri", "mere", "aap", "tum", "tumhe", "nahi", "nahin", "haan", "han", "batao",
             "bataiye", "kar", "karo", "karein", "chahiye", "acha", "achha", "theek", "thik",
-            "aur", "mein", "ka", "ki", "ke", "ko", "se", "par", "wala", "wali",
+            "aur", "mein", "ka", "ki", "ke", "ko", "se", "par", "wala", "wali", "kaam", "kaamyaab", "ho", "gaya", "gayi",
         )
         return if (words.count { it in hindiSignals } >= 1) "hi" else "en"
     }

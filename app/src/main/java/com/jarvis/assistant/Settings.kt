@@ -245,7 +245,7 @@ class Settings(context: Context, preferencesName: String = "jarvis") {
 
     /** Try the next saved model if the primary one fails mid-task. */
     var fallbackEnabled: Boolean
-        get() = prefs.getBoolean("fallback", true)
+        get() = prefs.getBoolean("fallback", false)
         set(v) = prefs.edit().putBoolean("fallback", v).apply()
 
     fun profiles(): List<ModelProfile> {
