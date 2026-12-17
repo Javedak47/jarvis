@@ -30,14 +30,29 @@ object RuntimeConfig {
     fun threadsFor(cores: Int, availableMemoryMb: Long): Int =
         if (availableMemoryMb < 2200L) 2 else threadsFor(cores)
 
+    /** Keep llama.cpp's prompt/cache allocation proportional to free memory. */
+    fun cacheRamForAvailableMemoryMb(availableMb: Long): Int = when {
+        availableMb < 2200L -> 128
+        availableMb < 3500L -> 256
+        availableMb < 5500L -> 384
+        else -> 512
+    }
+
     /** The listener is a filesystem socket inside the application's private directory. */
-    fun args(model: String, socketPath: String, apiKey: String, threads: Int, context: Int = 4096): List<String> = listOf(
+    fun args(
+        model: String,
+        socketPath: String,
+        apiKey: String,
+        threads: Int,
+        context: Int = 4096,
+        cacheRamMb: Int = 512,
+    ): List<String> = listOf(
         "-m", model,
         "--host", socketPath,
         "-c", context.toString(),
         "-t", threads.toString(),
         "-np", "1",
-        "--cache-ram", "512",
+        "--cache-ram", cacheRamMb.coerceIn(64, 512).toString(),
         "--api-key", apiKey,
         "--no-webui",
     )
