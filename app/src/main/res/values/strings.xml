@@ -114,7 +114,7 @@
     <string name="runtime_downloading_percent">Downloading the on-device model: %1$d%% (%2$s)</string>
     <string name="runtime_downloading">Downloading the on-device model… (%1$s)</string>
     <string name="pause_download">Pause download</string>
-    <string name="runtime_running">On-device model: running.</string>
+    <string name="runtime_running">On-device model server is running. Send a test prompt to verify AI responses.</string>
     <string name="runtime_starting">On-device model: starting…</string>
     <string name="runtime_failed">On-device model problem: %1$s</string>
     <string name="runtime_installed">On-device model: installed. It starts when needed and stops after a while to save memory.</string>
