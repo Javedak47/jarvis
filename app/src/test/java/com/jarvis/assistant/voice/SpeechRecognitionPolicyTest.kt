@@ -154,6 +154,36 @@ class SpeechRecognitionPolicyTest {
     }
 
     @Test
+    fun autoOfflineUsesMultilingualWhisperWhenInstalled() {
+        assertEquals(SpeechRecognitionRoute.BUNDLED_OFFLINE_BILINGUAL, SpeechRecognitionPolicy.select(AiMode.OFFLINE, "auto", false, false, true))
+    }
+
+    @Test
+    fun autoOfflineFallsBackOnlyToAndroidOnDeviceWhenWhisperIsMissing() {
+        assertEquals(SpeechRecognitionRoute.ANDROID_ON_DEVICE, SpeechRecognitionPolicy.select(AiMode.OFFLINE, "auto", false, false, false))
+    }
+
+    @Test
+    fun autoOnlineUsesBundledMultilingualModelWhenAvailable() {
+        assertEquals(SpeechRecognitionRoute.BUNDLED_OFFLINE_BILINGUAL, SpeechRecognitionPolicy.select(AiMode.AUTO, "auto", false, false, true))
+    }
+
+    @Test
+    fun autoOnlineWithoutBundledModelUsesGeneralRecognizer() {
+        assertEquals(SpeechRecognitionRoute.GENERAL_ANDROID, SpeechRecognitionPolicy.select(AiMode.AUTO, "auto", false, false, false, networkAvailable = true))
+    }
+
+    @Test
+    fun autoWithoutNetworkUsesAndroidOnDeviceAndNeverGeneralNetworkAsr() {
+        assertEquals(SpeechRecognitionRoute.ANDROID_ON_DEVICE, SpeechRecognitionPolicy.select(AiMode.AUTO, "auto", false, false, false, networkAvailable = false))
+    }
+
+    @Test
+    fun lockedAutoNeverStartsRecognition() {
+        assertEquals(SpeechRecognitionRoute.UNAVAILABLE, SpeechRecognitionPolicy.select(AiMode.OFFLINE, "auto", true, false, true))
+    }
+
+    @Test
     fun missingHindiModelKeepsExistingAutoFallback() {
         assertEquals(SpeechRecognitionRoute.GENERAL_ANDROID, SpeechRecognitionPolicy.select(AiMode.AUTO, "hi", false, false, false))
     }

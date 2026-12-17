@@ -5,6 +5,7 @@ import com.jarvis.assistant.ai.AiMode
 internal enum class SpeechRecognitionRoute {
     BUNDLED_OFFLINE,
     BUNDLED_OFFLINE_HINDI,
+    BUNDLED_OFFLINE_BILINGUAL,
     ANDROID_ON_DEVICE,
     GENERAL_ANDROID,
     UNAVAILABLE,
@@ -128,17 +129,24 @@ internal object SpeechRecognitionPolicy {
     private const val MAX_TRANSCRIPT_WORDS = 18
     private const val MAX_WORD_LENGTH = 28
     private const val MIN_UNIQUE_WORD_RATIO = 0.35f
+    // networkAvailable means validated internet; AUTO must not use the general recognizer offline.
     fun select(
         aiMode: AiMode,
         language: String,
         locked: Boolean,
         bundledOfflineEnglishReady: Boolean,
         bundledOfflineHindiReady: Boolean = false,
+        networkAvailable: Boolean = true,
     ): SpeechRecognitionRoute = when {
-        language == "hi" && bundledOfflineHindiReady && aiMode != AiMode.ONLINE && !locked -> SpeechRecognitionRoute.BUNDLED_OFFLINE_HINDI
-        bundledOfflineEnglishReady && language == "en" -> SpeechRecognitionRoute.BUNDLED_OFFLINE
-        aiMode == AiMode.OFFLINE && language == "hi" && !locked -> SpeechRecognitionRoute.ANDROID_ON_DEVICE
-        aiMode == AiMode.OFFLINE || locked -> SpeechRecognitionRoute.UNAVAILABLE
+        locked -> SpeechRecognitionRoute.UNAVAILABLE
+        // The bundled Whisper model is multilingual (empty language = per-utterance detection).
+        language == "auto" && bundledOfflineHindiReady && aiMode != AiMode.ONLINE -> SpeechRecognitionRoute.BUNDLED_OFFLINE_BILINGUAL
+        language == "hi" && bundledOfflineHindiReady && aiMode != AiMode.ONLINE -> SpeechRecognitionRoute.BUNDLED_OFFLINE_HINDI
+        language == "en" && bundledOfflineEnglishReady -> SpeechRecognitionRoute.BUNDLED_OFFLINE
+        // OFFLINE may use Android's on-device recognizer as a limited fallback, never its network recognizer.
+        aiMode == AiMode.OFFLINE && language in setOf("hi", "auto") -> SpeechRecognitionRoute.ANDROID_ON_DEVICE
+        aiMode == AiMode.OFFLINE -> SpeechRecognitionRoute.UNAVAILABLE
+        aiMode == AiMode.AUTO && !networkAvailable -> SpeechRecognitionRoute.ANDROID_ON_DEVICE
         else -> SpeechRecognitionRoute.GENERAL_ANDROID
     }
 }

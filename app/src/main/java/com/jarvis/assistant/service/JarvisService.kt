@@ -419,7 +419,10 @@ class JarvisService : Service() {
      * so Jarvis never hears itself. While the phone is locked only [public] lines are spoken (the time, the volume,
      * "I didn't catch that"); answers that may hold private details wait for an unlock.
      */
-    private fun say(text: String, interruptible: Boolean = false, public: Boolean = false, then: () -> Unit = {}) {
+    private fun say(text: String, interruptible: Boolean = false, public: Boolean = false, then: () -> Unit = {}) =
+        sayWithLanguage(text, null, interruptible, public, then)
+
+    private fun sayWithLanguage(text: String, languageOverride: String?, interruptible: Boolean = false, public: Boolean = false, then: () -> Unit = {}) {
         if (locked && !public && text != UNLOCK_PROMPT) { main.post(then); return }
         val id = ++speechId
         lastSpokenText = text
@@ -432,7 +435,7 @@ class JarvisService : Service() {
             main.postDelayed({ voice.muted = false; then() }, SpeechRecognitionPolicy.POST_TTS_ECHO_COOLDOWN_MS)
         }
         island { it.speaking(text) { speaker.level() } }
-        speaker.speak(text) { if (id == speechId) finishSpeech() }
+        speaker.speak(text, languageOverride) { if (id == speechId) finishSpeech() }
     }
 
     private fun finishSpeech() {
@@ -511,7 +514,7 @@ class JarvisService : Service() {
         update("Listening…")
         speaker.warmUp() // load the voice now, so the reply has no delay
         island { it.listening(if (useOfflineAsr) ({ voice.partialText }) else null, { voice.level }) }
-        when (SpeechRecognitionPolicy.select(settings.aiMode, settings.speechLanguage, locked, useOfflineAsr, voice.canTranscribeHindi)) {
+        when (SpeechRecognitionPolicy.select(settings.aiMode, settings.speechLanguage, locked, useOfflineAsr, voice.canTranscribeHindi, Connectivity.isOnline(this))) {
             SpeechRecognitionRoute.BUNDLED_OFFLINE -> {
                 voice.start()
                 // Keeps transcribing from the wake word on, so "Hey Jarvis, call mum" works in one breath.
@@ -525,13 +528,13 @@ class JarvisService : Service() {
                     }
                 }, 700)
             }
-            SpeechRecognitionRoute.BUNDLED_OFFLINE_HINDI -> {
+            SpeechRecognitionRoute.BUNDLED_OFFLINE_HINDI, SpeechRecognitionRoute.BUNDLED_OFFLINE_BILINGUAL -> {
                 voice.start()
                 voice.listenForHindiCommand(if (followUp) FOLLOW_UP_MS else 7000) { text ->
                     if (text == null) {
                         voice.stop()
                         val fallback: (String?) -> Unit = { heard -> onHeard(heard, followUp, interrupted) }
-                        if (settings.aiMode == AiMode.OFFLINE) google.listenOnDevice(googleLanguage(), fallback)
+                        if (settings.aiMode == AiMode.OFFLINE || !Connectivity.isOnline(this)) google.listenOnDevice(googleLanguage(), fallback)
                         else if (!locked) google.listen(googleLanguage(), fallback)
                         else fallback(null)
                     } else onHeard(text, followUp, interrupted)
@@ -584,9 +587,15 @@ class JarvisService : Service() {
     private fun wakePrompt(): String = greeting.takeGreeting() ?: "Yes?"
 
     /** Offline English recognition, unless the user chose Hindi/Hinglish (then Google's recognizer is used). */
-    private val useOfflineAsr get() = voice.canTranscribe && settings.speechLanguage == "en"
+    private val useOfflineAsr get() =
+        (voice.canTranscribe && settings.speechLanguage == "en") ||
+            (voice.canTranscribeHindi && settings.speechLanguage == "auto")
 
-    private fun googleLanguage(): String = ReplyLanguage.recognizerTag(settings.speechLanguage)
+    // Android's on-device fallback is not guaranteed to be bilingual. Auto uses Hindi as its
+    // conservative device fallback; bundled multilingual Whisper provides actual code-switching.
+    private fun googleLanguage(): String =
+        if (settings.speechLanguage == "auto" && (settings.aiMode == AiMode.OFFLINE || !Connectivity.isOnline(this))) "hi-IN"
+        else ReplyLanguage.recognizerTag(settings.speechLanguage)
 
     private fun onHeard(text: String?, followUp: Boolean = false, interrupted: Boolean = false) {
         if (state != State.LISTENING_COMMAND) return
@@ -701,7 +710,8 @@ class JarvisService : Service() {
                     ReplyStreamer({ run -> main.post { run() } }, prepare = { speaker.prepare(it) }) { text, done ->
                         cancelAck() // the answer has started: no acknowledgement over it
                         trace.mark("firstSpeech")
-                        say(text, interruptible = true, then = done)
+                        val detectedLanguage = if (settings.speechLanguage == "auto") ReplyLanguage.detectReplyLanguage(text) else null
+                        sayWithLanguage(text, detectedLanguage, interruptible = true, then = done)
                     }
                 } else null
                 streamerFor = streamer?.let { id to it }

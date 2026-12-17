@@ -117,12 +117,9 @@ object RoutePolicy {
         val ordered = when (mode) {
             AiMode.OFFLINE -> local
             AiMode.ONLINE -> if (online) cloud + local else local
-            // Without internet, never route to cloud: return an empty list if no local model is configured.
-            AiMode.AUTO -> when {
-                !online -> local
-                kind == TaskKind.CHAT && preferLocalForChat(text) -> local + cloud
-                else -> cloud + local
-            }
+            // AUTO is phone-first when validated internet is available. Without it, cloud
+            // candidates must be excluded entirely rather than merely placed after local.
+            AiMode.AUTO -> if (online) local + cloud else local
         }
         if (breaker == null) return ordered
         // A tripped breaker only demotes a provider. If everything is tripped, all of them are still tried.

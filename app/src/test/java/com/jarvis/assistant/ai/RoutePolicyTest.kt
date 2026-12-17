@@ -70,21 +70,21 @@ class RoutePolicyTest {
         assertEquals(emptyList<String>(), ids(RoutePolicy.order(emptyList(), AiMode.AUTO, false, TaskKind.CHAT, "hi")))
     }
 
-    @Test fun autoSendsPhoneAutomationToTheStrongerCloudModel() {
-        assertEquals("groq", ids(RoutePolicy.order(all, AiMode.AUTO, true, TaskKind.AGENT, "send a message"))[0])
+    @Test fun autoKeepsPhoneLocalBrainFirstForPhoneAutomationAndUsesCloudAsFallback() {
+        assertEquals(listOf("qwen", "groq", "gemini"), ids(RoutePolicy.order(all, AiMode.AUTO, true, TaskKind.AGENT, "send a message")))
     }
 
     @Test fun autoPrefersLocalForSimpleEnglishChatAndKeepsCloudFallback() {
         assertEquals(listOf("qwen", "groq", "gemini"), ids(RoutePolicy.order(all, AiMode.AUTO, true, TaskKind.CHAT, "what is two plus two")))
     }
 
-    @Test fun autoStillPrefersCloudForPhoneAutomation() {
-        assertEquals(listOf("groq", "gemini", "qwen"), ids(RoutePolicy.order(all, AiMode.AUTO, true, TaskKind.AGENT, "open settings")))
+    @Test fun autoUsesPhoneLocalModelBeforeCloudForPhoneAutomation() {
+        assertEquals(listOf("qwen", "groq", "gemini"), ids(RoutePolicy.order(all, AiMode.AUTO, true, TaskKind.AGENT, "open settings")))
     }
 
     @Test fun autoRoutesComplexMultiStepPhoneControlToCloudAndOfflineStaysLocal() {
         val complexTask = "Open WhatsApp, find my latest chat, send a message, then open YouTube"
-        assertEquals("groq", ids(RoutePolicy.order(all, AiMode.AUTO, true, TaskKind.AGENT, complexTask))[0])
+        assertEquals("qwen", ids(RoutePolicy.order(all, AiMode.AUTO, true, TaskKind.AGENT, complexTask))[0])
         assertEquals(listOf("qwen"), ids(RoutePolicy.order(all, AiMode.AUTO, false, TaskKind.AGENT, complexTask)))
         assertEquals(listOf("qwen"), ids(RoutePolicy.order(all, AiMode.OFFLINE, true, TaskKind.AGENT, complexTask)))
     }
@@ -101,7 +101,7 @@ class RoutePolicyTest {
         assertFalse(RoutePolicy.preferLocalForChat("mujhe batao ye kya hai"))
         assertFalse(RoutePolicy.preferLocalForChat("one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen"))
         assertTrue(RoutePolicy.preferLocalForChat("how are you"))
-        assertEquals("groq", ids(RoutePolicy.order(all, AiMode.AUTO, true, TaskKind.CHAT, "explain gravity"))[0])
+        assertEquals("qwen", ids(RoutePolicy.order(all, AiMode.AUTO, true, TaskKind.CHAT, "explain gravity"))[0])
     }
 
     @Test fun trippedProvidersAreDemotedNotDropped() {

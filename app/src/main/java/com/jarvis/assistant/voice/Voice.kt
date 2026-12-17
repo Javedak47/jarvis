@@ -57,7 +57,11 @@ class Speaker(context: Context, private val offlineOnly: Boolean = false) {
         else -> "Sorry, I didn't catch that. Could you say it again?"
     }
 
-    fun speak(text: String, onDone: () -> Unit = {}) {
+    fun speak(text: String, onDone: () -> Unit = {}) = speak(text, null, onDone)
+
+    /** [languageOverride] is the detected language of this generated sentence (used by Auto mode). */
+    fun speak(text: String, languageOverride: String?, onDone: () -> Unit = {}) {
+        val replyLanguage = languageOverride ?: if (settings.speechLanguage == "auto") ReplyLanguage.detectReplyLanguage(text) else settings.speechLanguage
         val config = cloudConfig()
         configurationError = null
         speakingWithSystem = false
@@ -65,8 +69,8 @@ class Speaker(context: Context, private val offlineOnly: Boolean = false) {
         if (offlineOnly) {
             // Kokoro's bundled voices are not Hindi voices. Use Android's on-device Hindi TTS
             // when Hindi is selected, even in offline-only mode.
-            if (settings.speechLanguage == "hi") {
-                speakWithSystem(text, onDone)
+            if (replyLanguage == "hi") {
+                speakWithSystem(text, replyLanguage, onDone)
             } else if (kokoroReady) {
                 speakingWithKokoro = true
                 Kokoro.speak(app, text, settings.kokoroSpeaker, settings.voiceSpeed, onDone)
@@ -75,39 +79,43 @@ class Speaker(context: Context, private val offlineOnly: Boolean = false) {
             }
         } else if (settings.aiMode == AiMode.OFFLINE) {
             // No cloud voice offline, but never silence either: Kokoro, or Android's own voice when Kokoro can't speak.
-            speakLocally(text, onDone)
-        } else if (config != null && Endpoints.secure(config.baseUrl)) {
+            speakLocally(text, replyLanguage, onDone)
+        } else if (config != null && Endpoints.secure(config.baseUrl) && replyLanguage != "hi") {
             usedCloud = true
             measurable = true
-            cloud.speak(config, text, settings.voiceSpeed, onDone) { speakLocally(text, onDone) }
+            cloud.speak(config, text, settings.voiceSpeed, onDone) { speakLocally(text, replyLanguage, onDone) }
         } else {
             if (config != null) configurationError = "Update the voice server address to use HTTPS."
-            speakLocally(text, onDone)
+            speakLocally(text, replyLanguage, onDone)
         }
     }
 
-    private fun speakLocally(text: String, onDone: () -> Unit) {
-        if (offlineOnly) { speak(text, onDone); return }
-        // Kokoro's bundled voices are English; use Android's local TTS for Hindi.
-        // Otherwise use Kokoro when chosen, or as the fallback for a cloud voice.
-        if (settings.speechLanguage != "hi" && kokoroReady && settings.voiceEngine != "system") {
+    private fun speakLocally(text: String, language: String, onDone: () -> Unit) {
+        if (offlineOnly) {
+            if (language == "hi") speakWithSystem(text, language, onDone)
+            else if (kokoroReady) { speakingWithKokoro = true; Kokoro.speak(app, text, settings.kokoroSpeaker, settings.voiceSpeed, onDone) }
+            else speakWithSystem(text, language, onDone)
+            return
+        }
+        // Kokoro is English-only; Hindi and Hinglish use Android's Hindi voice.
+        if (language != "hi" && kokoroReady && settings.voiceEngine != "system") {
             measurable = true
             speakingWithKokoro = true
             // If Kokoro fails on this sentence (it could not load, or ran out of memory), Android's voice says it instead.
-            Kokoro.speak(app, text, settings.kokoroSpeaker, settings.voiceSpeed, onDone) { speakWithSystem(text, onDone) }
+            Kokoro.speak(app, text, settings.kokoroSpeaker, settings.voiceSpeed, onDone) { speakWithSystem(text, language, onDone) }
         } else {
-            speakWithSystem(text, onDone)
+            speakWithSystem(text, language, onDone)
         }
     }
 
-    private fun speakWithSystem(text: String, onDone: () -> Unit) {
+    private fun speakWithSystem(text: String, language: String, onDone: () -> Unit) {
         usedSystem = true
         speakingWithKokoro = false
         speakingWithSystem = true
         measurable = false
         // Match the selected reply language. Android uses its default voice only if the
         // requested language is unavailable on the device.
-        system.locale = ReplyLanguage.voiceLocale(settings.speechLanguage)
+        system.locale = ReplyLanguage.voiceLocale(language)
         system.speak(text, onDone)
     }
 

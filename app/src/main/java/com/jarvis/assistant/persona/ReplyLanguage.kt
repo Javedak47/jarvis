@@ -27,10 +27,26 @@ object ReplyLanguage {
      * Language Google's recognizer listens for. English is requested explicitly because otherwise
      * the recognizer may follow the phone's system language.
      */
-    /** Locale used by Android's on-device TTS for the selected reply language. */
+    /** Detect the language of the actual generated sentence for Auto-mode speech output. */
+    fun detectReplyLanguage(text: String): String {
+        if (text.any { it in '\u0900'..'\u097F' }) return "hi"
+        val words = text.lowercase(Locale.ROOT).split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotBlank() }
+        val hindiSignals = setOf(
+            "hai", "hain", "ho", "hoon", "hu", "kya", "kaise", "kyun", "kyu", "mujhe", "mera",
+            "meri", "mere", "aap", "tum", "tumhe", "nahi", "nahin", "haan", "han", "batao",
+            "bataiye", "kar", "karo", "karein", "chahiye", "acha", "achha", "theek", "thik",
+            "aur", "mein", "ka", "ki", "ke", "ko", "se", "par", "wala", "wali",
+        )
+        return if (words.count { it in hindiSignals } >= 1) "hi" else "en"
+    }
+
+    /** Locale used by Android TTS; Auto follows the actual reply, not the phone's default locale. */
     fun voiceLocale(speechLanguage: String, phone: Locale = Locale.getDefault()): Locale =
         if (speechLanguage == "hi") Locale.forLanguageTag("hi-IN")
         else Locale.forLanguageTag(englishTag(phone))
+
+    fun voiceLocaleForReply(selectedLanguage: String, replyText: String, phone: Locale = Locale.getDefault()): Locale =
+        voiceLocale(if (selectedLanguage == "auto") detectReplyLanguage(replyText) else selectedLanguage, phone)
 
     fun recognizerTag(speechLanguage: String, phone: Locale = Locale.getDefault()): String = when {
         speechLanguage == "hi" -> "hi-IN"

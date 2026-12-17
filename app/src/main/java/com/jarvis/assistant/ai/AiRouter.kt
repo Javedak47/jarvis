@@ -45,7 +45,11 @@ class AiRouter(
         }
         val embedded = builtin()
         val online = Connectivity.canUseCloud(context, settings.aiMode)
-        val configuredProfiles = settings.modelsInOrder().filter { it.id != RuntimeConfig.BUILTIN_PROFILE_ID }
+        val configuredProfiles = settings.modelsInOrder()
+            .filter { it.id != RuntimeConfig.BUILTIN_PROFILE_ID }
+            // LAN-hosted developer runtimes remain available, but are only routed when the user
+            // explicitly makes that profile primary. They are never an implicit phone-local brain.
+            .filter { !it.preset.advancedOnly || it.id == settings.primaryId }
         synchronized(credentialFingerprints) {
             configuredProfiles.forEach { profile ->
                 val fingerprint = profile.apiKey.hashCode()
@@ -148,7 +152,7 @@ class AiRouter(
         settings.modelsInOrder().any { it.id != RuntimeConfig.BUILTIN_PROFILE_ID && !Endpoints.isLocal(it.baseUrl) }
 
     /** Whether the on-device model is the one that will answer first, so loading it ahead of time pays off. */
-    fun localFirst(): Boolean = settings.aiMode == AiMode.OFFLINE || !Connectivity.isOnline(context) || !hasCloudModel()
+    fun localFirst(): Boolean = settings.aiMode != AiMode.ONLINE || !Connectivity.isOnline(context) || !hasCloudModel()
 
     fun emptyPlanReason(): String {
         val profiles = settings.modelsInOrder()
