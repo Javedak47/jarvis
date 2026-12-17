@@ -24,6 +24,16 @@ class ReplyLanguageTest {
     }
 
     @Test
+    fun autoTtsDetectsActualReplyLanguageAndCodeSwitching() {
+        assertTrue(ReplyLanguage.detectReplyLanguage("नमस्ते, मैं आपकी मदद कर सकता हूँ") == "hi")
+        assertTrue(ReplyLanguage.detectReplyLanguage("Aap kaise hain?") == "hi")
+        assertTrue(ReplyLanguage.detectReplyLanguage("Hello, how can I help you?") == "en")
+        assertTrue(ReplyLanguage.voiceLocaleForReply("auto", "नमस्ते", Locale.US) == Locale.forLanguageTag("hi-IN"))
+        assertTrue(ReplyLanguage.voiceLocaleForReply("auto", "Hello there", Locale("hi", "IN")) == Locale.forLanguageTag("en-IN"))
+        assertTrue(ReplyLanguage.voiceLocaleForReply("hi", "Hello there", Locale.US) == Locale.forLanguageTag("hi-IN"))
+    }
+
+    @Test
     fun hindiModeListensInHindi() {
         assertTrue(ReplyLanguage.recognizerTag("hi", Locale.US) == "hi-IN")
     }

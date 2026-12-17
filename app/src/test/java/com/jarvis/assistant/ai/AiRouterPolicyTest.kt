@@ -10,6 +10,11 @@ class AiRouterPolicyTest {
     private val local = ModelProfile(id = "local-secondary", name = "Local", providerId = "custom",
         baseUrl = "http://127.0.0.1:1234/v1", apiKey = "", model = "local")
 
+    @Test fun ollamaAndLmStudioPresetsRemainAvailableButAreAdvancedOnly() {
+        assertEquals(true, com.jarvis.assistant.PROVIDERS.first { it.id == "ollama" }.advancedOnly)
+        assertEquals(true, com.jarvis.assistant.PROVIDERS.first { it.id == "lmstudio" }.advancedOnly)
+    }
+
     @Test fun offlineFiltersCloudBeforeApplyingFallbackLimit() {
         assertEquals(listOf(local), selectSavedProfiles(listOf(cloud, local), AiMode.OFFLINE, online = false, fallbackEnabled = false))
     }
