@@ -46,6 +46,13 @@ object Endpoints {
         }
     }
 
+    /** True for RFC1918 IPv4 addresses used by private LAN model servers. */
+    fun isPrivateLanAddress(url: String): Boolean {
+        val h = host(url) ?: return false
+        val p = ipv4(h) ?: return false
+        return p[0] == 10 || (p[0] == 192 && p[1] == 168) || (p[0] == 172 && p[1] in 16..31)
+    }
+
     /** True when the endpoint works without the internet: this phone or the local network. */
     fun isLocal(url: String): Boolean {
         if (isLoopback(url)) return true

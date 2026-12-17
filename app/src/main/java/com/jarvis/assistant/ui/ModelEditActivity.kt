@@ -235,13 +235,13 @@ class ModelEditActivity : AppCompatActivity() {
     }
 
     private fun test() {
-        if (settings.aiMode == AiMode.OFFLINE) {
+        val profile = current() ?: return
+        if (settings.aiMode == AiMode.OFFLINE && !Endpoints.isLocal(profile.baseUrl)) {
             ui.testResult.visibility = View.VISIBLE
             ui.testResult.setTextColor(color(R.color.danger))
             ui.testResult.setText(R.string.mode_offline_hint)
             return
         }
-        val profile = current() ?: return
         ui.testButton.isEnabled = false
         ui.testButton.setText(R.string.testing)
         ui.testResult.visibility = View.GONE
@@ -253,7 +253,7 @@ class ModelEditActivity : AppCompatActivity() {
                 ui.testResult.visibility = View.VISIBLE
                 result.onSuccess {
                     ui.testResult.setTextColor(color(R.color.ok))
-                    ui.testResult.text = getString(R.string.test_ok, profile.name, it.take(60))
+                    ui.testResult.text = getString(R.string.test_ok, profile.name, it.take(60)) + "\nBasic model response verified; tool-calling support is not tested here."
                     successfullyTested = profile
                     lastFailedTestProfile = null
                 }.onFailure {
