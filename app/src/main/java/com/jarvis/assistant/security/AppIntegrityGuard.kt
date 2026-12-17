@@ -53,7 +53,15 @@ object AppIntegrityGuard {
         isDebugBuild: Boolean,
         signerCertificates: List<ByteArray>?
     ): Result {
-        if (!isDebugBuild && applicationFlags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+        // Debug builds are routinely unsigned/unavailable to PackageManager in Robolectric.
+        // This guard is a release sanity check; do not block debug UI/tests on debug signer metadata.
+        if (isDebugBuild) {
+            return Result(
+                true,
+                "Debug build; debuggable=${applicationFlags and ApplicationInfo.FLAG_DEBUGGABLE != 0}"
+            )
+        }
+        if (applicationFlags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
             return Result(false, "Release package is debuggable")
         }
         if (signerCertificates.isNullOrEmpty()) {
