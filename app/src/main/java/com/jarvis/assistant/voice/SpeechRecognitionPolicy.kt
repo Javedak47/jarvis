@@ -129,6 +129,7 @@ internal object SpeechRecognitionPolicy {
     private const val MAX_TRANSCRIPT_WORDS = 18
     private const val MAX_WORD_LENGTH = 28
     private const val MIN_UNIQUE_WORD_RATIO = 0.35f
+    // networkAvailable means validated internet; AUTO must not use the general recognizer offline.
     fun select(
         aiMode: AiMode,
         language: String,
