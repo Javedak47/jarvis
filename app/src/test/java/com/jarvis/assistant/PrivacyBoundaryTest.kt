@@ -94,7 +94,7 @@ class PrivacyBoundaryTest {
         for (kind in TaskKind.entries) {
             val task = if (kind == TaskKind.AGENT) "Open YouTube" else "hello"
             val planned = router.plan(task, kind)
-            assertEquals(setOf("https://localhost/v1", "https://192.168.1.6/v1"), planned.map { it.baseUrl }.toSet())
+            assertEquals(setOf("https://localhost/v1"), planned.map { it.baseUrl }.toSet())
             assertTrue(planned.none { it.baseUrl.contains("model.example") })
         }
     }
