@@ -11,6 +11,17 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class SettingsSafePreferencesTest {
+    @Test fun backupModelsAreOptInByDefaultAndExplicitChoicePersists() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val prefs = context.getSharedPreferences("fallback-default-test", Context.MODE_PRIVATE)
+        prefs.edit().clear().putBoolean("ultron_voice_migrated", true).putBoolean("screenshots_privacy_migrated", true).apply()
+
+        val settings = Settings(context, "fallback-default-test")
+        assertEquals(false, settings.fallbackEnabled)
+        settings.fallbackEnabled = true
+        assertEquals(true, Settings(context, "fallback-default-test").fallbackEnabled)
+    }
+
     @Test fun wrongTypedStringPreferencesUseSafeDefaults() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val prefs = context.getSharedPreferences("safe-pref-test", Context.MODE_PRIVATE)
