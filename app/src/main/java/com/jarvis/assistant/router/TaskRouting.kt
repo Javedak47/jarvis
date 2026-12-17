@@ -12,8 +12,11 @@ object TaskRouting {
         "what", "whats", "who", "whos", "why", "how", "when", "where", "which", "whose", "is", "are", "was", "were",
         "do", "does", "did", "can", "could", "should", "would", "will", "tell", "explain", "define", "describe",
         "calculate", "translate", "summarize", "summarise", "write", "hello", "hi", "thanks", "thank", "good",
-        "kya", "kaun", "kyun", "kyon", "kaise", "kab", "kahan", "kitna", "kitne", "kitni", "batao", "samjhao",
+        "kya", "kaun", "kyun", "kyon", "kaise", "kab", "kahan", "kitna", "kitne", "kitni", "batao", "samjhao", "main",
     )
+
+    // Short, target-less commands should ask a clarification in chat instead of guessing a phone action.
+    private val CLARIFICATION_PHRASES = setOf("baat karo", "band karo", "online connect karo")
 
     /** Words that point at something on the phone: such a request needs phone control even when phrased as a question. */
     /** Hindi/English request endings that commonly introduce an explanation rather than a phone action. */
@@ -38,7 +41,9 @@ object TaskRouting {
 
     /** True when [text] is a question or chat that needs nothing done on the phone. */
     fun isConversation(text: String): Boolean {
-        val words = Lexicon.clean(text).split(' ').filter { it.isNotEmpty() }
+        val cleaned = Lexicon.clean(text)
+        if (cleaned in CLARIFICATION_PHRASES) return true
+        val words = cleaned.split(' ').filter { it.isNotEmpty() }
         if (words.isEmpty()) return false
         if (words.any(::mentionsPhone)) return false
         return words.first() in OPENERS || words.last() in CONVERSATION_CUES
