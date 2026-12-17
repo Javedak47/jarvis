@@ -39,6 +39,13 @@ class ReplyLanguageTest {
     }
 
     @Test
+    fun autoVoiceLocaleFollowsHindiEnglishAndRomanHinglishReplies() {
+        assertTrue(ReplyLanguage.voiceLocaleForReply("auto", "Aapka kaam ho gaya, now open WhatsApp", Locale.US) == Locale.forLanguageTag("hi-IN"))
+        assertTrue(ReplyLanguage.voiceLocaleForReply("auto", "Your kaam is complete", Locale.US) == Locale.forLanguageTag("hi-IN"))
+        assertTrue(ReplyLanguage.voiceLocaleForReply("auto", "Your task is complete.", Locale("hi", "IN")) == Locale.forLanguageTag("en-IN"))
+    }
+
+    @Test
     fun repliesFollowTheLatestUserLanguageInsteadOfForcingHinglish() {
         val english = ReplyLanguage.instruction("en")
         val hindi = ReplyLanguage.instruction("hi")
