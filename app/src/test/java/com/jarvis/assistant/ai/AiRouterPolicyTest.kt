@@ -23,8 +23,12 @@ class AiRouterPolicyTest {
         assertEquals(listOf(local), selectSavedProfiles(listOf(cloud, local), AiMode.AUTO, online = false, fallbackEnabled = false))
     }
 
-    @Test fun autoOnlineKeepsOnDeviceLocalBeforeConfiguredCloudEvenWithoutFallbackToggle() {
-        assertEquals(listOf(local, cloud), selectSavedProfiles(listOf(cloud, local), AiMode.AUTO, online = true, fallbackEnabled = false))
+    @Test fun autoOnlineWithoutFallbackUsesOnlyOnDeviceLocalProfile() {
+        assertEquals(listOf(local), selectSavedProfiles(listOf(cloud, local), AiMode.AUTO, online = true, fallbackEnabled = false))
+    }
+
+    @Test fun autoOnlineWithoutFallbackNeverSelectsCloudWhenNoLocalProfileExists() {
+        assertEquals(emptyList<ModelProfile>(), selectSavedProfiles(listOf(cloud), AiMode.AUTO, online = true, fallbackEnabled = false))
     }
 
     @Test fun onlineModeWithoutInternetFiltersCloudBeforeApplyingFallbackLimit() {
