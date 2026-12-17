@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.widget.Toast
 import androidx.core.content.ContextCompat
+import com.jarvis.assistant.security.AppIntegrityGuard
 import com.jarvis.assistant.service.JarvisService
 import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
@@ -22,6 +23,12 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val integrity = AppIntegrityGuard.verify(this)
+        if (!integrity.valid) {
+            Toast.makeText(this, "Jarvis security verification failed. Reinstall from a trusted build.", Toast.LENGTH_LONG).show()
+            finish()
+            return
+        }
         val settings = Settings(this)
         if (!settings.onboarded) {
             startActivity(Intent(this, OnboardingActivity::class.java))
