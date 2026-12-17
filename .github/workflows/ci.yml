@@ -55,6 +55,33 @@ jobs:
         run: python3 scripts/check-apk-abis.py debug
       - name: Assemble minified release APK
         run: ./gradlew --no-daemon assembleRelease
+      - name: Normalize unsigned Release APK names for ABI verification
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          apks=(app/build/outputs/apk/release/*-unsigned.apk)
+          if [ "${#apks[@]}" -ne 3 ]; then
+            echo "::error::Expected 3 ABI-specific unsigned Release APKs, found ${#apks[@]}."
+            printf '%s\n' "${apks[@]}"
+            exit 1
+          fi
+          for apk in "${apks[@]}"; do
+            mv "$apk" "${apk%-unsigned.apk}.apk"
+          done
+      - name: Verify native libraries in every release ABI APK
+        run: |
+          echo "Release APK outputs:"
+          find app/build/outputs/apk/release -maxdepth 1 -type f -name '*.apk' -printf '%f\n' | sort
+          python3 scripts/check-apk-abis.py release
+      - name: Upload unsigned minified release APKs
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: jarvis-release-apk-unsigned
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 14
       - name: Run all debug unit tests
         run: ./gradlew --no-daemon testDebugUnitTest
       - name: Run debug lint
@@ -162,7 +189,7 @@ jobs:
           script: |
             adb wait-for-device
             ./gradlew assembleDebug assembleDebugAndroidTest
-            bash -c 'attempt=0; while [ "$attempt" -lt 60 ]; do attempt=$((attempt + 1)); booted="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\\r")"; package_service="$(adb shell service check package 2>&1 || true)"; activity_service="$(adb shell service check activity 2>&1 || true)"; settings_provider="$(adb shell settings get global device_provisioned 2>/dev/null || true)"; if [ "$booted" = "1" ] && echo "$package_service" | grep -q "found" && echo "$activity_service" | grep -q "found" && [ -n "$settings_provider" ]; then echo "Android system services ready."; sleep 10; if adb shell settings get global device_provisioned >/dev/null 2>&1; then exit 0; fi; fi; if [ "$attempt" -eq 60 ]; then echo "Android system services did not remain ready."; adb logcat -d -t 500 || true; exit 1; fi; sleep 5; done'
+            bash -c 'attempt=0; while [ "$attempt" -lt 60 ]; do attempt=$((attempt + 1)); booted="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")"; package_service="$(adb shell service check package 2>&1 || true)"; activity_service="$(adb shell service check activity 2>&1 || true)"; settings_provider="$(adb shell settings get global device_provisioned 2>/dev/null || true)"; if [ "$booted" = "1" ] && echo "$package_service" | grep -q "found" && echo "$activity_service" | grep -q "found" && [ -n "$settings_provider" ]; then echo "Android system services ready."; sleep 10; if adb shell settings get global device_provisioned >/dev/null 2>&1; then exit 0; fi; fi; if [ "$attempt" -eq 60 ]; then echo "Android system services did not remain ready."; adb logcat -d -t 500 || true; exit 1; fi; sleep 5; done'
             ./gradlew connectedDebugAndroidTest -x assembleDebug -x assembleDebugAndroidTest
       - name: Upload instrumentation reports
         uses: actions/upload-artifact@v7
