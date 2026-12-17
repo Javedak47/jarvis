@@ -55,6 +55,16 @@ jobs:
         run: python3 scripts/check-apk-abis.py debug
       - name: Assemble minified release APK
         run: ./gradlew --no-daemon assembleRelease
+      - name: Verify native libraries in every release ABI APK
+        run: python3 scripts/check-apk-abis.py release
+      - name: Upload unsigned minified release APKs
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: jarvis-release-apk-unsigned
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 14
       - name: Run all debug unit tests
         run: ./gradlew --no-daemon testDebugUnitTest
       - name: Run debug lint
