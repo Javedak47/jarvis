@@ -201,11 +201,9 @@ internal fun selectSavedProfiles(
     // remain optional advanced presets for online use, never an offline substitute.
     val eligible = if (localOnly) credentialReady.filter { Endpoints.isLoopback(it.baseUrl) } else credentialReady
     if (mode == AiMode.AUTO && online && !fallbackEnabled) {
-        // Keep all on-device profiles ahead of one explicitly configured primary cloud profile.
-        // This preserves local-first operation even when fallback is otherwise disabled.
-        val onDevice = eligible.filter { Endpoints.isLoopback(it.baseUrl) }
-        val cloudPrimary = eligible.firstOrNull { !Endpoints.isLocal(it.baseUrl) }
-        return onDevice + listOfNotNull(cloudPrimary)
+        // Disabling backup/fallback means Cloud must not be selected at all in AUTO.
+        // The built-in on-device Qwen profile is added separately by AiRouter.plan().
+        return eligible.filter { Endpoints.isLoopback(it.baseUrl) }
     }
     return if (fallbackEnabled) eligible else eligible.take(1)
 }
