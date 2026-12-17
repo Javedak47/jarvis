@@ -54,6 +54,18 @@ class AppIntegrityGuardTest {
     }
 
     @Test
+    fun allowsDebugBuildWhenSignerMetadataIsUnavailable() {
+        val result = AppIntegrityGuard.validate(
+            applicationFlags = ApplicationInfo.FLAG_DEBUGGABLE,
+            isDebugBuild = true,
+            signerCertificates = null
+        )
+
+        assertTrue(result.valid)
+        assertTrue(result.reason.contains("Debug build"))
+    }
+
+    @Test
     fun allowsDebuggableDebugBuildWhenSignerMetadataExists() {
         val result = AppIntegrityGuard.validate(
             applicationFlags = ApplicationInfo.FLAG_DEBUGGABLE,
