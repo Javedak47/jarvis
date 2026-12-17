@@ -27,8 +27,12 @@ class TaskHistory(context: Context) {
         else { rows.remove(id); store.delete(MemoryStore.Kind.TASK, row) }
     }
 
-    fun finish(id: Int, state: String) = write {
+    fun finish(id: Int, state: String, detail: String? = null) = write {
         val row = rows.remove(id) ?: return@write
+        // Preserve a short, sanitized failure reason so Task History is actionable, not just Failed.
+        detail?.takeIf { it.isNotBlank() }?.let {
+            if (settings.rememberTasks) store.appendStep(row, "Detail: ${it.take(140)}")
+        }
         closeRow(row, state)
     }
 

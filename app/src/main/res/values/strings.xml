@@ -135,8 +135,8 @@
     <string name="lang_en_hint">Offline recognition on your phone. English only.</string>
     <string name="models_title">Models</string>
     <string name="models_intro">Cloud models need their own provider API key. You do not need a cloud key to use Jarvis\'s built-in on-device AI; download it in Settings → Assistant. LM Studio and Ollama can use local models without a cloud provider key.</string>
-    <string name="no_models">No models yet</string>
-    <string name="no_models_hint">You can use the built-in on-device AI from Settings → Assistant, or add a cloud model (API key required) or a local LM Studio/Ollama server.</string>
+    <string name="no_models">No external models yet</string>
+    <string name="no_models_hint">The built-in on-device Qwen model is managed in Settings → Assistant and does not appear in this list. Add an external cloud provider or an optional LM Studio/Ollama server here only if you need one.</string>
     <string name="add_model">Add model</string>
     <string name="use_backup_models">Use backup models</string>
     <string name="backup_models_hint">If the primary model can\'t be reached (offline, out of credit, server down), Jarvis carries on with your other models, top to bottom.</string>

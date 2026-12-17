@@ -1180,7 +1180,7 @@ class JarvisService : Service() {
         val tracked = board.get(id)
         board.finish(id, result0.success, result0.summary)
         if (!result0.success && via == "model") history.step(id, result0.summary)
-        history.finish(id, if (result0.success) "Completed" else "Failed")
+        history.finish(id, if (result0.success) "Completed" else "Failed", if (result0.success) null else result0.summary)
         when {
             // Finished while the user moved on: say so when Jarvis is free, without taking over the conversation.
             tracked?.background == true -> { announceBackground(tracked.text, result0); return }
