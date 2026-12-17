@@ -82,6 +82,8 @@ object RoutePolicy {
         """\b(explain|why|how does|how do|write|code|translate|summari[sz]e|compare|essay|story|poem|""" +
             """difference between|step by step|analy[sz]e|plan|recommend|samjhao|likho)\b""",
     )
+    private val HINDI_COMPLEX = Regex("""(लिखो|लिखकर|लिखिए|समझाओ|समझाइए|कहानी|कविता|निबंध|तुलना|अनुवाद|सारांश|योजना|विस्तार से)""")
+
     private val HINGLISH = setOf(
         "hai", "hain", "kya", "kaise", "kaisa", "kyun", "kyu", "kaun", "kab", "kahan", "mujhe", "mera", "meri", "mere",
         "batao", "bata", "aap", "tum", "tumhe", "hoon", "nahi", "nahin", "aur", "mein", "karo", "kitna", "kitne", "kuch",
@@ -98,7 +100,8 @@ object RoutePolicy {
     /** True when a task may benefit from an explicitly enabled cloud fallback after local inference. */
     fun mayNeedCloudEscalation(text: String): Boolean {
         val t = text.lowercase().trim()
-        return CURRENT_INFO.containsMatchIn(t) || COMPLEX.containsMatchIn(t) ||
+        val hindiComplex = HINDI_COMPLEX.containsMatchIn(t)
+        return CURRENT_INFO.containsMatchIn(t) || COMPLEX.containsMatchIn(t) || hindiComplex ||
             t.split(Regex("\\s+")).size > 14
     }
 
