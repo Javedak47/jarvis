@@ -89,18 +89,17 @@ object RoutePolicy {
     )
 
     /**
-     * Short, simple English chat can be answered by the small local model. Anything that needs current facts, real
-     * reasoning, or Hindi/Hinglish goes to a stronger cloud model when the internet is available.
+     * AUTO always starts with the on-device model for supported chat languages. Complexity and
+     * current-information needs may justify an explicitly configured cloud fallback, but never
+     * change the first-choice engine or authorize cloud access in OFFLINE mode.
      */
-    fun preferLocalForChat(text: String): Boolean {
+    fun preferLocalForChat(text: String): Boolean = true
+
+    /** True when a task may benefit from an explicitly enabled cloud fallback after local inference. */
+    fun mayNeedCloudEscalation(text: String): Boolean {
         val t = text.lowercase().trim()
-        if (t.isEmpty()) return true
-        if (t.any { it in '\u0900'..'\u097F' }) return false
-        val words = t.split(Regex("\\s+"))
-        if (words.size > 14) return false
-        if (CURRENT_INFO.containsMatchIn(t) || COMPLEX.containsMatchIn(t)) return false
-        if (words.count { it.trim(',', '.', '?', '!') in HINGLISH } >= 2) return false
-        return true
+        return CURRENT_INFO.containsMatchIn(t) || COMPLEX.containsMatchIn(t) ||
+            t.split(Regex("\\s+")).size > 14
     }
 
     fun order(
