@@ -8,7 +8,7 @@ internal object ProviderHttpErrorHints {
     fun describe(message: String?, provider: String, model: String): String {
         val raw = message.orEmpty()
         val lower = raw.lowercase()
-        val status = Regex("""HTTP\\s+(\\d{3})""").find(raw)?.groupValues?.getOrNull(1)?.toIntOrNull()
+        val status = Regex("""HTTP\s+(\d{3})""").find(raw)?.groupValues?.getOrNull(1)?.toIntOrNull()
         return when {
             lower.contains("cleartext") || lower.contains("not permitted by network security") ->
                 "Android blocked this unencrypted HTTP connection. Use HTTPS for LAN/remote servers. HTTP is supported only for localhost/127.0.0.1 without an API key."
