@@ -129,8 +129,9 @@ class OpenAiCompatibleSession(
                 val bodyReadAt = SystemClock.elapsedRealtime()
                 if (!resp.isSuccessful) {
                     Log.e("JarvisAPI", "HTTP ${resp.code} from ${config.preset.label}")
-                    if (resp.code == 401 || resp.code == 403) throw ProviderAuthenticationException(config.preset.label, text.take(500), resp.code)
-                    throw IOException(if (gemini) "HTTP ${resp.code} from ${config.preset.label}: ${text.take(500)}" else "HTTP ${resp.code} from ${config.preset.label}: ${text.take(500)}")
+                    val safeError = redactAndTruncateProviderErrorForLog(text, maxChars = 500)
+                    if (resp.code == 401 || resp.code == 403) throw ProviderAuthenticationException(config.preset.label, safeError, resp.code)
+                    throw IOException("HTTP ${resp.code} from ${config.preset.label}: $safeError")
                 }
                 val parsed = JSONObject(text)
                 val parsedAt = SystemClock.elapsedRealtime()
