@@ -117,9 +117,9 @@ object RoutePolicy {
         val ordered = when (mode) {
             AiMode.OFFLINE -> local
             AiMode.ONLINE -> if (online) cloud + local else local
-            // AUTO is phone-first: AiRouter inserts the embedded GGUF before saved profiles.
-            // Cloud remains an explicit fallback; ONLINE is the cloud-first mode.
-            AiMode.AUTO -> local + cloud
+            // AUTO is phone-first when validated internet is available. Without it, cloud
+            // candidates must be excluded entirely rather than merely placed after local.
+            AiMode.AUTO -> if (online) local + cloud else local
         }
         if (breaker == null) return ordered
         // A tripped breaker only demotes a provider. If everything is tripped, all of them are still tried.
