@@ -34,8 +34,8 @@ internal fun redactAndTruncateProviderErrorForLog(body: String, maxChars: Int = 
     val redacted = body
         .replace(Regex("""(?i)(bearer\s+)[A-Za-z0-9._~+/-]+=*"""), "$1[REDACTED]")
         .replace(
-            Regex("""(?i)(api[_-]?key|access[_-]?token|refresh[_-]?token|authorization|secret|password)(\s*[:=]\s*)("[^"]*"|[^,\s}]+)"""),
-            "$1$2[REDACTED]",
+            Regex("""(?i)(["']?)(api[_-]?key|access[_-]?token|refresh[_-]?token|authorization|secret|password)(["']?\s*[:=]\s*["']?)([^"'\s,}]+)(["']?)"""),
+            "$1$2$3[REDACTED]$5",
         )
         .replace(Regex("""(?i)(sk-[A-Za-z0-9_-]{8,}|gsk_[A-Za-z0-9]{8,}|AIza[A-Za-z0-9_-]{20,})"""), "[REDACTED]")
     return redacted.take(maxChars.coerceAtLeast(0))
