@@ -107,6 +107,22 @@ data class ModelProfile(
     }
 }
 
+internal fun editedApiKey(
+    existing: ModelProfile?,
+    providerId: String,
+    baseUrl: String,
+    enteredKey: String,
+    clearApiKey: Boolean,
+): String {
+    if (clearApiKey || enteredKey.isNotBlank()) return enteredKey
+    return existing?.takeIf {
+        it.providerId == providerId && Endpoints.sameOrigin(it.baseUrl, baseUrl)
+    }?.apiKey.orEmpty()
+}
+
+internal fun profileWithPreservedApiKey(existing: ModelProfile?, edited: ModelProfile, clearApiKey: Boolean): ModelProfile =
+    edited.copy(apiKey = editedApiKey(existing, edited.providerId, edited.baseUrl, edited.apiKey, clearApiKey))
+
 internal fun customRemoteKeyMissing(profile: ModelProfile): Boolean =
     profile.providerId == "custom" && !Endpoints.isLoopback(profile.baseUrl) && profile.apiKey.isBlank()
 
@@ -233,23 +249,46 @@ class Settings(context: Context, preferencesName: String = "jarvis") {
 
     fun profiles(): List<ModelProfile> {
         migrateLegacyProvider()
-        val arr = JSONArray(stringPref("profiles", "[]"))
-        val profiles = (0 until arr.length()).map { index ->
-            val stored = arr.getJSONObject(index)
-            val decoded = JSONObject(stored.toString()).put("key", decryptSecret(stored.optString("key"), "model profile"))
-            ModelProfile.fromJson(decoded)
+        val raw = stringPref("profiles", "[]")
+        val arr = try {
+            JSONArray(raw)
+        } catch (error: Exception) {
+            backupCorruptProfiles(raw, "invalid profile-list JSON")
+            Log.w("JarvisSettings", "Saved model list is malformed; no profiles could be loaded.", error)
+            return emptyList()
         }
-        // Persist safe model-ID migrations and older plaintext-key encryption on first read.
-        val modelIdsMigrated = (0 until arr.length()).any { i ->
-            val stored = arr.getJSONObject(i)
+        val profiles = mutableListOf<ModelProfile>()
+        val validStoredEntries = mutableListOf<JSONObject>()
+        var skippedCorruptEntry = false
+        for (index in 0 until arr.length()) {
+            try {
+                val stored = arr.optJSONObject(index) ?: throw IllegalArgumentException("Profile entry is not a JSON object")
+                val decoded = JSONObject(stored.toString()).put("key", decryptSecret(stored.optString("key"), "model profile"))
+                val profile = ModelProfile.fromJson(decoded)
+                require(profile.id.isNotBlank()) { "Profile id is blank" }
+                require(PROVIDERS.any { it.id == profile.providerId }) { "Unknown model provider" }
+                require(profile.model.isNotBlank()) { "Model id is blank" }
+                profiles += profile
+                validStoredEntries += stored
+            } catch (error: Exception) {
+                skippedCorruptEntry = true
+                Log.w("JarvisSettings", "Skipping invalid saved model entry at index $index.", error)
+            }
+        }
+        if (skippedCorruptEntry) backupCorruptProfiles(raw, "one or more invalid profile entries")
+        val modelIdsMigrated = validStoredEntries.any { stored ->
             ModelProfile.migrateModelId(stored.optString("provider", "custom"), stored.optString("model")) != stored.optString("model")
         }
-        val plaintextKeys = (0 until arr.length()).any { i ->
-            val key = arr.getJSONObject(i).optString("key")
-            key.isNotEmpty() && !key.startsWith("enc:v1:")
+        val plaintextKeys = validStoredEntries.any { stored ->
+            val key = stored.optString("key")
+            key.isNotEmpty() && !key.startsWith(SecretStore.PREFIX)
         }
         if (modelIdsMigrated || plaintextKeys) writeProfiles(profiles)
         return profiles
+    }
+
+    private fun backupCorruptProfiles(raw: String, reason: String) {
+        prefs.edit().putString("profiles_corrupt_backup", raw).putString("profiles_corrupt_reason", reason).apply()
     }
 
     var primaryId: String?
@@ -265,14 +304,17 @@ class Settings(context: Context, preferencesName: String = "jarvis") {
         return listOf(p) + all.filter { it.id != p.id }
     }
 
-    fun saveProfile(profile: ModelProfile) {
-        require(!customRemoteKeyMissing(profile)) { "Remote Custom servers require an API key." }
+    fun saveProfile(profile: ModelProfile) = saveProfile(profile, clearApiKey = false)
+
+    fun saveProfile(profile: ModelProfile, clearApiKey: Boolean) {
+        require(clearApiKey || !customRemoteKeyMissing(profile)) { "Remote Custom servers require an API key." }
         val all = profiles().toMutableList()
         val i = all.indexOfFirst { it.id == profile.id }
-        if (i >= 0) all[i] = profile else all += profile
+        val safeProfile = profileWithPreservedApiKey(all.getOrNull(i), profile, clearApiKey)
+        if (i >= 0) all[i] = safeProfile else all += safeProfile
         writeProfiles(all)
-        if (profile.apiKey.isNotBlank()) credentialDecryptionFailed = false
-        if (all.size == 1) primaryId = profile.id
+        if (safeProfile.apiKey.isNotBlank()) credentialDecryptionFailed = false
+        if (all.size == 1) primaryId = safeProfile.id
     }
 
     fun deleteProfile(id: String) {

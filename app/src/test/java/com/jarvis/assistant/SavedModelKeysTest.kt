@@ -73,6 +73,19 @@ class SavedModelKeysTest {
     }
 
     @Test
+    fun blankKeyEditPreservesExistingKeyOnlyForSameProviderAndOrigin() {
+        val original = ModelProfile(id = "profile-1", name = "Custom", providerId = "custom",
+            baseUrl = "https://api.example.com/v1", apiKey = "existing-secret", model = "model-a")
+        val blankEdit = original.copy(apiKey = "", name = "Renamed")
+        assertEquals("existing-secret", editedApiKey(original, "custom", original.baseUrl, "", false))
+        assertEquals("", editedApiKey(original, "custom", original.baseUrl, "", true))
+        assertEquals("replacement", editedApiKey(original, "custom", original.baseUrl, "replacement", false))
+        assertEquals("", profileWithPreservedApiKey(original, blankEdit, true).apiKey)
+        assertEquals("", profileWithPreservedApiKey(original, blankEdit.copy(baseUrl = "https://other.example/v1"), false).apiKey)
+        assertEquals("replacement", profileWithPreservedApiKey(original, blankEdit.copy(apiKey = "replacement"), false).apiKey)
+    }
+
+    @Test
     fun groqDefaultUsesCurrentProductionModel() {
         assertEquals("llama-3.3-70b-versatile", PROVIDERS.first { it.id == "groq" }.defaultModel)
     }
