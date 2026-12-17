@@ -206,6 +206,7 @@ class EmbeddedRuntime private constructor(context: Context) {
             modelFile().path, socket.path, apiKey(),
             RuntimeConfig.threadsFor(Runtime.getRuntime().availableProcessors(), availableMb),
             RuntimeConfig.contextForAvailableMemoryMb(availableMb),
+            RuntimeConfig.cacheRamForAvailableMemoryMb(availableMb),
         )
         return try {
             val pb = ProcessBuilder(cmd).redirectErrorStream(true).directory(app.filesDir)
