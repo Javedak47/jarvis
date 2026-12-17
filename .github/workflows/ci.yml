@@ -56,7 +56,10 @@ jobs:
       - name: Assemble minified release APK
         run: ./gradlew --no-daemon assembleRelease
       - name: Verify native libraries in every release ABI APK
-        run: python3 scripts/check-apk-abis.py release
+        run: |
+          echo "Release APK outputs:"
+          find app/build/outputs/apk/release -maxdepth 1 -type f -name '*.apk' -printf '%f\\n' | sort
+          python3 scripts/check-apk-abis.py release
       - name: Upload unsigned minified release APKs
         if: success()
         uses: actions/upload-artifact@v7
