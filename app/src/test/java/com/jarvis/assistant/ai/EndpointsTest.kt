@@ -22,6 +22,14 @@ class EndpointsTest {
         assertFalse(Endpoints.isLoopback("http://128.0.0.1:11434"))
     }
 
+    @Test fun identifiesPrivateLanAddressesWithoutTreatingThemAsLoopback() {
+        assertTrue(Endpoints.isPrivateLanAddress("https://192.168.1.100:11434/v1"))
+        assertTrue(Endpoints.isPrivateLanAddress("https://10.0.0.8:1234/v1"))
+        assertTrue(Endpoints.isPrivateLanAddress("https://172.16.0.4:1234/v1"))
+        assertFalse(Endpoints.isPrivateLanAddress("https://8.8.8.8/v1"))
+        assertFalse(Endpoints.isLoopback("https://192.168.1.100:11434/v1"))
+    }
+
     @Test fun rejectsCredentialsAndQueryFromSecureEndpointClassification() {
         assertFalse(Endpoints.secure("https://user:pass@example.com/v1"))
         assertFalse(Endpoints.secure("https://example.com/v1?token=secret"))

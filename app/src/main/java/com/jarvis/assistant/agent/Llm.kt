@@ -63,12 +63,12 @@ interface ChatSession {
 object Llm {
     /** Sends a tiny request to check the address, key and model. Returns the reply text; throws on failure. */
     fun test(config: ProviderConfig): String {
-        val ping = ToolSpec("ping", "Reply received.", obj("ok" to bool("Always true."), required = listOf("ok")))
-        val session = newSession(config, "You are being tested. Reply with the single word OK.", listOf(ping))
+        // Verify transport, credentials, model availability and a basic text response.
+        // Tool calling is a separate capability and must not make a healthy chat endpoint fail.
+        val session = newSession(config, "You are being tested. Reply with the single word OK.", emptyList())
         val turn = session.send("Say OK.", emptyList())
         val reply = when {
             turn.text.isNotBlank() -> turn.text
-            turn.toolCalls.isNotEmpty() -> "OK (tool call)"
             else -> throw java.io.IOException("The model returned an empty response.")
         }
         val model = session.resolvedModelId()
