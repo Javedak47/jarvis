@@ -23,6 +23,16 @@ class TaskRoutingTest {
     }
 
     @Test
+    fun HindiConversationAndAmbiguousCommandsDoNotFallIntoPhoneControl() {
+        for (text in listOf("बात करो", "मैं क्या बताऊँ आपको", "ऑनलाइन कनेक्ट करो", "बंद करो")) {
+            assertTrue(text, TaskRouting.isConversation(text))
+        }
+        for (text in listOf("अभी मेरा स्क्रीन पर क्या दिख रहा है", "ऑनलाइन फोन को कंट्रोल करो")) {
+            assertFalse(text, TaskRouting.isConversation(text))
+        }
+    }
+
+    @Test
     fun anythingToDoOnThePhoneGoesToPhoneControl() {
         // These went to a chat model that cannot touch the phone, because they don't start with a listed verb.
         for (t in listOf("Find a CCNA course on YouTube", "Message mum that I'm late", "Check my notifications",
