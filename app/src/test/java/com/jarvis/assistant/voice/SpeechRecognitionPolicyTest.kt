@@ -170,7 +170,12 @@ class SpeechRecognitionPolicyTest {
 
     @Test
     fun autoOnlineWithoutBundledModelUsesGeneralRecognizer() {
-        assertEquals(SpeechRecognitionRoute.GENERAL_ANDROID, SpeechRecognitionPolicy.select(AiMode.AUTO, "auto", false, false, false))
+        assertEquals(SpeechRecognitionRoute.GENERAL_ANDROID, SpeechRecognitionPolicy.select(AiMode.AUTO, "auto", false, false, false, networkAvailable = true))
+    }
+
+    @Test
+    fun autoWithoutNetworkUsesAndroidOnDeviceAndNeverGeneralNetworkAsr() {
+        assertEquals(SpeechRecognitionRoute.ANDROID_ON_DEVICE, SpeechRecognitionPolicy.select(AiMode.AUTO, "auto", false, false, false, networkAvailable = false))
     }
 
     @Test

@@ -135,6 +135,7 @@ internal object SpeechRecognitionPolicy {
         locked: Boolean,
         bundledOfflineEnglishReady: Boolean,
         bundledOfflineHindiReady: Boolean = false,
+        networkAvailable: Boolean = true,
     ): SpeechRecognitionRoute = when {
         locked -> SpeechRecognitionRoute.UNAVAILABLE
         // The bundled Whisper model is multilingual (empty language = per-utterance detection).
@@ -144,6 +145,7 @@ internal object SpeechRecognitionPolicy {
         // OFFLINE may use Android's on-device recognizer as a limited fallback, never its network recognizer.
         aiMode == AiMode.OFFLINE && language in setOf("hi", "auto") -> SpeechRecognitionRoute.ANDROID_ON_DEVICE
         aiMode == AiMode.OFFLINE -> SpeechRecognitionRoute.UNAVAILABLE
+        aiMode == AiMode.AUTO && !networkAvailable -> SpeechRecognitionRoute.ANDROID_ON_DEVICE
         else -> SpeechRecognitionRoute.GENERAL_ANDROID
     }
 }

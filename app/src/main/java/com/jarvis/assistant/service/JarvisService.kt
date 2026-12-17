@@ -514,7 +514,7 @@ class JarvisService : Service() {
         update("Listening…")
         speaker.warmUp() // load the voice now, so the reply has no delay
         island { it.listening(if (useOfflineAsr) ({ voice.partialText }) else null, { voice.level }) }
-        when (SpeechRecognitionPolicy.select(settings.aiMode, settings.speechLanguage, locked, useOfflineAsr, voice.canTranscribeHindi)) {
+        when (SpeechRecognitionPolicy.select(settings.aiMode, settings.speechLanguage, locked, useOfflineAsr, voice.canTranscribeHindi, Connectivity.isOnline(this))) {
             SpeechRecognitionRoute.BUNDLED_OFFLINE -> {
                 voice.start()
                 // Keeps transcribing from the wake word on, so "Hey Jarvis, call mum" works in one breath.
@@ -534,7 +534,7 @@ class JarvisService : Service() {
                     if (text == null) {
                         voice.stop()
                         val fallback: (String?) -> Unit = { heard -> onHeard(heard, followUp, interrupted) }
-                        if (settings.aiMode == AiMode.OFFLINE) google.listenOnDevice(googleLanguage(), fallback)
+                        if (settings.aiMode == AiMode.OFFLINE || !Connectivity.isOnline(this)) google.listenOnDevice(googleLanguage(), fallback)
                         else if (!locked) google.listen(googleLanguage(), fallback)
                         else fallback(null)
                     } else onHeard(text, followUp, interrupted)
@@ -594,7 +594,7 @@ class JarvisService : Service() {
     // Android's on-device fallback is not guaranteed to be bilingual. Auto uses Hindi as its
     // conservative device fallback; bundled multilingual Whisper provides actual code-switching.
     private fun googleLanguage(): String =
-        if (settings.speechLanguage == "auto" && settings.aiMode == AiMode.OFFLINE) "hi-IN"
+        if (settings.speechLanguage == "auto" && (settings.aiMode == AiMode.OFFLINE || !Connectivity.isOnline(this))) "hi-IN"
         else ReplyLanguage.recognizerTag(settings.speechLanguage)
 
     private fun onHeard(text: String?, followUp: Boolean = false, interrupted: Boolean = false) {
