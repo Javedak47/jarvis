@@ -23,8 +23,8 @@ class AiRouterPolicyTest {
         assertEquals(listOf(local), selectSavedProfiles(listOf(cloud, local), AiMode.AUTO, online = false, fallbackEnabled = false))
     }
 
-    @Test fun autoOnlineKeepsCloudPrimary() {
-        assertEquals(listOf(cloud), selectSavedProfiles(listOf(cloud, local), AiMode.AUTO, online = true, fallbackEnabled = false))
+    @Test fun autoOnlineKeepsOnDeviceLocalBeforeConfiguredCloudEvenWithoutFallbackToggle() {
+        assertEquals(listOf(local, cloud), selectSavedProfiles(listOf(cloud, local), AiMode.AUTO, online = true, fallbackEnabled = false))
     }
 
     @Test fun onlineModeWithoutInternetFiltersCloudBeforeApplyingFallbackLimit() {
@@ -35,8 +35,9 @@ class AiRouterPolicyTest {
         assertEquals(listOf(cloud), selectSavedProfiles(listOf(cloud, local), AiMode.ONLINE, online = true, fallbackEnabled = false))
     }
 
-    @Test fun offlineWithNoLocalProfileDoesNotKeepCloudProfile() {
-        assertEquals(emptyList<ModelProfile>(), selectSavedProfiles(listOf(cloud), AiMode.OFFLINE, online = false, fallbackEnabled = true))
+    @Test fun offlineWithNoOnDeviceLoopbackProfileDoesNotKeepCloudOrLanProfile() {
+        val lan = local.copy(baseUrl = "http://192.168.1.9:11434/v1")
+        assertEquals(emptyList<ModelProfile>(), selectSavedProfiles(listOf(cloud, lan), AiMode.OFFLINE, online = false, fallbackEnabled = true))
     }
 }
 
